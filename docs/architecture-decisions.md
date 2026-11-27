@@ -1,0 +1,74 @@
+# Architecture decisions
+
+Status: proposals from Phase I0 reading. Nothing here changes production. The deployed Qwen service (`qwen27b.service`) stays as is until the user decides otherwise. Evidence classes and sources are in `inheritance-matrix.md` and `upstream-review.md`.
+
+## AD-1 (OPEN): Basalt fork vs standalone engine
+
+**Question.** Do we build the Inkling 2 engine as a fork of Basalt (`jesdga95/basalt`, MIT), as a thin integration layer around an unmodified Basalt pinned by commit, or as a standalone engine that borrows kernels from Basalt and Qwen?
+
+**Options**
+
+| | A. Pin Basalt unmodified, carry patches | B. Fork Basalt | C. Standalone engine |
+|---|---|---|---|
+| What this repo holds | Nix packaging, services, tools, patches (for example a rebased PR #702) | Full source of a Basalt fork plus our changes | A new engine borrowing PTX wrappers, page pool, policy code |
+| Inkling support on day one | Complete: attention, experts, DSpark, DFlash2, spill, CPU AVX2 experts, OpenAI/Anthropic server | Same | None. Everything above must be rebuilt |
+| NVFP4 attention KV | PR #702 backport (OPEN, CONFLICTING, 20 files) | Same, merged by us | New kernels, using Basalt INT8 path or Qwen NVFP4 attention as references |
+| Upstream drift | Track by rebasing patches. Basalt moved 565 PRs in about 6 weeks | Same rebasing cost, hidden inside a fork | None, but also no upstream fixes |
+| Geometry flexibility | Fixed: 24x128 heads, width 2304 are compile-time (`kernels.hpp:19-25`, `experts.cu:15`). Fine for this model only | Same | Free |
+| Effort and risk | Lowest | Low to medium | High: MoE kernels, spill planner, CPU experts, DSpark each exist upstream and would be reimplemented |
+
+**Evidence**
+
+- Basalt already runs this model on a 5090: spill planning (`src/models/inkling2/spill.cpp`), CPU AVX2 experts (`cpu_experts.cpp`, `src/kernels/cpu/native_expert.cpp:189-320`), DSpark and DFlash2 drafters, shared KV pool for 64 concurrent requests (PR #808), and community 5090 runs (PRs #627, #821, #742). Upstream timings are the authors' (for example 264 tok/s short chat, 173 at 131K, 108 at 400K with `--kv fp8`, from `docs/models/inkling2.md:179-180`) and are not reproduced on our host.
+- The pieces Qwen offers (NVFP4 attention, batch-invariant kernels, memory planner, `PagePool`) are tied to head_dim 256, GDN, and a different model. Qwen has no MoE kernels (`inheritance-matrix.md` section 1).
+- Standalone would repeat solved work (matrix sections 2, 3, 5).
+- The only attention-level gap is NVFP4 KV. PR #702 already targets it inside Basalt, with a row format that reuses `include/basalt/kernels/kv_fp4.cuh`.
+- Basalt has no Nix expression and needs install-root layout (`bin/ serve/ tools/ data/ .venv/`). Packaging is real work in A and B alike.
+- Basalt does not cover our service integration: no GPU lease via the host's `flock`, a different port contract, and a `.basalt` pack format that is converted from HF weights.
+
+**Recommendation.** Option A for Phase I1: pin Basalt by commit as a flake input or `fetchFromGitHub`, build with `-DBASALT_MODELS=inkling2` and `znver2` flags, and keep our own code (probe, parity, bench, memory-plan, module) in this repo. Carry NVFP4 KV as a patch series against the pin. Move to a fork (B) only if patches grow past what rebasing handles, or if upstream stops moving. Do not choose C unless Basalt's compile-time geometry or license becomes a blocker. This is a recommendation, not a decision: it needs the user's approval, and the evidence is from source reading only, with no build or run yet.
+
+**Reasons this could be wrong**
+
+- The Basalt build has not been attempted in Nix, nor tested on this host. Its CUDA 13.4.3 Dockerfile may not match the host's nixpkgs CUDA (13.3 store paths were seen, exact `cudaPackages` unverified).
+- Basalt's author is a single maintainer and the tree is changing daily (HEAD dated 2026-11-27). A pinned commit could carry a regression such as open issue #859 (DQ8 pack).
+- PR #702's NVFP4 quality is unmeasured by us.
+
+## AD-2: Packaging and delivery
+
+Proposal: this repo becomes a NixOS flake exporting packages and `nixosModules` that define `services.inkling2-rtx`. The host's flake repo `nix-flakes-refactored` would add a flake input and a wrapper module `my.engines.inkling2` (default disabled), mirroring how `qwen27b` is consumed (`flake.nix:41-43`, `esnixi/qwen3-engine.nix:38-139`). Planned only. Nothing is pushed or deployed, and the host's flake repo has pre-existing staged edits that must be coordinated with the user before any change there.
+
+## AD-3: GPU exclusion with the Qwen service
+
+Proposal: reuse the existing lease (`arcane-gpu-lock.service`, `/run/arcane-gpu/5090.lock`, `esnixi/gpu_launch.py`). The lease is a blocking exclusive `flock` held for the process lifetime, so an Inkling unit would block silently until Qwen exits. The unit should run as user `vllm` (lock is 0660 root:vllm), default to `wantedBy = []`, and use explicit `conflicts = ["qwen27b.service"]` only for a deliberate switch. The Qwen unit has `Restart=on-failure`, so stopping it must be done on purpose. Basalt's `/models/unload` (PR #698) must not be used to bypass the lease.
+
+## AD-4: Network contract
+
+Proposal: Inkling listens on a separate loopback port with its own nginx vhost and its own OmniRoute `openai-compatible` provider node, leaving Qwen's contract (served model `qwen3.8-27b-nvfp4`, vhost 2701 to loopback 8010) untouched. Port numbers are not decided. Basalt's server exposes `/v1/models`, `/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/health`, and Prometheus `/metrics` with `basalt_*` names (`serve/handler.py:441,485,507,665-675`). Auth behavior is unverified. Do not reuse the stale OmniRoute context entry for `vllm/qwen3.8-27b-nvfp4`; add a separate entry. The OmniRoute concurrency for the existing `vllm` connection is 3 while Qwen runs `MAX_SEQS=4` (impact unverified).
+
+## AD-5: Pack format and build constraints
+
+- Use the `NVFP4-MX8` pack. The DQ8 pack fails to decode at Basalt HEAD (issue #859).
+- Build with `-DBASALT_MODELS=inkling2` (required since PR #731), CUDA arch 120 only.
+- Avoid `-march=native`. Use `-march=znver2` or per-file flags and confirm no AVX-512 leaks into shared translation units (`CMakeLists.txt:109-123,1844-1904`; whether the build uses a global `-march=native` is unverified).
+- The service runs offline, so the 19.6 GB pack is fetched out of band (as with `HF_HUB_OFFLINE=1` for Qwen).
+
+## AD-6: KV format
+
+- Baseline: `--kv fp8` (16 KiB per position, 4 GiB at 262,144 tokens). Available today in Basalt.
+- NVFP4 attention KV is the stated goal but is not available at the pinned commit. Path: PR #702 backport (A), measured against fp8 with the quality gates in `benchmark-plan.md`. Design sketch in `next-steps.md`.
+- NVFP4 KV acceptance depends on quality, not capacity alone: the Qwen service uses NVFP4 KV, but the Qwen quality figures are not evidence for Inkling.
+
+## AD-7: Speculative decoding
+
+Use Inkling's own DSpark drafter (on by default in Basalt) and `DraftPolicy`. Do not port Qwen DSpine/DFlash2 or train an EAGLE head. Defer stochastic speculation (PRs #823-#826) until sampled traffic matters. Treat DFlash2-for-Inkling as an experiment after a DSpark baseline. Keep one reduction order across decode and verify rows (Qwen finding, `docs/decisions.md:164-173`).
+
+## AD-8: Memory and cache strategy
+
+Reuse Basalt's elastic expert promote/demote and spill planner rather than Qwen's parking and checkpoint machinery, which exists for GDN state that Inkling does not have (assumed; see `model-contract.md` item 7). Expert profile file preferred over the index-order fallback (`spill.cpp:34-35`). Prefix reuse: full-attention layers can share pages with copy-on-write on the last page (Qwen pattern, `prefix_cache.h:289-295`). Sliding-window and short-conv state at a resume point is an open design question in both upstreams.
+
+## Open questions for the user
+
+1. Approve option A (pinned Basalt plus patches) as the Phase I1 direction?
+2. When may the GPU be used, and is stopping `qwen27b.service` acceptable for a test window? (Not requested yet; see `next-steps.md`.)
+3. Is coordinating a flake-input change in `nix-flakes-refactored` allowed given its staged edits?
