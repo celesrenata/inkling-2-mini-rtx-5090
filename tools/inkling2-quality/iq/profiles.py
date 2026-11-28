@@ -51,11 +51,35 @@ ITEMS = {
              "codeedit": {32 * K: 16, 128 * K: 8},
              "kld": {32 * K: 1, 64 * K: 1, 128 * K: 1, 256 * K: 1}},
 }
+# ---- profile full2 (statistical-power redesign; counts from results/2026-11-29-quality-power/power-design.json, a
+# SIMULATION built from the observed `full` results). `full` above is unchanged so old results stay comparable.
+PROFILES["full2"] = {"contexts": [32 * K, 64 * K, 128 * K, 256 * K], "budget_seconds": None,
+                     "prompts": {"needle": 19, "crossfile": 120, "contradiction": 72, "retention": 16, "toolcall": 60,
+                                 "codeedit": 30, "kld": 4}}
+ITEMS["full2"] = {"needle": {32 * K: 6, 64 * K: 6, 128 * K: 4, 256 * K: 3},
+                  "crossfile": {32 * K: 40, 64 * K: 40, 128 * K: 40},
+                  "contradiction": {32 * K: 24, 64 * K: 24, 128 * K: 24},
+                  "retention": {32 * K: 16},
+                  "toolcall": {32 * K: 30, 128 * K: 30},
+                  "codeedit": {32 * K: 20, 128 * K: 10},
+                  "kld": {32 * K: 1, 64 * K: 1, 128 * K: 1, 256 * K: 1}}
+# builder options per profile and test (profiles not listed use the builders' defaults = `full`)
+BUILD_OPTS = {"full2": {"needle": {"needles_per_prompt": 3}, "toolcall": {"variant": "v2"},
+                        "codeedit": {"variant": "v2"}}}
+# max_tokens per test (raised because 93% of the discordant needle items involved a reply cut by finish=length)
+MAX_TOKENS_OVERRIDE = {"full2": {"needle": 12288, "crossfile": 12288}}
+MAX_CONTEXT_HEADROOM_BY_PROFILE = {"full2": 13312}
+# mean completion tokens per request per test: the largest of the four measured `full` runs, rounded up (estimate
+# input only; used by estimate_seconds when profile == "full2")
+ANSWER_TOKENS_BY_TEST = {"needle": 3100, "crossfile": 1100, "contradiction": 600, "retention": 430, "toolcall": 150,
+                         "codeedit": 1150}
 RUN_ORDER = ("needle", "crossfile", "contradiction", "retention", "toolcall", "codeedit", "kld")
 SMOKE_KLD_ROWS = 1024
 SMOKE_BUDGET_SECONDS = 900
 ENGINE_START_SECONDS = 30.0  # estimate per engine/server start (docs: about 5-60 s)
 MAX_CONTEXT_HEADROOM = 9216  # default --max-context = largest context + answer room (max_tokens up to 8192, plus margin)
+def max_context_headroom(profile: str) -> int:
+    return MAX_CONTEXT_HEADROOM_BY_PROFILE.get(profile, MAX_CONTEXT_HEADROOM)
 def plan_items(profile: str, tests=None, contexts=None) -> dict:
     """{test: {ctx: n}} for a profile, optionally restricted to tests and contexts. A context outside the profile
     table uses the largest count of that test."""
@@ -78,7 +102,10 @@ def estimate_seconds(plan: dict, profile: str = "smoke") -> float:
         starts += 1
     for t in chat:
         for c, n in plan[t].items():
-            total += n * request_seconds(c)
+            if profile == "full2":
+                total += n * (c / PREFILL_TOK_S + ANSWER_TOKENS_BY_TEST[t] / DECODE_TOK_S + OVERHEAD_S)
+            else:
+                total += n * request_seconds(c)
     if "kld" in plan:
         starts += 1
         rows = SMOKE_KLD_ROWS if profile == "smoke" else 3072

@@ -579,6 +579,70 @@ def report_md(data: dict, res: dict, budget: float) -> str:
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- dry run
+def dryrun_text(profile: str, seed: int = 1234) -> str:
+    """Resolve and build the plan of `profile` like `run` does (approximate token counter, nothing started), then
+    print item counts, prompt-hash counts, the token check and the time estimate (an ESTIMATE from documented speeds)."""
+    from types import SimpleNamespace
+    from . import runner
+    from .tokens import TokenCounter
+    a = SimpleNamespace(profile=profile, context=None, tests=None, max_context=None, budget_seconds=None,
+                        kv="(any)", seed=seed)
+    counter = TokenCounter.approximate("dry run: approximate counter")
+    rs = runner.resolve(a)
+    cases = runner._chat_cases(rs, a, counter)
+    table = runner.prompt_hash_table(cases, rs, a, counter)
+    plan = rs["plan"]
+    est = profiles.estimate_seconds(plan, profile)
+    L = [runner.plan_text(rs, a, table, est, counter), ""]
+    worst = max((abs(c.actual_tokens - c.target_tokens) / c.target_tokens for lst in cases.values() for _, c in lst),
+                default=0.0)
+    L.append(f"prompt token check: {sum(len(v) for v in cases.values())} chat prompts built, largest deviation from "
+             f"the target {100 * worst:.2f}% (limit 2.00%, approximate counter)")
+    k = profiles.BUILD_OPTS.get(profile, {}).get("needle", {}).get("needles_per_prompt", 8)
+    items = {t: sum(row.values()) * (k if t == "needle" else 1) for t, row in plan.items()
+             if t in profiles.MANDATORY_ACC}
+    L.append("items per test (G1 pool = every item of the five accuracy tests): "
+             + ", ".join(f"{t} {n}" for t, n in items.items()) + f"; total {sum(items.values())} "
+             f"(minimum for a verdict: {report.VALID_MIN_ITEMS})")
+    L.append("prompts (clusters) per test: " + ", ".join(f"{t} {sum(plan[t].values())}" for t in items))
+    caps = profiles.MAX_TOKENS_OVERRIDE.get(profile, {})
+    L.append("max_tokens: " + ", ".join(f"{t} {min({c.max_tokens for _, c in lst})}" for t, lst in cases.items())
+             + (f"  (profile overrides: {caps})" if caps else "") + f"; max-context {rs['max_context']}")
+    L += ["", "estimated seconds per test (profile table: prefill 18,800 tok/s, decode 450 tok/s, per-test mean "
+          "completion tokens, 0.5 s per request, 30 s per engine start):"]
+    for t, row in plan.items():
+        if t == "kld":
+            continue
+        sec = sum(n * (c / profiles.PREFILL_TOK_S + (profiles.ANSWER_TOKENS_BY_TEST[t] if profile == "full2"
+                                                     else profiles.ANSWER_TOKENS) / profiles.DECODE_TOK_S
+                       + profiles.OVERHEAD_S) for c, n in row.items())
+        L.append(f"  {t:<14} {sec:7.0f} s")
+    L.append(f"  total          {est:7.0f} s = {est / 60:.0f} min (target <= {TARGET_SECONDS:.0f} s: "
+             + ("within target)" if est <= TARGET_SECONDS else "ABOVE target)"))
+    try:
+        data = load_records()
+    except (OSError, KeyError, ValueError):
+        data = None
+    if data and profile == "full2":
+        design = {"k": k, "scales": {}, "items": {t: dict(plan[t]) for t in TESTS}}
+        cost = cost_seconds(design, data["tokens"], trunc_rates(data), True)
+        L += ["", "estimated seconds per KV format from each format's measured mean completion tokens per test "
+              "(results/2026-11-27-quality-full, 2026-11-28-quality-q3, 2026-11-28-k8v4), including the worst-case "
+              "add-on for replies that now run to the raised cap, retention and kld:"]
+        for fmt, v in cost.items():
+            L.append(f"  {fmt:<8} {v['seconds']:7.0f} s  (truncation add-on {v['worst_case_truncation_addon']:.0f} s)")
+        worst_fmt = max(v["seconds"] for v in cost.values())
+        L.append(f"  worst format {worst_fmt:.0f} s vs target {TARGET_SECONDS:.0f} s: "
+                 + ("within target." if worst_fmt <= TARGET_SECONDS else "ABOVE target."))
+    L += ["", "For comparison, `full` measured 2,350 s (fp8), 2,309 s (f6), 2,405 s (k8v4) on 452 requests.",
+          "CAVEAT: all figures are estimates. Prefill and decode speeds at 64K to 256K are unmeasured; decode was "
+          "173 tok/s at 131K in an earlier run, which would raise the time of the long-context items, and a reply "
+          "that runs to the 12,288 cap costs about 27 s at 450 tok/s.",
+          "CLI: `inkling2-quality run --profile full2` needs the one-line change of `choices=(\"smoke\", \"full\")` in "
+          "iq/cli.py to `tuple(profiles.PROFILES)` (cli.py belongs to the kld-truth workflow); `list` and this dry "
+          "run already know the profile."]
+    return "\n".join(L)
 # ---------------------------------------------------------------- cli
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m iq.power")
@@ -600,8 +664,8 @@ def main(argv=None) -> int:
         print(table_text(load_records()))
         return 0
     if a.cmd == "dryrun":
-        print("dryrun is completed together with the full2 profile", file=sys.stderr)
-        return 2
+        print(dryrun_text(a.profile))
+        return 0
     data = load_records()
     res = run_design(data, a.sims, a.reps, a.boot_sims, a.workers, a.budget, log=lambda s: print(s, flush=True),
                      design_d=a.design_d)

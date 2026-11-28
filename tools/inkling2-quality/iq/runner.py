@@ -2,6 +2,7 @@
 incrementally (resumable on a matching run signature) and summary.md. Nothing here needs a GPU except the real
 server/engine it launches."""
 from __future__ import annotations
+import dataclasses
 import hashlib
 import json
 import os
@@ -26,10 +27,11 @@ class BudgetExceeded(Exception):
     pass
 
 
-def build_cases(test: str, ctx: int, seed: int, n: int, counter) -> list:
-    key = (test, ctx, seed, n, bool(counter.approx), id(counter) if not counter.approx else 0)
+def build_cases(test: str, ctx: int, seed: int, n: int, counter, opts: dict | None = None) -> list:
+    key = (test, ctx, seed, n, bool(counter.approx), id(counter) if not counter.approx else 0,
+           json.dumps(opts or {}, sort_keys=True))
     if key not in _CASES:
-        _CASES[key] = REGISTRY[test].build(ctx, seed, n, counter)
+        _CASES[key] = REGISTRY[test].build(ctx, seed, n, counter, **(opts or {}))
     return _CASES[key]
 
 
@@ -51,7 +53,7 @@ def resolve(a, overrides: dict | None = None) -> dict:
     if overrides and "items" in overrides:
         plan = overrides["items"]
     all_ctx = sorted({c for row in plan.values() for c in row})
-    max_context = a.max_context or (max(all_ctx) + profiles.MAX_CONTEXT_HEADROOM if all_ctx else 0)
+    max_context = a.max_context or (max(all_ctx) + profiles.max_context_headroom(a.profile) if all_ctx else 0)
     budget = a.budget_seconds if a.budget_seconds is not None else (
         prof["budget_seconds"] if a.profile == "smoke" else None)
     return {"profile": a.profile, "plan": plan, "contexts": all_ctx, "max_context": max_context,
@@ -66,12 +68,18 @@ def make_counter(a):
     return TokenCounter.approximate("--model or Basalt tree not found")
 
 
+def _capped(case, cap: int | None):
+    """A copy of the case with max_tokens set to the profile's cap (the prompt and its hash are unaffected)."""
+    return case if cap is None else dataclasses.replace(case, max_tokens=cap)
 def _chat_cases(rs: dict, a, counter) -> dict:
     out = {}
     for t, row in rs["plan"].items():
         if t == "kld":
             continue
-        out[t] = [(ctx, c) for ctx, n in sorted(row.items()) for c in build_cases(t, ctx, a.seed, n, counter)]
+        opts = profiles.BUILD_OPTS.get(rs["profile"], {}).get(t)
+        cap = profiles.MAX_TOKENS_OVERRIDE.get(rs["profile"], {}).get(t)
+        out[t] = [(ctx, _capped(c, cap)) for ctx, n in sorted(row.items())
+                  for c in build_cases(t, ctx, a.seed, n, counter, opts)]
     return out
 
 
@@ -104,8 +112,13 @@ def _run_info(a, rs, table, counter, argv, no_gpu_query=False) -> dict:
                            token_info=counter.info(), gpu=not (a.dry_run or no_gpu_query))
     info["effort"] = a.effort
     info["plan"] = {t: {str(c): n for c, n in row.items()} for t, row in rs["plan"].items()}
+    extra = ""
+    if rs["profile"] in profiles.BUILD_OPTS:  # `full` and `smoke` signatures stay as they were
+        info["build_opts"] = profiles.BUILD_OPTS[rs["profile"]]
+        info["max_tokens_override"] = profiles.MAX_TOKENS_OVERRIDE.get(rs["profile"], {})
+        extra = json.dumps([info["build_opts"], info["max_tokens_override"]], sort_keys=True)
     info["signature"] = hashlib.sha256(
-        (runinfo.signature(info) + json.dumps(info["plan"], sort_keys=True)).encode()).hexdigest()
+        (runinfo.signature(info) + json.dumps(info["plan"], sort_keys=True) + extra).encode()).hexdigest()
     return info
 
 

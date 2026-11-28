@@ -20,6 +20,7 @@ from .common import corpus, insert_blocks, make_case, text_of
 NAME = "codeedit"
 MAX_TOKENS = 8192
 TIMEOUT = 20
+MULTI_EVERY = 4  # variant v2: every 4th case is a multi-edit item
 HERE = Path(__file__).resolve().parent.parent.parent / "codeedit"
 HEADER = "from __future__ import annotations\n\n"
 KINDS = ("cmp_flip", "off_by_one", "wrong_default", "swap_operands")
@@ -29,9 +30,14 @@ _SWAP_CMP = (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.In, ast.NotIn)
 
 
 # ------------------------------------------------------------------ tasks
-def load_tasks() -> list[dict]:
-    """Tasks with the original function source (sha256 checked against tasks.json) and the authored test source."""
-    spec = json.loads((HERE / "tasks.json").read_text())["tasks"]
+def load_tasks(variant: str = "v1") -> list[dict]:
+    """Tasks with the original function source (sha256 checked against tasks.json) and the authored test source.
+    variant "v2" adds the tasks of tasks2.json (tests in tests2/); "v1" is the 10 tasks of the `full` profile."""
+    spec = [dict(t, tests_dir="tests") for t in json.loads((HERE / "tasks.json").read_text())["tasks"]]
+    if variant == "v2":
+        spec += [dict(t, tests_dir="tests2") for t in json.loads((HERE / "tasks2.json").read_text())["tasks"]]
+    elif variant != "v1":
+        raise ValueError(f"unknown codeedit variant {variant!r}")
     c = corpus()
     files = {f.key: f for f in c.files}
     out = []
@@ -42,8 +48,17 @@ def load_tasks() -> list[dict]:
         if hashlib.sha256(seg.encode()).hexdigest() != t["function_sha256"]:
             raise corpus_mod.CorpusError(f"{t['id']}: function differs from tasks.json")
         out.append(dict(t, func=seg, module=HEADER + seg + "\n",
-                        tests=(HERE / "tests" / f"test_{t['id']}.py").read_text()))
+                        tests=(HERE / t["tests_dir"] / f"test_{t['id']}.py").read_text()))
     return out
+
+
+_TASK_MAPS: dict = {}
+
+
+def _task_map(variant: str) -> dict:
+    if variant not in _TASK_MAPS:
+        _TASK_MAPS[variant] = {t["id"]: t for t in load_tasks(variant)}
+    return _TASK_MAPS[variant]
 
 
 # ------------------------------------------------------------------ mutators
@@ -143,11 +158,11 @@ def _mutant_run(task: dict, kind: str, site: int) -> tuple[str, dict]:
     return _RESULTS[key]
 
 
-def _choose(task: dict, seed: int, ctx: int, idx: int, ntasks: int) -> tuple[str, int, str, dict]:
+def _choose(task: dict, seed: int, ctx: int, idx: int, ntasks: int, name: str = NAME) -> tuple[str, int, str, dict]:
     """A (kind, site, mutated module, failing result) for case idx; later rounds of the same task differ."""
     sites = mutant_sites(task["module"])
-    prev = _choose(task, seed, ctx, idx - ntasks, ntasks)[:2] if idx >= ntasks else None
-    rngmod.rng(seed, NAME, ctx, idx).shuffle(sites)
+    prev = _choose(task, seed, ctx, idx - ntasks, ntasks, name)[:2] if idx >= ntasks else None
+    rngmod.rng(seed, name, ctx, idx).shuffle(sites)
     # a different kind first, so the 2 mutations of one function differ in character
     if prev:
         sites.sort(key=lambda s: s[0] == prev[0])
@@ -161,10 +176,62 @@ def _choose(task: dict, seed: int, ctx: int, idx: int, ntasks: int) -> tuple[str
 
 
 # ------------------------------------------------------------------ builder
-def build(ctx: int, seed: int, n: int, counter) -> list:
-    tasks = load_tasks()
-    return [make_case(NAME, ctx, i, counter, lambda b, i=i: _one(tasks, ctx, seed, i, counter, b), MAX_TOKENS)
+def build(ctx: int, seed: int, n: int, counter, variant: str = "v1") -> list:
+    """v1: the `full` profile's cases. v2: tasks of tasks.json + tasks2.json; every 4th case (index 3, 7, ...) is a
+    multi-edit item (two functions from different tasks, both buggy), the others are single edits."""
+    tasks = load_tasks(variant)
+    if variant == "v1":
+        return [make_case(NAME, ctx, i, counter, lambda b, i=i: _one(tasks, ctx, seed, i, counter, b), MAX_TOKENS)
+                for i in range(n)]
+    return [make_case(NAME, ctx, i, counter, lambda b, i=i: _one_v2(tasks, ctx, seed, i, counter, b), MAX_TOKENS)
             for i in range(n)]
+
+
+def _one_v2(tasks, ctx, seed, idx, counter, budget):
+    if idx % MULTI_EVERY != MULTI_EVERY - 1:
+        msgs, truth, meta = _one(tasks, ctx, seed, idx - idx // MULTI_EVERY, counter, budget)
+        return msgs, dict(truth, variant="v2"), dict(meta, edits=1)
+    return _one_multi(tasks, ctx, seed, idx, counter, budget)
+
+
+def _rename(text: str, suffix: str) -> str:
+    """Show a task's files as target_<suffix>.py / test_target_<suffix>.py."""
+    text = re.sub(r"\btest_target\b", f"test_target_{suffix}", text)
+    return re.sub(r"\btarget\b", f"target_{suffix}", text)
+
+
+def _one_multi(tasks, ctx, seed, idx, counter, budget):
+    r = rngmod.rng(seed, NAME + "-multi", ctx, idx)
+    m, n = idx // MULTI_EVERY, len(tasks)
+    a = tasks[(2 * m) % n]
+    b = next(t for t in (tasks[(2 * m + n // 2 + j) % n] for j in range(n)) if t["name"] != a["name"])
+    edits = []
+    for slot, (task, suffix) in enumerate(((a, "a"), (b, "b"))):
+        kind, site, mutated, res = _choose(task, seed, ctx, 2 * m + slot, 10 ** 9, NAME + "-multi")
+        edits.append({"task": task["id"], "name": task["name"], "original": task["func"], "kind": kind,
+                      "site": site, "suffix": suffix, "mutated": mutated, "tests": task["tests"], "res": res,
+                      "repo": task["repo"], "path": task["path"]})
+    shows = [(f"# ===== target_{e['suffix']}.py (contains a bug) =====\n" + e["mutated"]
+              + f"\n# ===== test_target_{e['suffix']}.py =====\n" + _rename(e["tests"], e["suffix"])
+              + f"\n# ===== end of target_{e['suffix']}.py and test_target_{e['suffix']}.py =====\n") for e in edits]
+    tail = "".join(f"\n\nRunning `python -m unittest test_target_{e['suffix']}` on target_{e['suffix']}.py fails:\n\n```\n"
+                   + _rename(e["res"]["output"][-2500:], e["suffix"]) + "\n```" for e in edits)
+    tail += ("\n\nFix the bug in the function `" + a["name"] + "` in target_a.py and the bug in the function `"
+             + b["name"] + "` in target_b.py. Reply with the two complete corrected functions, each in its own "
+             "```python code block, in that order, and nothing else.")
+    head = ("Below is a part of a code base, with two files `target_a.py` and `target_b.py` and their tests "
+            "`test_target_a.py` and `test_target_b.py` somewhere inside it.\n\n")
+    fixed = counter.count(head + "".join(shows) + tail)
+    text, _ = corpus().filler(counter, max(200, budget - fixed), r,
+                              exclude=tuple(f"{e['repo']}/{e['path']}" for e in edits))
+    f1, f2 = r.uniform(0.1, 0.4), r.uniform(0.6, 0.9)
+    doc, depths = insert_blocks(text, [(f1, shows[0]), (f2, shows[1])])
+    keep = ("task", "name", "original", "kind", "site")
+    truth = {"task": a["id"], "name": a["name"], "original": a["func"], "kind": edits[0]["kind"],
+             "site": edits[0]["site"], "variant": "v2", "multi": [{k: e[k] for k in keep} for e in edits]}
+    return [{"role": "user", "content": head + doc + tail}], truth, {
+        "kind": "multi", "edits": 2, "tasks": [e["task"] for e in edits], "depths": depths,
+        "mutant_output_sha256": [hashlib.sha256(e["res"]["output"].encode()).hexdigest() for e in edits]}
 
 
 def _one(tasks, ctx, seed, idx, counter, budget):
@@ -214,7 +281,9 @@ def splice(module_src: str, name: str, new_func_src: str) -> str | None:
 
 def score_source(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
     """Score the answer text for a case: returns the item dict."""
-    task = next(t for t in load_tasks() if t["id"] == case.truth["task"])
+    if case.truth.get("multi"):
+        return _score_multi(case, answer_text, timeout)
+    task = _task_map(case.truth.get("variant", "v1"))[case.truth["task"]]
     mutated = mutate(task["module"], case.truth["kind"], case.truth["site"])
     m = {"kind": case.truth["kind"], "block": False, "spliced": False, "timed_out": False}
     ok = 0.0
@@ -230,9 +299,32 @@ def score_source(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
     return {"item_id": case.case_id, "score": ok, "metrics": m}
 
 
+def _score_multi(case, answer_text: str, timeout: float) -> dict:
+    """1.0 only when every edit's function is found in some python block, spliced, and its test file passes."""
+    tasks = _task_map("v2")
+    blocks = _BLOCK.findall(answer_text)
+    m = {"kind": "multi", "block": bool(blocks), "spliced": False, "timed_out": False,
+         "edits": len(case.truth["multi"]), "fixed": 0}
+    spliced = 0
+    for e in case.truth["multi"]:
+        task = tasks[e["task"]]
+        mutated = mutate(task["module"], e["kind"], e["site"])
+        merged = next((x for x in (splice(mutated, e["name"], b) for b in blocks) if x is not None), None)
+        if merged is None:
+            continue
+        spliced += 1
+        res = run_unittest(merged, task["tests"], timeout)
+        m["timed_out"] = m["timed_out"] or res["timed_out"]
+        m["fixed"] += bool(res["passed"])
+    m["spliced"] = spliced == m["edits"]
+    return {"item_id": case.case_id, "score": 1.0 if m["fixed"] == m["edits"] else 0.0, "metrics": m}
+
+
 def score(case, response) -> dict:
     return {"items": [score_source(case, text_of(response))]}
 
 
 def oracle(case) -> str:
+    if case.truth.get("multi"):
+        return "\n\n".join("```python\n" + e["original"] + "\n```" for e in case.truth["multi"])
     return "```python\n" + case.truth["original"] + "\n```"
