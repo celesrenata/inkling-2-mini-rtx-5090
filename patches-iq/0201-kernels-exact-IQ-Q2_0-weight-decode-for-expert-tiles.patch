@@ -1,0 +1,439 @@
+From 04c3ac413f455d5e10c1c2bf82a5e9aabf87ff45 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 01:21:11 -0800
+Subject: [PATCH 201/202] kernels: exact IQ/Q2_0 weight decode for expert
+ tiles; CPU parity test
+
+Adds src/kernels/cuda/iq_tile_decode.hpp (host+device decode64<TY> for
+IQ2_XXS/IQ2_XS/IQ3_XXS/IQ1_S/IQ3_S/IQ2_S/IQ4_NL/Q2_0, one RN half conversion)
+and tests/kernels/iq_tile_decode_cpu.cpp (bitwise vs dequantize_row_* -> RN
+fp16, K-order coverage). Registered as cpu test in an appended CMake block.
+
+Verified (darwin arm64, no CUDA, standalone cc/c++ build of ggml_quants.c +
+the test): all formats bit-equal, to_half_bits equal to ggml_fp32_to_fp16;
+mutation (sign-mask bit shifted) fails, revert passes. Full-tree cmake was not
+run (needs CUDA toolchain; host builds only).
+---
+ CMakeLists.txt                       |   6 +
+ src/kernels/cuda/iq_tile_decode.hpp  | 224 +++++++++++++++++++++++++++
+ tests/kernels/iq_tile_decode_cpu.cpp | 163 +++++++++++++++++++
+ 3 files changed, 393 insertions(+)
+ create mode 100644 src/kernels/cuda/iq_tile_decode.hpp
+ create mode 100644 tests/kernels/iq_tile_decode_cpu.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6300774e..7a41fa7d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2259,3 +2259,9 @@ if(BUILD_TESTING)
+     basalt_cpu_test(NAME direct_file_async_test COMMAND direct_file_async_test)
+   endif()
+ endif()
++# iq-decode (patches-iq/0201): the shared IQ/Q2_0 expert-tile weight decode against ggml's dequantize_row_*, CPU only
++if(BUILD_TESTING)
++  add_executable(iq_tile_decode_cpu tests/kernels/iq_tile_decode_cpu.cpp)
++  target_link_libraries(iq_tile_decode_cpu PRIVATE ggml_quants)
++  basalt_cpu_test(NAME iq_tile_decode_cpu COMMAND iq_tile_decode_cpu)
++endif()
+diff --git a/src/kernels/cuda/iq_tile_decode.hpp b/src/kernels/cuda/iq_tile_decode.hpp
+new file mode 100644
+index 00000000..ca43c872
+--- /dev/null
++++ b/src/kernels/cuda/iq_tile_decode.hpp
+@@ -0,0 +1,224 @@
++// SPDX-License-Identifier: MIT
++// Exact weight decode of the GSQ-RCO expert formats (IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ4_NL, Q2_0)
++// for the expert tile kernels, shared by the host (CPU parity test) and the device (tile kernels).
++//
++// Every value is computed with the float expression and operation order of ggml's dequantize_row_<format>, then
++// rounded to nearest-even half by one conversion (to_half_bits).  So the A operand a tile feeds to mma.sync is the
++// value the prefill dequantizer and `dequantize_row_*` -> RN float-to-half give, bit for bit.  No multiply-add
++// appears in any expression below (each is a chain of multiplies or one add feeding one multiply), so fma
++// contraction cannot change a result.
++//
++// Derived from llama.cpp (MIT), commit 3cf03257f219afbe7334045ff7c6a06ac68c627d, ggml/src/ggml-common.h (block
++// layouts, grids), ggml/src/ggml-quants.c (dequantize_row_*) and ggml/src/ggml-cuda dequantize.cuh / vecdotq.cuh
++// (the 8-value grid walk).  Copyright (c) 2023-2026 The ggml authors.  See THIRD_PARTY_LICENSES.
++// The block layouts are read here as byte offsets, so this header includes nothing and runs unchanged in
++// host and device code; the grids and sign tables come in through IqTables (host copies from ggml_common.h,
++// shared-memory copies on the device).
++//
++// Tile mapping (expert_tile.cuh): in every 64-value group of a row, thread c = lane & 3 owns values 16c..16c+15 as
++// pair j = (value 16c+j, value 16c+j+8), packed as fp16(first) | fp16(second) << 16.  Those are the two 8-value
++// groups 2c and 2c+1 of the 64-value group, which is the granule every grid format stores.
++#pragma once
++#include <cstddef>
++#include <cstdint>
++
++#if defined(__CUDACC__)
++#define BASALT_HD __host__ __device__ __forceinline__
++#else
++#define BASALT_HD inline
++#endif
++
++namespace basalt::iqtile {
++
++// ggml_type ids
++inline constexpr int kIQ2XXS = 16, kIQ2XS = 17, kIQ3XXS = 18, kIQ1S = 19, kIQ4NL = 20, kIQ3S = 21, kIQ2S = 22, kQ2_0 = 42;
++
++// Tables, as pointers.  Only the ones a format uses need to be set.
++struct IqTables {
++    const uint64_t* iq2xxs;  // [256]
++    const uint64_t* iq2xs;   // [512]
++    const uint64_t* iq2s;    // [1024]
++    const uint32_t* iq3xxs;  // [256]
++    const uint32_t* iq3s;    // [512]
++    const uint64_t* iq1s;    // [2048], 8 int8 per entry
++    const uint8_t* ksigns;   // ksigns_iq2xs [128]
++    const int8_t* kv4nl;     // kvalues_iq4nl [16]
++};
++
++// Geometry.  block_* is the ggml block; unit_* is what decode64's `blk` points at: a ggml block for the 256-value
++// formats and Q2_0, two consecutive blocks for IQ4_NL (a 64-value group spans two 32-value blocks).
++// `subs` is the number of 64-value groups in a unit.
++template <int TY>
++struct IqFmt;
++#define BASALT_IQ_FMT(TYPE, BV, BB, UV, UB)                                              \
++    template <>                                                                          \
++    struct IqFmt<TYPE> {                                                                 \
++        static constexpr int block_values = BV, block_bytes = BB;                        \
++        static constexpr int unit_values = UV, unit_bytes = UB, subs = UV / 64;          \
++        static constexpr size_t row_bytes(int k) { return size_t(k / BV) * BB; }         \
++    }
++BASALT_IQ_FMT(kIQ2XXS, 256, 66, 256, 66);
++BASALT_IQ_FMT(kIQ2XS, 256, 74, 256, 74);
++BASALT_IQ_FMT(kIQ3XXS, 256, 98, 256, 98);
++BASALT_IQ_FMT(kIQ1S, 256, 50, 256, 50);
++BASALT_IQ_FMT(kIQ3S, 256, 110, 256, 110);
++BASALT_IQ_FMT(kIQ2S, 256, 82, 256, 82);
++BASALT_IQ_FMT(kIQ4NL, 32, 18, 64, 36);
++BASALT_IQ_FMT(kQ2_0, 64, 18, 64, 18);
++#undef BASALT_IQ_FMT
++
++constexpr float kIq1sDelta = 0.125f;  // IQ1S_DELTA
++
++BASALT_HD uint32_t rd16(const uint8_t* p) { return uint32_t(p[0]) | (uint32_t(p[1]) << 8); }
++BASALT_HD uint32_t rd32(const uint8_t* p) { return rd16(p) | (rd16(p + 2) << 16); }
++
++// ggml_half bits -> float (exact), the same value GGML_FP16_TO_FP32 gives.
++BASALT_HD float half_to_float(uint32_t h) {
++    const uint32_t sign = (h & 0x8000u) << 16;
++    const uint32_t exp = (h >> 10) & 0x1fu;
++    uint32_t man = h & 0x3ffu;
++    union {
++        uint32_t u;
++        float f;
++    } r;
++    if (exp == 0x1f) {
++        r.u = sign | 0x7f800000u | (man << 13);
++    } else if (exp != 0) {
++        r.u = sign | ((exp + 112u) << 23) | (man << 13);
++    } else if (man == 0) {
++        r.u = sign;
++    } else {
++        // subnormal half: man * 2^-24, exact in float
++        r.f = float(man) * 5.9604644775390625e-08f;
++        r.u |= sign;
++    }
++    return r.f;
++}
++
++// float -> half bits, round to nearest even, overflow to infinity: the one conversion every value goes through.
++BASALT_HD uint32_t to_half_bits(float x) {
++#if defined(__CUDA_ARCH__)
++    unsigned short h;
++    asm("cvt.rn.f16.f32 %0, %1;" : "=h"(h) : "f"(x));
++    return h;
++#else
++    union {
++        float f;
++        uint32_t u;
++    } v;
++    v.f = x;
++    const uint32_t sign = (v.u >> 16) & 0x8000u;
++    const uint32_t a = v.u & 0x7fffffffu;
++    if (a >= 0x7f800000u) return sign | 0x7c00u | (a > 0x7f800000u ? 0x200u | ((a >> 13) & 0x3ffu) : 0u);
++    if (a >= 0x477ff000u) return sign | 0x7c00u;  // rounds to 65536 or beyond: infinity
++    if (a < 0x38800000u) {                        // below the smallest normal half: subnormal or zero
++        if (a < 0x33000000u) return sign;         // below half of the smallest subnormal (ties to even: 0)
++        const uint32_t e = a >> 23;               // 102..112
++        const uint32_t m = (a & 0x7fffffu) | 0x800000u;
++        const uint32_t sh = 126u - e;  // 14..24
++        uint32_t q = m >> sh;
++        const uint32_t rem = m & ((1u << sh) - 1u), half = 1u << (sh - 1u);
++        if (rem > half || (rem == half && (q & 1u))) ++q;
++        return sign | q;
++    }
++    uint32_t q = ((a - 0x38000000u) >> 13);  // exponent rebias, 10-bit mantissa
++    const uint32_t rem = a & 0x1fffu;
++    if (rem > 0x1000u || (rem == 0x1000u && (q & 1u))) ++q;  // a carry into the exponent is the correct result
++    return sign | q;
++#endif
++}
++
++BASALT_HD float sgn(uint32_t signs, int j) { return ((signs >> j) & 1u) ? -1.f : 1.f; }  // signs & kmask_iq2xs[j]
++BASALT_HD uint32_t gb(uint64_t g, int j) { return uint32_t(g >> (8 * j)) & 0xffu; }       // grid byte j
++BASALT_HD uint32_t gb(uint32_t g, int j) { return (g >> (8 * j)) & 0xffu; }
++
++// The 8 values 8*G..8*G+7 of a 256-value superblock (G = 0..31), as dequantize_row_<fmt> writes them.
++template <int TY>
++BASALT_HD void decode8_k(const uint8_t* b, int G, const IqTables& t, float (&y)[8]) {
++    const float d = half_to_float(rd16(b));
++    const int ib32 = G >> 2, l = G & 3;
++    if constexpr (TY == kIQ2XXS) {
++        const uint8_t* q = b + 2 + 8 * ib32;  // aux32[2] = qs + 4*ib32 (uint16 units)
++        const uint32_t a0 = rd32(q), a1 = rd32(q + 4);
++        const float db = d * (0.5f + (a1 >> 28)) * 0.25f;
++        const uint64_t grid = t.iq2xxs[(a0 >> (8 * l)) & 0xffu];
++        const uint32_t signs = t.ksigns[(a1 >> 7 * l) & 127];
++        for (int j = 0; j < 8; ++j) y[j] = db * gb(grid, j) * sgn(signs, j);
++    } else if constexpr (TY == kIQ2XS) {
++        const uint32_t sc = b[2 + 64 + ib32];
++        const float db = d * (0.5f + ((l >> 1) ? (sc >> 4) : (sc & 0xf))) * 0.25f;
++        const uint32_t q = rd16(b + 2 + 2 * (4 * ib32 + l));
++        const uint64_t grid = t.iq2xs[q & 511];
++        const uint32_t signs = t.ksigns[q >> 9];
++        for (int j = 0; j < 8; ++j) y[j] = db * gb(grid, j) * sgn(signs, j);
++    } else if constexpr (TY == kIQ2S) {
++        const uint8_t* qs = b + 2;
++        const uint8_t* qh = b + 2 + 64;
++        const uint32_t sc = b[2 + 64 + 8 + ib32];
++        const float dl = d * (0.5f + ((l >> 1) ? (sc >> 4) : (sc & 0xf))) * 0.25f;
++        const uint64_t grid = t.iq2s[qs[4 * ib32 + l] | ((uint32_t(qh[ib32]) << (8 - 2 * l)) & 0x300)];
++        const uint32_t signs = qs[32 + 4 * ib32 + l];
++        for (int j = 0; j < 8; ++j) y[j] = dl * gb(grid, j) * sgn(signs, j);
++    } else if constexpr (TY == kIQ3XXS) {
++        const uint8_t* qs = b + 2 + 8 * ib32;
++        const uint32_t aux = rd32(b + 2 + 64 + 4 * ib32);
++        const float db = d * (0.5f + (aux >> 28)) * 0.5f;
++        const uint32_t signs = t.ksigns[(aux >> 7 * l) & 127];
++        const uint32_t g1 = t.iq3xxs[qs[2 * l + 0]], g2 = t.iq3xxs[qs[2 * l + 1]];
++        for (int j = 0; j < 4; ++j) {
++            y[j + 0] = db * gb(g1, j) * sgn(signs, j + 0);
++            y[j + 4] = db * gb(g2, j) * sgn(signs, j + 4);
++        }
++    } else if constexpr (TY == kIQ3S) {
++        const uint8_t* qs = b + 2 + 8 * ib32;
++        const uint32_t qh = b[2 + 64 + ib32];
++        const uint32_t signs = b[2 + 64 + 8 + 4 * ib32 + l];
++        const uint32_t sc = b[2 + 64 + 8 + 32 + (ib32 >> 1)];
++        const float db = d * (1 + 2 * ((ib32 & 1) ? (sc >> 4) : (sc & 0xf)));
++        const uint32_t g1 = t.iq3s[qs[2 * l + 0] | ((qh << (8 - 2 * l)) & 256)];
++        const uint32_t g2 = t.iq3s[qs[2 * l + 1] | ((qh << (7 - 2 * l)) & 256)];
++        for (int j = 0; j < 4; ++j) {
++            y[j + 0] = db * gb(g1, j) * sgn(signs, j + 0);
++            y[j + 4] = db * gb(g2, j) * sgn(signs, j + 4);
++        }
++    } else {  // kIQ1S
++        const uint32_t qh = rd16(b + 2 + 32 + 2 * ib32);
++        const float dl = d * (2 * ((qh >> 12) & 7) + 1);
++        const float delta = (qh & 0x8000) ? -kIq1sDelta : kIq1sDelta;
++        const uint64_t grid = t.iq1s[b[2 + 4 * ib32 + l] | (((qh >> 3 * l) & 7) << 8)];
++        for (int j = 0; j < 8; ++j) y[j] = dl * (float(int8_t(uint8_t(gb(grid, j)))) + delta);
++    }
++}
++
++// Pair j of thread c (c = lane & 3) in 64-value group `sub` of the unit at `blk`:
++//   p[j] = fp16(value 16c+j) | fp16(value 16c+j+8) << 16, values counted from the start of the group.
++// 256-value formats: blk = superblock, sub = 0..3.  Q2_0: blk = block, sub = 0.  IQ4_NL: blk = the first of two
++// consecutive blocks, sub = 0.
++template <int TY>
++BASALT_HD void decode64(const uint8_t* blk, int sub, int c, const IqTables& t, uint32_t (&p)[8]) {
++    float y[2][8];
++    for (int h = 0; h < 2; ++h) {
++        const int G = 8 * sub + 2 * c + h;  // 8-value group within the unit
++        if constexpr (TY == kQ2_0) {
++            const float d = half_to_float(rd16(blk));
++            for (int j = 0; j < 8; ++j) {
++                const int v = 8 * G + j;
++                const uint32_t q = (uint32_t(blk[2 + (v >> 2)]) >> ((v & 3) * 2)) & 0x03u;
++                y[h][j] = ((int)q - 1) * d;
++            }
++        } else if constexpr (TY == kIQ4NL) {
++            const uint8_t* b = blk + 18 * (G >> 2);
++            const int gg = G & 3;
++            const float d = half_to_float(rd16(b));
++            for (int j = 0; j < 8; ++j) {
++                const uint32_t q = b[2 + 8 * (gg & 1) + j];
++                y[h][j] = d * t.kv4nl[(gg < 2) ? (q & 0xf) : (q >> 4)];
++            }
++        } else {
++            decode8_k<TY>(blk, G, t, y[h]);
++        }
++    }
++    for (int j = 0; j < 8; ++j) p[j] = to_half_bits(y[0][j]) | (to_half_bits(y[1][j]) << 16);
++}
++
++}  // namespace basalt::iqtile
+diff --git a/tests/kernels/iq_tile_decode_cpu.cpp b/tests/kernels/iq_tile_decode_cpu.cpp
+new file mode 100644
+index 00000000..dfd0b80f
+--- /dev/null
++++ b/tests/kernels/iq_tile_decode_cpu.cpp
+@@ -0,0 +1,163 @@
++// tests/kernels/iq_tile_decode_cpu.cpp - the shared expert-tile weight decode (src/kernels/cuda/iq_tile_decode.hpp)
++// against ggml's dequantize_row_* followed by round-to-nearest float -> half, bit for bit, for the eight formats of
++// the GSQ-RCO packs (IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ4_NL, Q2_0).  CPU only, synthetic blocks.
++//
++// For each format: 64 rows of random blocks (every byte random, so every grid index and sign pattern is reachable;
++// the fp16 block scale d is drawn over a wide magnitude range, so half overflow, subnormals and zeros occur).
++// decode64 is called for every (unit, sub, c) of every row; p[j] must equal
++//     half(ref[64*g + 16c + j]) | half(ref[64*g + 16c + j + 8]) << 16
++// with g the 64-value group index in the row.  The (g, c, j, half) -> value index map must also cover each of the
++// K values of a row exactly once (the K-order coverage the tile's B operand relies on).
++// to_half_bits is additionally checked against ggml_fp32_to_fp16 on random floats and the half edge cases.
++#define GGML_COMMON_DECL_CPP
++#define GGML_COMMON_IMPL_CPP
++#include "basalt/ggml/ggml_common.h"
++#include "basalt/ggml/ggml.h"
++#include "../../src/kernels/cuda/iq_tile_decode.hpp"
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <random>
++#include <vector>
++
++using namespace basalt::iqtile;
++
++namespace {
++int failures = 0;
++std::mt19937_64 rng(0x10C3);
++
++const IqTables kTables = {iq2xxs_grid, iq2xs_grid, iq2s_grid, iq3xxs_grid, iq3s_grid, iq1s_grid,
++                          ksigns_iq2xs, kvalues_iq4nl};
++
++// finite fp16 scale, magnitude from 2^-24 (subnormal) to 2^15, either sign, sometimes zero
++uint16_t random_scale() {
++    const uint32_t r = uint32_t(rng());
++    if ((r & 63) == 0) return 0;
++    const uint32_t exp = ((r >> 8) % 31) + 0;  // 0 (subnormal) .. 30; 31 is inf/NaN
++    const uint32_t man = (r >> 16) & 0x3ff;
++    return uint16_t(((r & 0x80) << 8) | (exp << 10) | man);
++}
++
++// scale field offset(s) in a block: d is the first two bytes for all eight formats
++void random_row(std::vector<uint8_t>& row, int block_bytes) {
++    for (auto& b : row) b = uint8_t(rng());
++    for (size_t o = 0; o + block_bytes <= row.size(); o += block_bytes) {
++        const uint16_t d = random_scale();
++        row[o] = uint8_t(d & 0xff);
++        row[o + 1] = uint8_t(d >> 8);
++    }
++}
++
++template <int TY>
++void check_format(const char* name, enum ggml_type type, int K) {
++    using F = IqFmt<TY>;
++    const int rows = 64;
++    const size_t rb = F::row_bytes(K);
++    const auto* tr = ggml_get_type_traits(type);
++    if (!tr || !tr->to_float || int(tr->type_size) != F::block_bytes || int(tr->blck_size) != F::block_values) {
++        std::fprintf(stderr, "FAIL: %s: ggml traits disagree with IqFmt geometry\n", name);
++        ++failures;
++        return;
++    }
++    std::vector<uint8_t> row(rb);
++    std::vector<float> ref(K);
++    std::vector<int> seen(K);
++    long bad = 0, total = 0;
++    for (int r = 0; r < rows; ++r) {
++        random_row(row, F::block_bytes);
++        tr->to_float(row.data(), ref.data(), K);
++        std::fill(seen.begin(), seen.end(), 0);
++        for (int u = 0; u < K / F::unit_values; ++u) {
++            const uint8_t* blk = row.data() + size_t(u) * F::unit_bytes;
++            for (int sub = 0; sub < F::subs; ++sub) {
++                const int g = u * F::subs + sub;  // 64-value group of the row
++                for (int c = 0; c < 4; ++c) {
++                    uint32_t p[8];
++                    decode64<TY>(blk, sub, c, kTables, p);
++                    for (int j = 0; j < 8; ++j) {
++                        const int v0 = 64 * g + 16 * c + j, v1 = v0 + 8;
++                        const uint32_t want = uint32_t(ggml_fp32_to_fp16(ref[v0])) | (uint32_t(ggml_fp32_to_fp16(ref[v1])) << 16);
++                        ++seen[v0];
++                        ++seen[v1];
++                        ++total;
++                        if (p[j] != want) {
++                            if (bad++ < 3)
++                                std::fprintf(stderr, "  %s row %d g %d c %d j %d: got %08x want %08x (ref %g %g)\n", name, r, g, c, j, p[j], want, ref[v0], ref[v1]);
++                        }
++                    }
++                }
++            }
++        }
++        for (int v = 0; v < K; ++v)
++            if (seen[v] != 1) {
++                if (bad++ < 3) std::fprintf(stderr, "  %s row %d: value %d covered %d times\n", name, r, v, seen[v]);
++            }
++    }
++    if (bad) {
++        std::fprintf(stderr, "FAIL: %s K=%d: %ld mismatches in %ld pairs\n", name, K, bad, total);
++        ++failures;
++    } else {
++        std::printf("ok   %-8s K=%-5d %d rows, %ld pairs bit-equal, K-order covered once\n", name, K, rows, total);
++    }
++}
++
++void check_half_conversion() {
++    long bad = 0;
++    auto one = [&](float f) {
++        if (to_half_bits(f) != ggml_fp32_to_fp16(f)) {
++            if (bad++ < 5) std::fprintf(stderr, "  to_half_bits(%a) = %04x, ggml %04x\n", f, to_half_bits(f), ggml_fp32_to_fp16(f));
++        }
++    };
++    for (uint32_t h = 0; h < 0x10000; ++h) {  // every half value, the neighbours between them and the ties
++        if ((h & 0x7c00) == 0x7c00) continue;
++        float lo = half_to_float(h);
++        if (lo != lo || ggml_fp16_to_fp32(uint16_t(h)) != lo) {
++            ++bad;
++            continue;
++        }
++        one(lo);
++        const float hi = half_to_float((h + 1) & 0xffff);
++        if (hi == hi && (h & 0x7fff) != 0x7bff) {
++            for (int k = 1; k < 8; ++k) one(lo + (hi - lo) * float(k) / 8.f);  // 4/8 is the tie
++        }
++    }
++    for (float f : {65504.f, 65519.f, 65520.f, 65536.f, 1e10f, 5.9604645e-8f, 2.9802322e-8f, 2.9802325e-8f, 0.f, -0.f}) {
++        one(f);
++        one(-f);
++    }
++    for (int i = 0; i < 2000000; ++i) {
++        uint32_t u = uint32_t(rng());
++        float f;
++        std::memcpy(&f, &u, 4);
++        if (f == f) one(f);
++    }
++    if (bad) {
++        std::fprintf(stderr, "FAIL: to_half_bits: %ld mismatches\n", bad);
++        ++failures;
++    } else {
++        std::printf("ok   to_half_bits bit-equal to ggml_fp32_to_fp16\n");
++    }
++}
++}  // namespace
++
++int main() {
++    check_half_conversion();
++    for (int K : {2304, 1152}) {
++        if (K == 2304) {
++            check_format<kIQ2XXS>("iq2_xxs", GGML_TYPE_IQ2_XXS, K);
++            check_format<kIQ2XS>("iq2_xs", GGML_TYPE_IQ2_XS, K);
++            check_format<kIQ3XXS>("iq3_xxs", GGML_TYPE_IQ3_XXS, K);
++            check_format<kIQ1S>("iq1_s", GGML_TYPE_IQ1_S, K);
++            check_format<kIQ3S>("iq3_s", GGML_TYPE_IQ3_S, K);
++            check_format<kIQ2S>("iq2_s", GGML_TYPE_IQ2_S, K);
++        }
++        check_format<kIQ4NL>("iq4_nl", GGML_TYPE_IQ4_NL, K);
++        check_format<kQ2_0>("q2_0", GGML_TYPE_Q2_0, K);
++    }
++    if (failures) {
++        std::fprintf(stderr, "iq_tile_decode_cpu: %d failure(s)\n", failures);
++        return 1;
++    }
++    std::printf("iq_tile_decode_cpu: all passed\n");
++    return 0;
++}
+-- 
+2.56.1
+
