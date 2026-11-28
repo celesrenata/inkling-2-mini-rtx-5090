@@ -1,0 +1,250 @@
+From 2e83f56d228d6d881c618bf98792e0549805f279 Mon Sep 17 00:00:00 2001
+From: expert <a@b>
+Date: Sat, 28 Nov 2026 01:24:58 -0800
+Subject: [PATCH 202/202] inkling2: expert-tune parity test (tuned vs default
+ expert kernels, bit for bit)
+
+inkling2_experts_tune_parity: pair counts 1..160, 255..258, 511..513, 1000..1024, rows 1..16 at k=8, NVFP4 and MXFP8, both down paths, then experts_parity under each variant. GPU test, compiled only by ctest -L cpu.
+---
+ CMakeLists.txt                                |   5 +
+ .../inkling2/kernels/experts_tune_parity.cpp  | 212 ++++++++++++++++++
+ 2 files changed, 217 insertions(+)
+ create mode 100644 src/models/inkling2/kernels/experts_tune_parity.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eab0e2e6..0f9b0bca 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -286,6 +286,11 @@ if(BUILD_TESTING)
+   target_include_directories(inkling2_experts_parity PRIVATE ${_gpu_include_directories})
+   target_link_libraries(inkling2_experts_parity PRIVATE inkling2_kernels kernels ggml_quants ${_gpu_runtime_target})
+   basalt_gpu_test(NAME inkling2_experts_parity COMMAND inkling2_experts_parity)
++  # the expert-tune variants (BASALT_XT_TUNE) against the default kernels, bit for bit; includes experts_parity.cpp
++  add_executable(inkling2_experts_tune_parity src/models/inkling2/kernels/experts_tune_parity.cpp)
++  target_include_directories(inkling2_experts_tune_parity PRIVATE ${_gpu_include_directories})
++  target_link_libraries(inkling2_experts_tune_parity PRIVATE inkling2_kernels kernels ggml_quants ${_gpu_runtime_target})
++  basalt_gpu_test(NAME inkling2_experts_tune_parity COMMAND inkling2_experts_tune_parity)
+   add_executable(inkling2_kv_int8_parity src/models/inkling2/kernels/kv_int8_parity.cu)
+   target_include_directories(inkling2_kv_int8_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_gpu_include_directories})
+   target_link_libraries(inkling2_kv_int8_parity PRIVATE inkling2_kernels ${_gpu_runtime_target})
+diff --git a/src/models/inkling2/kernels/experts_tune_parity.cpp b/src/models/inkling2/kernels/experts_tune_parity.cpp
+new file mode 100644
+index 00000000..8a8ba0c6
+--- /dev/null
++++ b/src/models/inkling2/kernels/experts_tune_parity.cpp
+@@ -0,0 +1,212 @@
++// src/models/inkling2/kernels/experts_tune_parity.cpp - the expert-tune variants (BASALT_XT_TUNE, expert_tune.hpp) against the
++// default kernels: the output bits of experts_gate_up + experts_down (h, the pairs' rows, out, the rings) and of the
++// experts_down_rows + experts_finish path, NVFP4 and MXFP8 layers, pair counts 1..160, 255..258, 511..513 and 1000..1024
++// (each count as rows x k with the largest k <= 8 dividing it and rows <= 320; the counts that have none are listed), rows
++// 1..16 at k = 8 among them. Calls of more than 16 rows run as a batch window of segments of 5 rows. Then the existing
++// experts parity test (CPU reference, bits alone and batched) under every variant. The p16ef variant runs last (its hinted
++// copy is untested on sm_120: a trap ends the run after what ran).
++//   inkling2_experts_tune_parity            all variants
++//   inkling2_experts_tune_parity fin p16n4  only those masks (tokens as BASALT_XT_TUNE, "a,b" combine)
++#define main experts_parity_main
++#include "experts_parity.cpp"
++#undef main
++
++#include "basalt/models/inkling2/expert_tune.hpp"
++
++namespace {
++
++Call make_call_k(int rows, int k, bool bf, int pos0) {
++    Call c;
++    c.rows = rows;
++    std::uniform_int_distribution<int> ex(0, NE - 1);
++    c.ids.resize((size_t) rows * k);
++    for (int r = 0; r < rows; ++r) {
++        std::set<int> used;
++        for (int s = 0; s < k; ++s) {
++            int e;
++            do e = ex(rng);
++            while (!used.insert(e).second);
++            c.ids[(size_t) r * k + s] = e;
++        }
++    }
++    c.w = randn((size_t) rows * k, 0.3f, 1.f);
++    c.x = randn((size_t) rows * E, 1.0f);
++    c.resid = randn((size_t) rows * E, 1.0f);
++    c.taps = randn((size_t) E * kConv, 0.3f);
++    c.pos.resize((size_t) rows);
++    for (int r = 0; r < rows; ++r) c.pos[(size_t) r] = pos0 + r;
++    std::vector<uint16_t> xh((size_t) rows * E);
++    for (int r = 0; r < rows; ++r)
++        for (int i = 0; i < E; ++i) xh[(size_t) r * E + bk::xt::xh_pos(i)] = to_half_bits(c.x[(size_t) r * E + i], bf);
++    c.d_ids = dev(c.ids);
++    c.start = zeros<int32_t>((size_t) rows * k + 2);
++    c.ng = zeros<int32_t>(4);
++    c.dst = zeros<int32_t>((size_t) rows * k);
++    c.tok = zeros<int32_t>((size_t) rows * k);
++    c.ptr = zeros<unsigned long long>((size_t) rows * k);
++    c.tickets = zeros<int32_t>(expert_tickets());
++    c.d_pos = dev(c.pos);
++    c.d_w = dev(c.w);
++    c.d_resid = dev(c.resid);
++    c.d_taps = dev(c.taps);
++    c.part = zeros<float>((size_t) rows * k * E);
++    c.out = zeros<float>((size_t) rows * E);
++    c.xh = dev(xh);
++    c.h = zeros<uint8_t>(expert_h_bytes(rows * k, FF));
++    return c;
++}
++
++void free_call(Call& c) {
++    for (void* p : {(void*) c.d_ids, (void*) c.start, (void*) c.ng, (void*) c.dst, (void*) c.tok, (void*) c.tickets, (void*) c.d_pos,
++                    (void*) c.ptr, (void*) c.d_w, (void*) c.d_resid, (void*) c.d_taps, (void*) c.part, (void*) c.out, (void*) c.xh, c.h})
++        cudaFree(p);
++}
++
++template <class T> bool same(const std::vector<T>& a, const std::vector<T>& b) {
++    return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(T)) == 0;
++}
++
++// What a run leaves: h, the pairs' rows, out and every ring, compared as bytes.
++struct Bits {
++    std::vector<uint8_t> h;
++    std::vector<float> part, out, rings;
++};
++
++// One call with the variant `mask`; `rows_path`: experts_down_rows + experts_finish in place of experts_down.
++Bits run_case(const Experts& X, Call& c, int k, const std::vector<std::vector<float>>& rings0, unsigned mask, bool rows_path,
++              cudaStream_t st) {
++    expert_tune_override((int) mask);
++    const size_t pairs = (size_t) c.rows * k;
++    cudaMemset(c.part, 0, pairs * E * 4);
++    cudaMemset(c.out, 0, (size_t) c.rows * E * 4);
++    cudaMemset(c.h, 0, expert_h_bytes(c.rows * k, FF));
++    cudaMemset(c.tickets, 0, expert_tickets() * 4);
++    std::vector<float*> d_rings;
++    for (const auto& r : rings0) d_rings.push_back(dev(r));
++    MoeFinish f = finish_of(c, d_rings[0]);
++    f.k = k;
++    if (c.rows > kDecodeRows) {   // a batch window: conversations of 5 rows (the last one the rest)
++        const int S = (c.rows + 4) / 5;
++        f.seg.at.n = S;
++        f.seg.n_segs = S;
++        for (int sg = 0; sg <= S; ++sg) f.seg.at.row0[sg] = std::min(c.rows, 5 * sg);
++        for (int sg = 0; sg < S; ++sg) f.seg.c[sg].m_ring = d_rings[(size_t) sg];
++    }
++    moe_plan(c.d_ids, c.rows, k, NE, X.dtable, c.ptr, c.start, c.ng, c.dst, c.tok, st);
++    ExpertCall e = expert_call(X, c, X.dtable);
++    e.pairs = (int) pairs;
++    experts_gate_up(e, st);
++    if (rows_path) {
++        experts_down_rows(e, f, c.rows, st);
++        experts_finish(e, f, c.rows, st);
++    } else {
++        experts_down(e, f, c.rows, st);
++    }
++    cudaStreamSynchronize(st);
++    Bits b;
++    b.h = host(static_cast<const uint8_t*>(c.h), expert_h_bytes(c.rows * k, FF));
++    b.part = host(c.part, pairs * E);
++    b.out = host(c.out, (size_t) c.rows * E);
++    for (float* r : d_rings) {
++        const std::vector<float> v = host(r, (size_t) kConvRing * E);
++        b.rings.insert(b.rings.end(), v.begin(), v.end());
++        cudaFree(r);
++    }
++    expert_tune_override(-1);
++    return b;
++}
++
++std::string mask_name(unsigned m) {
++    std::string s;
++    const auto add = [&](const char* t) {
++        s += s.empty() ? "" : ",";
++        s += t;
++    };
++    if (m & kXtFin) add("fin");
++    if (m & kXtP16) add(m & kXtEf ? "p16ef" : m & kXtR128 ? "p16r128" : m & kXtN4 ? "p16n4" : "p16");
++    return s.empty() ? "off" : s;
++}
++
++std::vector<int> pair_counts() {
++    std::vector<int> v;
++    for (int p = 1; p <= 160; ++p) v.push_back(p);
++    for (int p = 255; p <= 258; ++p) v.push_back(p);
++    for (int p = 511; p <= 513; ++p) v.push_back(p);
++    for (int p = 1000; p <= 1024; ++p) v.push_back(p);
++    return v;
++}
++
++void test_masks(int type, const std::vector<unsigned>& masks) {
++    const char* tag = type == 40 ? "NVFP4" : "MXFP8";
++    const bool bf = type == 46;
++    const Experts X = make_experts(type);
++    cudaStream_t st;
++    cudaStreamCreate(&st);
++    std::vector<int> skipped;
++    std::vector<std::pair<int, int>> cases;   // (rows, k)
++    for (const int p : pair_counts()) {
++        int k = 8;
++        while (k > 1 && p % k) --k;
++        if (p / k > kBatchRows) skipped.push_back(p);
++        else cases.push_back({p / k, k});
++    }
++    for (const unsigned m : masks) {
++        int bad = 0, total = 0;
++        for (const auto& [rows, k] : cases) {
++            Call c = make_call_k(rows, k, bf, 300);
++            const int nrings = rows > kDecodeRows ? (rows + 4) / 5 : 1;
++            std::vector<std::vector<float>> rings0;
++            for (int i = 0; i < nrings; ++i) rings0.push_back(randn((size_t) kConvRing * E, 0.4f));
++            for (const bool rows_path : {false, true}) {
++                const Bits base = run_case(X, c, k, rings0, 0, rows_path, st);
++                const Bits got = run_case(X, c, k, rings0, m, rows_path, st);
++                ++total;
++                const bool eh = same(got.h, base.h), ep = same(got.part, base.part), eo = same(got.out, base.out), er = same(got.rings, base.rings);
++                if (!(eh && ep && eo && er)) {
++                    ++bad;
++                    std::printf("  FAIL %s %s: %d rows x k=%d (%d pairs)%s: h %s part %s out %s rings %s\n", tag, mask_name(m).c_str(), rows, k,
++                                rows * k, rows_path ? " rows path" : "", eh ? "=" : "differs", ep ? "=" : "differs", eo ? "=" : "differs",
++                                er ? "=" : "differs");
++                }
++            }
++            free_call(c);
++        }
++        std::printf("experts %s %-8s: %d of %d calls bitwise = the default kernels (%zu pair counts skipped)\n", tag, mask_name(m).c_str(),
++                    total - bad, total, skipped.size());
++        failures += bad;
++        std::fflush(stdout);
++    }
++    if (!skipped.empty()) {
++        std::printf("  pair counts without k <= 8 dividing them and rows <= %d:", kBatchRows);
++        for (const int p : skipped) std::printf(" %d", p);
++        std::printf("\n");
++    }
++    cudaStreamDestroy(st);
++}
++
++}  // namespace
++
++int main(int argc, char** argv) {
++    int n_dev = 0;
++    if (cudaGetDeviceCount(&n_dev) != cudaSuccess || n_dev == 0) {
++        std::printf("no CUDA device: skipped\n");
++        return 77;
++    }
++    std::vector<unsigned> masks;
++    if (argc > 1) {
++        for (int i = 1; i < argc; ++i) masks.push_back(basalt::models::inkling2::expert_tune_parse(argv[i]));
++    } else {
++        masks = {kXtFin, kXtP16, kXtP16 | kXtN4, kXtP16 | kXtR128, kXtFin | kXtP16 | kXtN4, kXtFin | kXtP16 | kXtR128, kXtP16 | kXtEf};
++    }
++    for (const int type : {40, 46}) test_masks(type, masks);
++    // the existing experts parity test under each variant (CPU reference, bits alone and batched, calls with experts off the card)
++    for (const unsigned m : masks) {
++        std::printf("== experts parity under BASALT_XT_TUNE=%s\n", mask_name(m).c_str());
++        expert_tune_override((int) m);
++        test_format(40);
++        test_format(46);
++        expert_tune_override(-1);
++    }
++    std::printf("%s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);
++    return failures ? 1 : 0;
++}
+-- 
+2.56.1
+
