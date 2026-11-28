@@ -26,7 +26,7 @@ Status: proposals from Phase I0 reading. Nothing here changes production. The de
 - Basalt has no Nix expression and needs install-root layout (`bin/ serve/ tools/ data/ .venv/`). Packaging is real work in A and B alike.
 - Basalt does not cover our service integration: no GPU lease via the host's `flock`, a different port contract, and a `.basalt` pack format that is converted from HF weights.
 
-**Recommendation.** Option A for Phase I1: pin Basalt by commit as a flake input or `fetchFromGitHub`, build with `-DBASALT_MODELS=inkling2` and `znver2` flags, and keep our own code (probe, parity, bench, memory-plan, module) in this repo. Carry NVFP4 KV as a patch series against the pin. Move to a fork (B) only if patches grow past what rebasing handles, or if upstream stops moving. Do not choose C unless Basalt's compile-time geometry or license becomes a blocker. This is a recommendation, not a decision: it needs the user's approval, and the evidence is from source reading only, with no build or run yet.
+**Recommendation.** Option A for Phase I1: pin Basalt by commit as a flake input or `fetchFromGitHub`, build with `-DBASALT_MODELS=inkling2` and `znver2` flags, and keep our own code (probe, parity, bench, memory-plan, module) in this repo. Carry NVFP4 KV as a patch series against the pin. Move to a fork (B) only if patches grow past what rebasing handles, or if upstream stops moving. Do not choose C unless Basalt's compile-time geometry or license becomes a blocker. This is a recommendation, not a decision: it needs the user's approval. The build-phase evidence below came after it and is from builds and a rebase, with no GPU run.
 
 **Reasons this could be wrong**
 
@@ -72,3 +72,19 @@ Reuse Basalt's elastic expert promote/demote and spill planner rather than Qwen'
 1. Approve option A (pinned Basalt plus patches) as the Phase I1 direction?
 2. When may the GPU be used, and is stopping `qwen27b.service` acceptable for a test window? (Not requested yet; see `next-steps.md`.)
 3. Is coordinating a flake-input change in `nix-flakes-refactored` allowed given its staged edits?
+### Evidence from the build phase (2026-11-27, no GPU)
+Details and logs: `docs/build-log.md`, `patches/README.md`.
+**Option A, pinned Basalt plus patches: what was tried**
+- The pin-plus-patch shape works in the flake. `basalt` (the pin, unmodified) and `basalt-nvfp4kv` (the pin plus every `patches/*.patch`) are two attributes of one derivation function, and `patches` is a list argument. Both build on the host, and `.#basalt` stays pristine.
+- Glue code in this repo: `flake.nix` 48 lines, `nix/basalt.nix` 50, `nix/wrappers.nix` 35, `nix/module.nix` 86, `nix/checks.nix` 35: 254 lines of Nix. No Basalt source is copied.
+- Packaging was small. One configure failure (missing `libcublas`) and two sandbox-only test exclusions (`platform_cpu_test`: no `/sys/devices/system/cpu`; `model_layering`: no git tree) were the whole list.
+- Pin build times on the host at low priority with `--cores 4`: 301.80 to 304.56 s for the engine, 463.49 s with tests on; with the PR #702 series 305.92 s and 468.00 s. `ctest -L cpu`: 93 of 93 pass (1 skipped: tokenizer test needs a pack), with or without the series.
+- PR #702 rebase: the PR is based 35 commits before the pin and is `open`/`dirty` upstream. Cherry-picking its two commits conflicted in 6 files and 13 hunks (`model.cpp` 6, `session.cpp` 3, `model.hpp` 1, `attn.cu` 1, two docs files 1 each); the second commit applied clean. The conflicts were not textual: the pin replaced per-session KV sizing with an elastic per-card KV pool, so the NVFP4 row size had to be threaded through `pool_bytes` and the planner by hand. The result compiles, but it is not run or parity-tested on a GPU, so whether it is correct is unknown. One rebase against 35 commits of drift cost 13 hand-resolved hunks; that is a sample of one, and drift continues (Basalt moved 565 PRs in about 6 weeks).
+- Pack and API surface: Basalt's server, converter and tools come with the pin, and `inkling2-api` runs from the pin's `serve/` (its `--help` works under nixpkgs Python). The memory planner is the gap: Basalt provides none for this model.
+**What this says about B and C**
+- B (fork): the 13 hand-resolved hunks would be the same work in a fork. A fork would replace `patches/` with a branch and a rebase against upstream, and would take on the same drift. The build phase gives no evidence that favours or counts against it beyond that.
+- C (standalone): the pin built a working sm_120 binary set with `-DBASALT_MODELS=inkling2` in about 5 minutes, which is the amount of existing work C would have to reproduce. Nothing in the build phase showed a geometry or licence blocker (the compile-time geometry check passes against the official config by hand, `model-contract.md` section 7 item 6).
+**Not shown by this evidence**
+- Nothing here measures speed, accuracy or correctness of Basalt or of the #702 port on the 5090. The patched series might not survive a parity run.
+- Whether upstream will merge or rework #702 itself, which would remove the cost of carrying it.
+Decision: open, for the user.

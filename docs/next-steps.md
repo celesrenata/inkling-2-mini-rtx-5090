@@ -1,34 +1,33 @@
 # Next steps
 
-Nothing in this repo has been pushed, built, or deployed. These are proposals.
+This repo is pushed to GitHub (`celesrenata/inkling-2-mini-rtx-5090`). Pinned Basalt builds on the host without the GPU (`docs/build-log.md`). Nothing is deployed, and `nix-flakes-refactored` is unchanged. The rest are proposals.
 
 ## Needs GPU access (user must say yes first, per the user's instruction)
 
 The GPU belongs to `qwen27b.service`, which holds a blocking exclusive `flock` on `/run/arcane-gpu/5090.lock`. Any GPU use means stopping that service for a window.
 
-- Build the pinned Basalt (`-DBASALT_MODELS=inkling2`, sm_120) and run its parity tests: `inkling2_kv_int8_parity`, `inkling2_kernels_parity`, `inkling2_experts_parity`. The build itself needs no GPU (nvcc only), but the tests do.
+- Run the GPU parity tests of the pinned build: `inkling2_kv_int8_parity`, `inkling2_kernels_parity`, `inkling2_experts_parity` (wrapper `inkling2-parity`, which refuses without `INKLING2_ALLOW_GPU=1`). They are built already; running them needs the GPU.
 - Fetch the `Inkling-2-Mini-NVFP4-MX8.basalt` pack (19.6 GB) onto the host.
 - Measure PCIe link speed under load, VRAM free, clocks and power.
 - Run Basalt's `avx_bench` on the 3900X and a spill-depth sweep, with the Qwen service stopped, to get CPU expert throughput and usable RAM.
 - Baseline benchmarks and quality gates from `benchmark-plan.md`.
-- Test NVFP4 KV (PR #702 backport) against fp8.
+- Test NVFP4 KV (the `patches/` series for PR #702, compiled but never run) against fp8, starting with `inkling2_kv_nvfp4_parity`.
 
 ## Needs user authorization
 
 - Stopping `qwen27b.service`, and when.
-- Pushing this repo to GitHub, and any change to `nix-flakes-refactored` (adding the flake input and a wrapper module). That repo has pre-existing staged edits, so changes there must be coordinated.
+- Applying the `nix-flakes-refactored` change (flake input plus wrapper module). It is prepared as `docs/nix-flakes-refactored-integration.patch` and explained in `docs/integration.md`; that repo has pre-existing staged edits, so it was not touched.
 - Fetching the model pack onto the host (19.6 GB on `/var/lib/vllm`, btrfs).
 - Choosing a loopback port and an OmniRoute provider node for Inkling.
 - Choice in `architecture-decisions.md` AD-1 (pinned Basalt plus patches vs fork vs standalone).
 - Drive use: `nvme1n1` is unmounted and was not inspected. Nothing should touch it without approval.
 
 ## Needs no GPU or authorization
-
-- Flake skeleton for this repo (packages, `nixosModules`, the `inkling2-*` executables) and a Nix build attempt that stays off the host's GPU.
-- Rebase PR #702 onto the pinned Basalt commit, building but not running.
+Done in the build phase: flake skeleton and wrappers, a host build with no GPU use, the PR #702 rebase as a patch series, the section 7 items in `model-contract.md`, and the integration patch. Still open and not needing the GPU:
 - Token-role map and fixtures for Inkling in the quality suite.
-- Resolve the open contract items in `model-contract.md` section 7 by reading the HF modeling code and `model.safetensors.index.json`.
-
+- A memory planner (`inkling2-memory-plan`): Basalt has none for this model (`basalt-plan` exists only in the qwen4exp build; `--gpu-plan` prints only the GPU choice). It would be new code in this repo, and not started.
+- Read the PR #702 resolution (`patches/README.md`) against the pin's elastic KV pool by someone who knows that code.
+- The drafter's tensor names and shapes: `mtp.safetensors` has no index, so `model-contract.md` section 7 item 1 stays partly open until its header is read (a small range request, not the weights; not done without a go-ahead).
 ## First NVFP4 attention KV design sketch
 
 Goal: store the 8 full-attention visits' K and V in NVFP4 (E2M1 codes, E4M3 scale per 16 values) and cut KV from 16 KiB per position (fp8) to about 10 KiB. This is a sketch grounded in source reading. PR #702 already proposes an implementation, so the first task is to evaluate and rebase it, not to write this from scratch.
