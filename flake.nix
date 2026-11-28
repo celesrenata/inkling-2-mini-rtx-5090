@@ -51,6 +51,9 @@
         # reader D2: D1 with the hardware E2M1 decode cvt.rn.f16x2.e2m1x2 (patch 0007); BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1|d2
         basalt-nvfp4kv-readerD2 = mk { patches = patchSet "0007"; pname = "basalt-inkling2-nvfp4kv-readerD2"; };
         basalt-nvfp4kv-readerD2-tests = mk { patches = patchSet "0007"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerD2-tests"; };
+        # reader D3: residency rewrite, K decoded into mma fragments, per-warp V panels, 4 blocks per SM where registers allow (patch 0008, default); BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1|d2|d3
+        basalt-nvfp4kv-readerD3 = mk { patches = patchSet "0008"; pname = "basalt-inkling2-nvfp4kv-readerD3"; };
+        basalt-nvfp4kv-readerD3-tests = mk { patches = patchSet "0008"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerD3-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
