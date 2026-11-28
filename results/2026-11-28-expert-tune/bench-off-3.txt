@@ -1,0 +1,24 @@
+bench experts NVFP4   1 rows: gate/up    12.5 us, down + finish    10.2 us,   8 experts,   1574 GB/s,   5.6 TFLOP/s
+bench experts NVFP4   4 rows: gate/up    27.8 us, down + finish    20.5 us,  30 experts,   2781 GB/s,  10.5 TFLOP/s
+bench experts NVFP4   8 rows: gate/up    44.3 us, down + finish    32.0 us,  54 experts,   3167 GB/s,  13.3 TFLOP/s
+bench experts NVFP4  64 rows: gate/up   114.6 us, down + finish    69.6 us, 127 experts,   3089 GB/s,  44.3 TFLOP/s
+bench experts NVFP4 256 rows: gate/up   184.5 us, down + finish   104.9 us, 128 experts,   1981 GB/s, 112.7 TFLOP/s
+bench experts NVFP4 320 rows: gate/up   218.7 us, down + finish   122.8 us, 128 experts,   1679 GB/s, 119.4 TFLOP/s
+bench experts NVFP4 (one routing)   1 rows: gate/up    12.7 us, down + finish    10.3 us,   8 experts,   1556 GB/s,   5.5 TFLOP/s
+bench experts NVFP4 (one routing)   4 rows: gate/up    16.8 us, down + finish    12.3 us,   8 experts,   1232 GB/s,  17.5 TFLOP/s
+bench experts NVFP4 (one routing)   8 rows: gate/up    17.0 us, down + finish    14.4 us,   8 experts,   1140 GB/s,  32.4 TFLOP/s
+bench experts NVFP4 (one routing)  64 rows: gate/up    50.5 us, down + finish    32.8 us,   8 experts,    430 GB/s,  97.9 TFLOP/s
+bench experts NVFP4 (one routing) 256 rows: gate/up   129.8 us, down + finish    75.8 us,   8 experts,    174 GB/s, 158.7 TFLOP/s
+bench experts NVFP4 (one routing) 320 rows: gate/up   164.6 us, down + finish    94.8 us,   8 experts,    138 GB/s, 157.2 TFLOP/s
+bench experts MXFP8   1 rows: gate/up    17.0 us, down + finish    14.3 us,   8 experts,   2097 GB/s,   4.1 TFLOP/s
+bench experts MXFP8   4 rows: gate/up    54.3 us, down + finish    41.7 us,  30 experts,   2566 GB/s,   5.3 TFLOP/s
+bench experts MXFP8   8 rows: gate/up    77.1 us, down + finish    63.5 us,  49 experts,   2862 GB/s,   7.2 TFLOP/s
+bench experts MXFP8  64 rows: gate/up   204.0 us, down + finish   113.0 us, 125 experts,   3238 GB/s,  25.7 TFLOP/s
+bench experts MXFP8 256 rows: gate/up   282.0 us, down + finish   153.8 us, 128 experts,   2412 GB/s,  74.8 TFLOP/s
+bench experts MXFP8 320 rows: gate/up   309.8 us, down + finish   166.3 us, 128 experts,   2208 GB/s,  85.6 TFLOP/s
+bench experts MXFP8 (one routing)   1 rows: gate/up    17.0 us, down + finish    14.3 us,   8 experts,   2094 GB/s,   4.1 TFLOP/s
+bench experts MXFP8 (one routing)   4 rows: gate/up    21.1 us, down + finish    14.7 us,   8 experts,   1836 GB/s,  14.2 TFLOP/s
+bench experts MXFP8 (one routing)   8 rows: gate/up    21.9 us, down + finish    18.4 us,   8 experts,   1629 GB/s,  25.3 TFLOP/s
+bench experts MXFP8 (one routing)  64 rows: gate/up    63.7 us, down + finish    38.9 us,   8 experts,    640 GB/s,  79.4 TFLOP/s
+bench experts MXFP8 (one routing) 256 rows: gate/up   167.6 us, down + finish    96.9 us,   8 experts,    248 GB/s, 123.3 TFLOP/s
+bench experts MXFP8 (one routing) 320 rows: gate/up   206.1 us, down + finish   119.5 us,   8 experts,    202 GB/s, 125.2 TFLOP/s

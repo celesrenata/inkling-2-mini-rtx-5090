@@ -63,3 +63,28 @@ The default rows (`Cfg<..,8,64,3,0>`) show 82/83 regs for NVFP4, equal to the nc
 `patches-expert/README.md`. Edits are confined to the `Cfg` struct head and the cp.async helpers, `decode_row` (`blk = row + o + ...`), `item_loop` (`wbase` mask, `wdst`, `load_w`, `oa/ob/qa/qb`) and the `down_kernel` prologue copy loop of `expert_tile.cuh`; in `experts.cu` to the includes, `Finish` (new `fast` member and `finish_fast`), the `Tag`/`pick_small` block, the tune functions and the three small-pair branches. A later IQ3_S path that stages its own bytes should keep PM at 0.
 ## How to read the GPU results
 Parity first (`expert-decode-run-plan.md` step 1). Then compare each variant to `off` from the same session on: gate_up and down `gpu__time_duration`, `dram__throughput` percent of peak, `sm__warps_active`, and the decode window's expert share from nsys. A variant is worth enabling by default only with parity passing, KLD identical (step 6) and a repeatable gain; the default stays off until then. If `fin` helps down and `p16*` does not help gate_up, enable only `fin`. The ncu launch ordinals and the 32K random prompt follow `profile.md`; the exact ids of that run were not recorded.
+
+## GPU result, 2026-11-28 (`results/2026-11-28-expert-tune/`)
+Build `basalt-expert` / `-tests`, `BASALT_NVFP4_READER=d1`, `--kv nvfp4`. SM clock and power in `clocks.txt`.
+
+Parity: `inkling2_experts_parity` and `inkling2_experts_tune_parity` (fin, p16, p16n4, p16r128, fin+p16n4, fin+p16r128) pass, 0 failures. `p16ef` traps at once ("an illegal instruction was encountered" in `moe_plan`), as the plan warned: the L2-hinted `cp.async` form is not usable on sm_120.
+
+Micro-bench, gate/up + down per call, microseconds, mean of 3 runs, random routing:
+
+| Variant | NVFP4 1 row | 4 rows | 8 rows | 64 rows | MXFP8 1 | 4 | 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| off | 23.2 | 48.5 | 76.2 | 183.9 | 31.4 | 95.1 | 140.8 |
+| fin | 23.1 | 47.9 | 75.4 | 185.0 | 31.4 | 95.6 | 141.8 |
+| p16 | 27.4 | 68.6 | 111.4 | 185.7 | 34.0 | 105.1 | 157.1 |
+| p16n4 | 27.7 | 71.3 | 112.1 | 184.2 | 33.8 | 103.8 | 156.9 |
+| p16r128 | 27.7 | 70.4 | 111.7 | 183.8 | 35.9 | 96.9 | 155.8 |
+| fin,p16n4 | 27.0 | 71.2 | 111.8 | 184.5 | 35.1 | 103.4 | 156.2 |
+| fin,p16r128 | 29.1 | 70.1 | 111.9 | 184.0 | 35.3 | 98.8 | 149.8 |
+
+The bench repeats calls on the same weights, so its GB/s figures (up to 3,194 GB/s, above DRAM peak) include L2 hits; compare times only. The 16-byte-piece variants are 40 to 50% slower at 4 and 8 rows. `fin` is within noise of `off`.
+
+End to end (`basalt-bench -t conv,struct,prose --seed 1`, two runs each): all variants within run-to-run noise of `off` (conv 307/307, struct 743/742, prose 268/269 tok/s). Wikitext KLD is identical to the last digit for every variant (bit-exact as designed).
+
+Conclusion: none of the B variants helps. The tile design in the pin is already the best of the tried ones; B stays off. The remaining expert headroom (kernels at 63 to 66% of DRAM peak under ncu) is not reached by cp.async piece size, stage count or the finish tail.
+
+Side finding: with NVFP4 KV and reader d1, `conv` decodes at 307 tok/s with 56.4% draft acceptance (draft length 1.83). The fp8 baseline (`results/2026-11-27-basalt-baseline/`, pinned build) gave 356 tok/s at 63.2% (2.29). The short-context drop comes from lower draft acceptance under NVFP4 KV, not from kernel time. Not yet explained; single fixture, two runs.
