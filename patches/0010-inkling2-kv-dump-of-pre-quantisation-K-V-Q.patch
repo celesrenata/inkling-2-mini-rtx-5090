@@ -1,0 +1,366 @@
+From b1f3cced95e23d3d12a061dcfbac51d0f4a9ef1a Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sat, 28 Nov 2026 00:57:28 -0800
+Subject: [PATCH 10/11] inkling2: kv dump of pre-quantisation K, V, Q
+
+BASALT_KV_DUMP=<dir> (unset or empty: off, nothing allocated, the AttnPrep dump pointers stay null and
+attn_prepare_kernel does no extra work) writes the keys and values as store_kv_nvfp4 receives them (val * f, fp16, before
+the key rotation) and the clipped, tau-scaled, unrotated queries, relative states and sinks of sampled positions
+(BASALT_KV_DUMP_Q=from=<p>,every=<n>, default from=1024,every=508, at most 64 samples) of every full-attention visit of a
+prefill, plus each visit's relative table and manifest.json, in the format tools/nvfp4-accuracy/nvfp4_eval.py reads.
+n_pos = 32768 and 8 visits: 1,078,247,680 B. It needs a prompt that starts at position 0 with no prefix-cache hit, in one
+prefill (a warning is printed when the first chunk starts later).
+
+Kernel side: ops.cu attn_prepare_kernel only (the prefill/generic prepare). Host side: kv_dump.hpp (KvDumper, header only) called
+from prompt.cpp layer() around attn_prepare for full visits; collect() synchronises the stream and copies the staging
+buffers (chunk rows x 8 x 128 x 2 B for K and V, 64 sampled rows for Q) out. prompt.cpp has no CUDA graph capture around
+attn_prepare (grep finds none in the file), so the synchronise is legal there. The decode path (glue.cu, attn.cu) is not
+touched. Reader files are not touched.
+
+Not built or run in this tree: built by the nix attrs added in the flake commit.
+---
+ include/basalt/models/inkling2/kernels.hpp |   9 +
+ include/basalt/models/inkling2/kv_dump.hpp | 212 +++++++++++++++++++++
+ src/models/inkling2/kernels/ops.cu         |  21 ++
+ src/models/inkling2/prompt.cpp             |  23 +++
+ 4 files changed, 265 insertions(+)
+ create mode 100644 include/basalt/models/inkling2/kv_dump.hpp
+
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index 5ccd23d5..8db0ceea 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -121,6 +121,15 @@ struct AttnPrep {
+     float* r = nullptr;                ///< out: the relative states [rows][kHeads][kRel]
+     float* sink = nullptr;             ///< out: [rows][kHeads]
+     Segments seg;                      ///< a batch window's (decode_prepare only): each segment's caches and rings
++    // BASALT_KV_DUMP (kv_dump.hpp), attn_prepare only: the pre-quantisation K, V (fp16 bits [rows][kKvHeads][kHeadDim]), the
++    // sampled rows' Q (fp16 bits) [64][kHeads][kHeadDim], r and sink, all null (no work) unless the dump is on
++    uint16_t* dump_k = nullptr;
++    uint16_t* dump_v = nullptr;
++    uint16_t* dump_q = nullptr;
++    float* dump_r = nullptr;
++    float* dump_sink = nullptr;
++    int dump_q_from = 0, dump_q_every = 1;   ///< position p is sampled when p >= from and (p - from) % every == 0
++    int64_t dump_q_slot0 = 0;                ///< sample slot (p - from) / every of dump_q's first slot
+ };
+ /// Convolves the window's keys and values (positions before the window read from the rings, below position 0 zero),
+ /// clips the keys, norms the values, writes both to the cache, and prepares q, r and the sinks. Then the rings take the
+diff --git a/include/basalt/models/inkling2/kv_dump.hpp b/include/basalt/models/inkling2/kv_dump.hpp
+new file mode 100644
+index 00000000..47a18c18
+--- /dev/null
++++ b/include/basalt/models/inkling2/kv_dump.hpp
+@@ -0,0 +1,212 @@
++// include/basalt/models/inkling2/kv_dump.hpp - BASALT_KV_DUMP: the pre-quantisation keys, values and sampled queries of a prompt's
++// full-attention visits, for the offline NVFP4 accuracy tool (tools/nvfp4-accuracy/nvfp4_eval.py reads the format).
++//
++// BASALT_KV_DUMP=<dir> turns it on (unset or empty: off, nothing allocated, no kernel does any extra work). BASALT_KV_DUMP_Q=
++// from=<p>,every=<n> (default from=1024,every=508) picks the sampled query positions: p >= from and (p - from) % every == 0,
++// the first 64 of them. The dump covers one prefill that starts at position 0 with no prefix-cache hit. Files in <dir>, per full
++// visit v (the ordinal among the full-attention visits in the geometry's visit order), little-endian:
++//   visit{v}_k.f16 / visit{v}_v.f16   [n_pos][8][128] fp16, K and V as the writer receives them (val * f), before the rotation
++//   visit{v}_q.f16                    [n_q][24][128] fp16, the clipped and tau-scaled queries, not rotated
++//   visit{v}_r.f32 [n_q][24][16], visit{v}_sink.f32 [n_q][24], visit{v}_table.f32 [16][1024] (the relative table)
++//   manifest.json                     rewritten after every full visit of every chunk
++// For n_pos = 32768 and 8 full visits that is 1,078,247,680 B. Host side only; the kernel side is in ops.cu attn_prepare_kernel.
++#pragma once
++#include "basalt/models/inkling2/kernels.hpp"
++#include <cuda_runtime.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <algorithm>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++namespace basalt::models::inkling2 {
++constexpr int kKvDumpSlots = 64;   ///< sampled positions at most
++/// BASALT_KV_DUMP read once: the directory, empty when the dump is off.
++inline const std::string& kv_dump_dir() {
++    static const std::string dir = [] {
++        const char* e = std::getenv("BASALT_KV_DUMP");
++        return std::string(e != nullptr ? e : "");
++    }();
++    return dir;
++}
++struct KvDumpSampling {
++    int from = 1024, every = 508;
++};
++/// BASALT_KV_DUMP_Q = "from=<p>,every=<n>": unknown keys and values below the minimum (from >= 0, every >= 1) keep the defaults.
++inline KvDumpSampling kv_dump_sampling() {
++    static const KvDumpSampling s = [] {
++        KvDumpSampling out;
++        const char* e = std::getenv("BASALT_KV_DUMP_Q");
++        std::string text(e != nullptr ? e : "");
++        size_t at = 0;
++        while (at < text.size()) {
++            size_t end = text.find(',', at);
++            if (end == std::string::npos) end = text.size();
++            const std::string item = text.substr(at, end - at);
++            const size_t eq = item.find('=');
++            if (eq != std::string::npos) {
++                const long v = std::strtol(item.c_str() + eq + 1, nullptr, 10);
++                if (item.compare(0, eq, "from") == 0 && v >= 0 && v < (1l << 30)) out.from = (int) v;
++                if (item.compare(0, eq, "every") == 0 && v >= 1 && v < (1l << 30)) out.every = (int) v;
++            }
++            at = end + 1;
++        }
++        return out;
++    }();
++    return s;
++}
++/// What the manifest needs from the model's geometry.
++struct KvDumpMeta {
++    float qk_clip = 0.f, rel_clip = 0.f, log_floor = 0.f, log_alpha = 0.f;
++    std::vector<int> layers;   ///< the layer of each full visit, by ordinal
++};
++class KvDumper {
++public:
++    KvDumper() = default;
++    KvDumper(const KvDumper&) = delete;
++    KvDumper& operator=(const KvDumper&) = delete;
++    ~KvDumper() {
++        for (Staging& s : stage_) free_staging(s);
++    }
++    bool enabled() const { return !kv_dump_dir().empty() && !failed_; }
++    /// Before attn_prepare of a full visit: points `ap` at this card's staging buffers (allocated on the first call, grown
++    /// when a chunk has more rows). False (the dump is then off) when an allocation fails.
++    bool attach(AttnPrep& ap, int rows, int64_t pos0) {
++        int dev = 0;
++        if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= (int) stage_.size()) return fail("device");
++        Staging& s = stage_[(size_t) dev];
++        if (s.rows < rows) {
++            free_staging(s);
++            const size_t kv = (size_t) rows * kKvHeads * kHeadDim;
++            if (cudaMalloc((void**) &s.k, kv * 2) != cudaSuccess || cudaMalloc((void**) &s.v, kv * 2) != cudaSuccess ||
++                cudaMalloc((void**) &s.q, (size_t) kKvDumpSlots * kHeads * kHeadDim * 2) != cudaSuccess ||
++                cudaMalloc((void**) &s.r, (size_t) kKvDumpSlots * kHeads * kRel * 4) != cudaSuccess ||
++                cudaMalloc((void**) &s.sink, (size_t) kKvDumpSlots * kHeads * 4) != cudaSuccess) {
++                free_staging(s);
++                return fail("allocate the staging buffers");
++            }
++            s.rows = rows;
++        }
++        const KvDumpSampling q = kv_dump_sampling();
++        ap.dump_k = s.k;
++        ap.dump_v = s.v;
++        ap.dump_q = s.q;
++        ap.dump_r = s.r;
++        ap.dump_sink = s.sink;
++        ap.dump_q_from = q.from;
++        ap.dump_q_every = q.every;
++        ap.dump_q_slot0 = first_slot(pos0, q);
++        return true;
++    }
++    /// After attn_prepare of full visit `ordinal` (chunk of `rows` rows from pos0): waits for the stream, copies the staging
++    /// buffers out and writes them into the visit's files, then rewrites the manifest.
++    void collect(void* stream, int ordinal, int rows, int64_t pos0, const float* rel_table, const KvDumpMeta& meta) {
++        if (failed_) return;
++        int dev = 0;
++        cudaGetDevice(&dev);
++        const Staging& s = stage_[(size_t) dev];
++        if (cudaStreamSynchronize((cudaStream_t) stream) != cudaSuccess) {
++            fail("synchronize");
++            return;
++        }
++        const KvDumpSampling q = kv_dump_sampling();
++        const bool first = pos0 == 0;
++        if (!warned_ && pos0 != 0) {
++            warned_ = true;
++            std::fprintf(stderr, "BASALT_KV_DUMP: the prompt starts at position %lld: earlier positions are not in the dump\n",
++                         (long long) pos0);
++        }
++        const std::string base = kv_dump_dir() + "/visit" + std::to_string(ordinal);
++        const size_t kv_bytes = (size_t) rows * kKvHeads * kHeadDim * 2;
++        std::vector<uint8_t> host(kv_bytes);
++        bool ok = true;
++        for (int which = 0; which < 2 && ok; ++which) {
++            ok = cudaMemcpy(host.data(), which ? s.v : s.k, kv_bytes, cudaMemcpyDeviceToHost) == cudaSuccess &&
++                 write_at(base + (which ? "_v.f16" : "_k.f16"), (int64_t) pos0 * kKvHeads * kHeadDim * 2, host.data(), kv_bytes, first);
++        }
++        // the sampled rows of this chunk: slots slot0 .. slot0 + n - 1 of the staging buffers
++        const int64_t slot0 = first_slot(pos0, q);
++        int64_t n = 0;
++        while (slot0 + n < kKvDumpSlots && (int64_t) q.from + (slot0 + n) * q.every < pos0 + rows) ++n;
++        const size_t qb = (size_t) kHeads * kHeadDim * 2, rb = (size_t) kHeads * kRel * 4, sb = (size_t) kHeads * 4;
++        std::vector<uint8_t> hq((size_t) std::max<int64_t>(n, 1) * qb), hr((size_t) std::max<int64_t>(n, 1) * rb),
++            hs((size_t) std::max<int64_t>(n, 1) * sb);
++        if (ok && n > 0)
++            ok = cudaMemcpy(hq.data(), s.q, (size_t) n * qb, cudaMemcpyDeviceToHost) == cudaSuccess &&
++                 cudaMemcpy(hr.data(), s.r, (size_t) n * rb, cudaMemcpyDeviceToHost) == cudaSuccess &&
++                 cudaMemcpy(hs.data(), s.sink, (size_t) n * sb, cudaMemcpyDeviceToHost) == cudaSuccess;
++        ok = ok && write_at(base + "_q.f16", slot0 * (int64_t) qb, hq.data(), (size_t) n * qb, first) &&
++             write_at(base + "_r.f32", slot0 * (int64_t) rb, hr.data(), (size_t) n * rb, first) &&
++             write_at(base + "_sink.f32", slot0 * (int64_t) sb, hs.data(), (size_t) n * sb, first);
++        if (ok && first && rel_table != nullptr) {
++            std::vector<float> table((size_t) kRel * kExtent);
++            ok = cudaMemcpy(table.data(), rel_table, table.size() * 4, cudaMemcpyDeviceToHost) == cudaSuccess &&
++                 write_at(base + "_table.f32", 0, table.data(), table.size() * 4, true);
++        }
++        if (!ok) {
++            fail("write the dump");
++            return;
++        }
++        write_manifest(pos0 + rows, q, meta);
++    }
++private:
++    struct Staging {
++        uint16_t *k = nullptr, *v = nullptr, *q = nullptr;
++        float *r = nullptr, *sink = nullptr;
++        int rows = 0;
++    };
++    std::vector<Staging> stage_ = std::vector<Staging>(16);
++    bool failed_ = false, warned_ = false;
++    static int64_t first_slot(int64_t pos0, const KvDumpSampling& q) {
++        return pos0 <= q.from ? 0 : (pos0 - q.from + q.every - 1) / q.every;
++    }
++    static void free_staging(Staging& s) {
++        for (void* p : {(void*) s.k, (void*) s.v, (void*) s.q, (void*) s.r, (void*) s.sink})
++            if (p != nullptr) cudaFree(p);
++        s = Staging{};
++    }
++    bool fail(const char* what) {
++        if (!failed_) std::fprintf(stderr, "BASALT_KV_DUMP: could not %s: the dump is off from here\n", what);
++        failed_ = true;
++        return false;
++    }
++    // bytes at `offset` of `path`; `truncate` starts the file anew (the first chunk)
++    static bool write_at(const std::string& path, int64_t offset, const void* data, size_t bytes, bool truncate) {
++        const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | (truncate ? O_TRUNC : 0), 0644);
++        if (fd < 0) return false;
++        const uint8_t* p = static_cast<const uint8_t*>(data);
++        bool ok = true;
++        while (bytes > 0 && ok) {
++            const ssize_t w = ::pwrite(fd, p, bytes, (off_t) offset);
++            if (w <= 0) ok = false;
++            else {
++                p += w;
++                bytes -= (size_t) w;
++                offset += w;
++            }
++        }
++        ::close(fd);
++        return ok;
++    }
++    void write_manifest(int64_t n_pos, const KvDumpSampling& q, const KvDumpMeta& meta) {
++        std::string m = "{\"n_pos\": " + std::to_string(n_pos) + ", \"n_visits\": " + std::to_string(meta.layers.size()) +
++                        ", \"kv_heads\": 8, \"head_dim\": 128, \"heads\": 24, \"rel\": 16, \"extent\": 1024, \"scale\": 0.08838834764831845";
++        char buf[160];
++        std::snprintf(buf, sizeof buf, ", \"qk_clip\": %.9g, \"rel_clip\": %.9g, \"log_floor\": %.9g, \"log_alpha\": %.9g",
++                      (double) meta.qk_clip, (double) meta.rel_clip, (double) meta.log_floor, (double) meta.log_alpha);
++        m += buf;
++        m += ", \"qpos\": [";
++        for (int s = 0; s < kKvDumpSlots && (int64_t) q.from + (int64_t) s * q.every < n_pos; ++s)
++            m += (s ? ", " : "") + std::to_string((int64_t) q.from + (int64_t) s * q.every);
++        m += "], \"visits\": [";
++        for (size_t i = 0; i < meta.layers.size(); ++i)
++            m += (i ? ", " : "") + std::string("{\"visit\": ") + std::to_string(i) + ", \"layer\": " + std::to_string(meta.layers[i]) +
++                 ", \"full\": true}";
++        m += "]}\n";
++        if (!write_at(kv_dump_dir() + "/manifest.json", 0, m.data(), m.size(), true)) fail("write manifest.json");
++    }
++};
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/ops.cu b/src/models/inkling2/kernels/ops.cu
+index 50756e15..4d198de8 100644
+--- a/src/models/inkling2/kernels/ops.cu
++++ b/src/models/inkling2/kernels/ops.cu
+@@ -302,6 +302,12 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+         const int64_t cell = p % a.cap;
+         const size_t row_bytes = (size_t) kv_cache_row_bytes(a.fp8, a.int8, a.nvfp4);
+         void* cache = which ? a.v_cache : a.k_cache;
++        if (uint16_t* dump = which ? a.dump_v : a.dump_k) {   // BASALT_KV_DUMP: the value the writer receives, before any rotation
++            uint16_t* dst = dump + ((size_t) r * kKvHeads + w) * kHeadDim + lane * 4;
++            const float dv[4] = {val0, val1, val2, val3};
++#pragma unroll
++            for (int u = 0; u < 4; ++u) dst[u] = __half_as_ushort(__float2half_rn(__fmul_rn(dv[u], f)));
++        }
+         if (a.nvfp4) {
+             float val[4] = {val0, val1, val2, val3};
+             void* row = static_cast<uint8_t*>(cache) + ((size_t) cell * kKvHeads + w) * row_bytes;
+@@ -330,6 +336,17 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+         ss = warp_sum(ss);
+         const float f = fminf(a.qk_clip / (sqrtf(ss) + 1e-6f), 1.f) * tau;
+         float qf[4] = {__fmul_rn(q0, f), __fmul_rn(q1, f), __fmul_rn(q2, f), __fmul_rn(q3, f)};
++        // BASALT_KV_DUMP: a sampled position's query before the rotation, its relative state and its sink
++        int dump_slot = -1;
++        if (a.dump_q != nullptr && p >= a.dump_q_from && (p - a.dump_q_from) % a.dump_q_every == 0) {
++            const int64_t slot = (int64_t) ((p - a.dump_q_from) / a.dump_q_every) - a.dump_q_slot0;
++            if (slot >= 0 && slot < 64) dump_slot = (int) slot;
++        }
++        if (dump_slot >= 0) {
++            uint16_t* dst = a.dump_q + ((size_t) dump_slot * kHeads + h) * kHeadDim + i;
++#pragma unroll
++            for (int u = 0; u < 4; ++u) dst[u] = __half_as_ushort(__float2half_rn(qf[u]));
++        }
+         if (a.nvfp4) prep::hadamard128_warp(qf, lane);
+         *reinterpret_cast<float4*>(a.q + ((size_t) r * kHeads + h) * kHeadDim + i) =
+             make_float4(qf[0], qf[1], qf[2], qf[3]);
+@@ -339,6 +356,10 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+         const float fr = fminf(a.rel_clip / (sqrtf(rs) + 1e-6f), 1.f) * tau;
+         if (lane < kRel) a.r[((size_t) r * kHeads + h) * kRel + lane] = rv * fr;
+         if (lane == 0) a.sink[(size_t) r * kHeads + h] = yq[kOffSink + h];
++        if (dump_slot >= 0) {
++            if (lane < kRel) a.dump_r[((size_t) dump_slot * kHeads + h) * kRel + lane] = rv * fr;
++            if (lane == 0) a.dump_sink[(size_t) dump_slot * kHeads + h] = yq[kOffSink + h];
++        }
+     }
+ }
+ 
+diff --git a/src/models/inkling2/prompt.cpp b/src/models/inkling2/prompt.cpp
+index 6ef1c350..2639d9b8 100644
+--- a/src/models/inkling2/prompt.cpp
++++ b/src/models/inkling2/prompt.cpp
+@@ -15,6 +15,7 @@
+ #include "basalt/kernels/row_norm.hpp"
+ #include "basalt/log.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
++#include "basalt/models/inkling2/kv_dump.hpp"
+ #include "basalt/models/inkling2/prompt_kernels.hpp"
+ #include "basalt/prefill/moe_fp4.hpp"
+ #include "basalt/prefill/moe_mxfp8.hpp"
+@@ -734,7 +735,12 @@ private:
+         ap.q = b().q;
+         ap.r = b().r;
+         ap.sink = b().sink;
++        // BASALT_KV_DUMP: a full visit's pre-quantisation K, V and sampled Q. The prompt's launches are plain stream launches (no
++        // CUDA graph is captured around attn_prepare in this file), so the synchronise inside collect() is legal here.
++        int dump_ord = full && dump_.enabled() ? dump_ordinal(s.visit) : -1;
++        if (dump_ord >= 0 && !dump_.attach(ap, rows, pos0)) dump_ord = -1;
+         attn_prepare(ap, rows, strm());
++        if (dump_ord >= 0) dump_.collect(strm(), dump_ord, rows, pos0, w.rel_table, dump_meta_);
+         AttnPromptArgs aa;
+         aa.q = b().q;
+         aa.r = b().r;
+@@ -1037,8 +1043,25 @@ private:
+         return true;
+     }
+ 
++    // The ordinal of a full-attention visit among the full visits in g_.visits order (the dump's visit number).
++    int dump_ordinal(int visit) {
++        if (dump_meta_.layers.empty()) {
++            dump_meta_.qk_clip = g_.qk_clip;
++            dump_meta_.rel_clip = g_.rel_clip;
++            dump_meta_.log_floor = g_.log_floor;
++            dump_meta_.log_alpha = g_.log_alpha;
++            for (const Visit& v : g_.visits)
++                if (!g_.swa[(size_t) v.layer]) dump_meta_.layers.push_back(v.layer);
++        }
++        int ordinal = 0;
++        for (int i = 0; i < visit; ++i)
++            if (!g_.swa[(size_t) g_.visits[(size_t) i].layer]) ++ordinal;
++        return ordinal;
++    }
+     InklingModel& m_;
+     const Geometry& g_;
++    KvDumper dump_;
++    KvDumpMeta dump_meta_;
+     int chunk_ = kPromptChunk;   // rows of one chunk forward
+     // the first card's arena when a long read may widen its chunk: the range, its two backings, the wide read's tap
+     uint8_t* wide_va_ = nullptr;
+-- 
+2.56.1
+
