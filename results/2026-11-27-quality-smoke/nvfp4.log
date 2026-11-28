@@ -1,0 +1,13 @@
+inkling2-quality run plan: profile=smoke kv=nvfp4 seed=1234 max-context=267264
+token counter: exact
+  needle         32K x4  (4 prompt hashes)
+  crossfile      32K x10  (10 prompt hashes)
+  contradiction  32K x8  (8 prompt hashes)
+  toolcall       32K x8  (8 prompt hashes)
+  codeedit       32K x6  (6 prompt hashes)
+  kld            32K x1  (raw engine, one stream per context)
+estimated wall time: 790 s (ESTIMATE from documented speeds, not a measurement)
+hard budget: 900 s
+SMOKE: no verdict
+done in 133 s; results in /home/celes/inkling-evidence/quality/smoke/nvfp4/results.json
+SMOKE: no verdict

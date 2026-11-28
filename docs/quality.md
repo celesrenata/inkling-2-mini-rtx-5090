@@ -58,3 +58,21 @@ The earlier plan guessed 1 to 1.5 h for the full profile; the item counts above 
 1. Margins (5 pp composite, 10 pp per test, G4 thresholds): confirm or change before the run, not after.
 2. Mandatory set (tests 1, 2, 3, 5, 6, 7) and optional (4, 500K).
 3. Whether the full profile at about 2.7 h per format is acceptable, and which NVFP4 reader build (`basalt-nvfp4kv`, or `-readerA|B|C|D1|D2`, env `BASALT_NVFP4_READER`) is the one being judged.
+
+## Smoke run, 2026-11-27 (first GPU use of the harness; `results/2026-11-27-quality-smoke/`)
+Builds: pinned `basalt` (fp8) and `basalt-nvfp4kv` (PR #702, legacy reader). 32K context, seed 1234, `--max-context 267264`, 37 prompts, 133 to 143 s per format. This is a plumbing check; the harness prints "no verdict" for it and the validity gate (300 items, noise floor) is not met.
+
+| Test | items | fp8 | nvfp4 |
+|---|---:|---:|---:|
+| needle | 32 | 96.9% | 75.0% |
+| crossfile | 10 | 90% | 90% |
+| contradiction | 8 | 100% | 100% |
+| toolcall | 8 | 100% | 100% |
+| codeedit | 6 | 100% | 100% |
+
+`compare` reports G1 FAIL and G2 needle FAIL on these numbers, but all 8 lost needle items come from one prompt (`needle-32-000`, all eight needles scored 0, no distractor confusion). The nvfp4 server log shows that request ended with `end=length` at tg=2048, the `max_tokens` cap (Inkling cannot switch thinking off). The same prompt ended with `end=stop` after 1,055 tokens on fp8. So the loss is one generation cut off by the 2,048-token cap, not a measured retrieval failure. It is still one of four prompts and unexplained: whether NVFP4 makes reasoning longer on average is not shown by one case. The full profile and the fp8 rerun noise floor are needed before reading anything into needle accuracy.
+
+Harness issues found:
+- `results.json` stores scores but not the model's answer text or the stop reason, so a truncated reply and a wrong answer look the same. Add `end` (stop or length) and the answer to each item.
+- The KLD test returned `capacity_refused` for both formats at 32K (G4 not exercised). Cause not yet investigated.
+- Smoke needle uses the cluster of one prompt as 8 items; the cluster bootstrap correctly treats them as one, which is why the lower bound is so wide.
