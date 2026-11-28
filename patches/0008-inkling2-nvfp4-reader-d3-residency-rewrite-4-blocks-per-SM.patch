@@ -1,0 +1,611 @@
+From 4e48d787b80f6bbd67ec2146070d0c90b33126e1 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Fri, 27 Nov 2026 21:29:39 -0800
+Subject: [PATCH] inkling2: NVFP4 reader d3, residency rewrite
+ (BASALT_NVFP4_READER=d3, default)
+
+Reader generation D, step 3, cumulative on d2. attn_nvfp4_d_kernel<BM, 3> keeps the numerics of d2 (z = 64, 64-key chunks, same mma
+k order, same fp16 decode words, same softmax xor tree and alpha timing) and changes the schedule for residency:
+- K is decoded straight into the mma B fragments from the raw 80 B ring row (2 x LDS.128 per 4 k-steps, __byte_perm gather of
+  code byte c of the two words of a step, decode8_nvfp4_h2_cvt): no decoded K tile, no K store or ldmatrix.
+- V is decoded by the warp that multiplies it: 16 keys at a time into a private 16 x 40 half panel (ldmatrix.trans), 32 output
+  channels per warp.
+- One raw K slot and one raw V slot, staggered cp.async (V(it) after barrier B0, K(it+1) after B1, V landed before B2): 3 barriers
+  per chunk. One dynamic blob per block (D3Layout: slots, score/probability tile, panels, row state; Q staging aliases its start).
+- Row classes BM 16, 24 (tile 1 of the A fragments has 8 live rows: a1 and a3 are 0, P loaded with ldmatrix.x2) and 32, chosen from
+  max_seg_rows * kGroup (launch_nvfp4_staged now forwards it; the d1 and d2 choice is unchanged).
+- Resource gate: BM16 128 regs cap (4 blocks per SM); BM24 and BM32 spilled at 128 (even with the two-pass exp2f and the
+  in-loop P loads), so they use the documented fallback, 168 regs (3 blocks per SM).
+nvfp4_d_fragment_selftest() compares the K fragment gather and decode with decode8_nvfp4_h2 in the mma B layout;
+inkling2_kv_nvfp4_parity prints "kv nvfp4 d fragment selftest: rows=N mismatches=M" and fails on M != 0. Default reader: d3.
+Not run on a GPU.
+---
+ src/models/inkling2/kernels/attn.cu           |  21 +-
+ src/models/inkling2/kernels/attn_nvfp4_d.cu   | 404 +++++++++++++++++-
+ src/models/inkling2/kernels/attn_nvfp4_d.hpp  |  11 +-
+ .../inkling2/kernels/kv_nvfp4_parity.cu       |   8 +-
+ 4 files changed, 428 insertions(+), 16 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index 621b08d8..c8288fe4 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -2238,12 +2238,12 @@ static bool mma_decode(const AttnArgs& a, int rows, int64_t max_keys) {
+     return a.int8 && a.window == 0 && rows <= limit && (kMmaSingleton || rows >= 2) && max_keys >= kMmaMinKeys;
+ }
+ 
+-// NVFP4 MMA reader variant. BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1|d2 overrides the compiled default; it is read once on the host,
++// NVFP4 MMA reader variant. BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1|d2|d3 overrides the compiled default; it is read once on the host,
+ // so a CUDA graph capture sees one fixed kernel. Unknown values keep the default. b2 and b3 stage the packed rows and scales
+ // through a cp.async ring of 2 or 3 stages (patch 0004). c uses the KH=32 staged kernel (RD 4, patch 0005) on the half_kv
+-// launch and b2 elsewhere. d1 (5, patch 0006) and d2 (6, patch 0007) are the separate attn_nvfp4_d.cu kernel (sm_120a); d3 = 7 and
+-// x1 = 8 are reserved for later patches.
+-constexpr int kNvfp4ReaderDefault = 6;
++// launch and b2 elsewhere. d1 (5, patch 0006), d2 (6, patch 0007) and d3 (7, patch 0008) are the separate attn_nvfp4_d.cu kernel (sm_120a); x1 = 8
++// is reserved for a later patch.
++constexpr int kNvfp4ReaderDefault = 7;
+ static int nvfp4_reader() {
+     static const int mode = [] {
+         const char* v = std::getenv("BASALT_NVFP4_READER");
+@@ -2254,16 +2254,17 @@ static int nvfp4_reader() {
+         if (v != nullptr && std::strcmp(v, "c") == 0) return 4;
+         if (v != nullptr && std::strcmp(v, "d1") == 0) return 5;
+         if (v != nullptr && std::strcmp(v, "d2") == 0) return 6;
++        if (v != nullptr && std::strcmp(v, "d3") == 0) return 7;
+         return kNvfp4ReaderDefault;
+     }();
+     return mode;
+ }
+ // Staged NVFP4 readers (RD 2, 3 and, on the half_kv launch, 4): the ring lives in dynamic shared memory, RD stages of kNvfp4StageBytes.
+ template <int BM>
+-static void launch_nvfp4_staged(int rd, bool half_kv, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
++static void launch_nvfp4_staged(int rd, bool half_kv, int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
+                                 float* part_ml, float* part_acc) {
+     if (rd >= 5) {   // generation D: its own translation unit, half_kv is not used
+-        launch_nvfp4_d(rd, BM, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        launch_nvfp4_d(rd, m_rows, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+         return;
+     }
+     if (rd >= 4 && half_kv) bk::launch_pdl(attn_mma_kernel<false, BM, 32, true, 4>, grid, dim3(128), kNvfp4HalfRing * kNvfp4HalfSlotBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+@@ -2321,13 +2322,13 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         const dim3 grid((unsigned) (nseg * tiles_per_seg), kKvHeads, (unsigned) mma_z);
+         if (bm == 32) {
+             if (half_kv) {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), half_kv, max_seg_rows * kGroup, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 32, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 32, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             } else {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), half_kv, max_seg_rows * kGroup, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 32, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+@@ -2335,13 +2336,13 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+             }
+         } else {
+             if (half_kv) {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<16>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<16>(nvfp4_reader(), half_kv, max_seg_rows * kGroup, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 16, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 16, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             } else {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<16>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<16>(nvfp4_reader(), half_kv, max_seg_rows * kGroup, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 16, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 2b14c038..67862de4 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -9,6 +9,9 @@
+ //     score and probability accesses are bank-conflict free (tools/nvfp4-reader-d/bank_model.py);
+ //   - the relative-state row is read from global (no shared copy).
+ // VER 1 (d1): the byte_perm E2M1 decode of reader a. VER 2 (d2): the same words from the hardware cvt.rn.f16x2.e2m1x2.
++// VER 3 (d3): d2 with the residency rewrite described at D3Layout: K decoded into the mma B fragments from the raw ring, V decoded
++// per warp into 16-key panels, one raw slot each for K and V (3 barriers per chunk), BM 16, 24 or 32 rows, 4 blocks per SM
++// where the registers allow (BM 16), 3 for BM 24 and 32.
+ #include "attn_nvfp4_d.hpp"
+ #include "attn_mma.cuh"
+ #include "nvfp4_decode.cuh"
+@@ -22,6 +25,7 @@ namespace {
+ namespace bk = basalt::kernels;
+ using attn_mma::ldsm_x2;
+ using attn_mma::ldsm_x4;
++using attn_mma::ldsm_x4_t;
+ using attn_mma::mma16816;
+ constexpr int kGroup = kHeads / kKvHeads;   // query heads per key/value head, as attn.cu
+ constexpr int kWindowSplits = 32;           // attn.cu's kWindowMmaSplits
+@@ -53,10 +57,353 @@ __device__ __forceinline__ int score_off(int row, int key) {
+ }
+ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 * ((key >> 3) ^ (row & 7)) + (key & 7); }
+ 
++// ---- VER 3 (d3): residency rewrite, 4 blocks per SM ---------------------------------------------------------------------------
++// One dynamic blob per block (D3Layout): the raw K slot and V slot of the current chunk at the cache's 80 B row pitch, the
++// score/probability tile, four 16-key V panels (one per warp) and the row state. K is decoded straight into the mma B fragments
++// from the raw slot (no decoded K tile), V is decoded by the warp that multiplies it into its private panel. The decode words,
++// the mma order, the softmax and the alpha timing are those of VER 2.
++constexpr int kPanelHalves = 40;                          // panel row: 32 halves of data + 8 of padding = 80 B
++constexpr int kPanelBytes = 16 * kPanelHalves * 2;        // 16 keys, 1,280 B, one per warp
++template <int BM>
++struct D3Layout {
++    static constexpr int kK = 0, kV = kSlotBytes, kTile = 2 * kSlotBytes, kTileBytes = BM * 256;
++    static constexpr int kPanel = kTile + kTileBytes, kState = kPanel + 4 * kPanelBytes;
++    static constexpr int kBytes = kState + BM * 5 * 4;    // rm, rl, ra, rpos, rlo
++    static_assert(BM * (kHeadDim + 8) * 2 <= kState, "Q staging must stay clear of the row state");
++    static_assert(BM != 32 || kBytes == 24192);
++};
++// Registers per class: 128 gives 4 blocks per SM (65,536 / 512 threads); 168 gives 3 (the resource gate's fallback for a class
++// that spills at 128: BM 24 and BM 32, see the patch description).
+ template <int BM, int VER>
+-__global__ void __maxnreg__(200)
++constexpr int d_maxnreg() { return VER >= 3 ? (BM == 16 ? 128 : 168) : 200; }
++__device__ __forceinline__ void cp_wait1() { asm volatile("cp.async.wait_group 1;" ::: "memory"); }
++// B fragment of one 16-dim k-step of a K row (n = the key of this lane's group g, k = 2c, 2c + 1 and 2c + 8, 2c + 9): the code
++// bytes c of the step's two words hold exactly those four nibbles; the decode is decode8_nvfp4_h2_cvt on the 16 gathered bits.
++__device__ __forceinline__ void d3_kfrag(const uint32_t (&w)[8], unsigned sc_h2, int c, int s, unsigned& b0, unsigned& b1) {
++    const uint32_t sel = (uint32_t) c | ((uint32_t) (4 + c) << 4) | ((uint32_t) c << 8) | ((uint32_t) (4 + c) << 12);
++    const uint4 d = decode8_nvfp4_h2_cvt(__byte_perm(w[2 * s], w[2 * s + 1], sel), sc_h2);
++    b0 = d.x;
++    b1 = d.y;
++}
++// The 8 code words of the 80 B K row at `row` for k-steps 4h .. 4h + 3 (2 x LDS.128): w[2 * s'] of step s = 4h + s'.
++__device__ __forceinline__ void d3_kload(const unsigned char* row, int h, uint32_t (&w)[8]) {
++#pragma unroll
++    for (int i = 0; i < 2; ++i) {
++        const uint4 t = *reinterpret_cast<const uint4*>(row + 32 * h + 16 * i);
++        w[4 * i] = t.x, w[4 * i + 1] = t.y, w[4 * i + 2] = t.z, w[4 * i + 3] = t.w;
++    }
++}
++// The half2 scale of k-step s from the 8 scale bytes (one fp8x2 conversion per pair of steps, as nvfp4_sc2_h2).
++__device__ __forceinline__ unsigned d3_kscale(uint2 sb, int s) {
++    const uint32_t word = (s >> 2) ? sb.y : sb.x;
++    unsigned s0, s1;
++    nvfp4_sc2_h2(word >> (16 * ((s >> 1) & 1)), s0, s1);
++    return (s & 1) ? s1 : s0;
++}
++template <int BM, int VER>
++__global__ void __maxnreg__((d_maxnreg<BM, VER>()))
+ attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
+                     float* __restrict__ part_ml, float* __restrict__ part_acc) {
++    if constexpr (VER >= 3) {
++    constexpr int HD = kHeadDim;
++    constexpr int LD = HD + 8;       // padded fp16 stride of the staged Q: 272 B
++    constexpr int NT = HD / 32;      // tiles of 8 dims per warp in the PV product
++    constexpr int MT = (BM + 15) / 16;   // M tiles of 16 query rows; BM 24 has 8 live rows in tile 1 (A rows 8..15 are 0)
++    constexpr float kLog2e = 1.4426950408889634f;
++    constexpr float kLn2 = 0.6931471805599453f;
++    static_assert(VER >= 3 && (BM == 16 || BM == 24 || BM == 32));
++    using L = D3Layout<BM>;
++    extern __shared__ __align__(16) unsigned char d3smem[];
++    bk::pdl_wait();
++    bk::pdl_launch_dependents();
++    const int tid = threadIdx.x, warp = tid >> 5, lane = tid & 31, g = lane >> 2, c = lane & 3;
++    float* const scf = reinterpret_cast<float*>(d3smem + L::kTile);
++    __half* const sch = reinterpret_cast<__half*>(d3smem + L::kTile);
++    __half* const panel = reinterpret_cast<__half*>(d3smem + L::kPanel + warp * kPanelBytes);
++    float* const rm = reinterpret_cast<float*>(d3smem + L::kState);
++    float* const rl = rm + BM;
++    float* const ra = rl + BM;
++    int* const rpos = reinterpret_cast<int*>(ra + BM);
++    int* const rlo = rpos + BM;
++    const unsigned char* const kslot = d3smem + L::kK;
++    const unsigned char* const vslot = d3smem + L::kV;
++    const int kvh = blockIdx.y, s = blockIdx.z;
++    const bk::WindowSegs& at = seg_table(a.seg);
++    const bool segmented = at.n > 0;
++    const int seg = segmented ? (int) blockIdx.x / tiles_per_seg : 0;
++    const int tile = segmented ? (int) blockIdx.x % tiles_per_seg : (int) blockIdx.x;
++    if (segmented && seg >= at.n) return;
++    const int row0 = segmented ? at.row0[seg] : 0;
++    const int rows = (segmented ? at.row0[seg + 1] : total_rows) - row0;
++    const int M = rows * kGroup, m0 = tile * BM;
++    if (m0 >= M) return;
++    const void* k_ptr = segmented ? a.seg.c[seg].k : a.k_cache;
++    const void* v_ptr = segmented ? a.seg.c[seg].v : a.v_cache;
++    if (tid < BM) {
++        const int m = m0 + tid;
++        const int p = m < M ? a.pos[row0 + m / kGroup] : -1;
++        rpos[tid] = p;
++        rlo[tid] = p >= 0 && a.window > 0 ? max(0, p - a.window + 1) : 0;
++        rm[tid] = -INFINITY;
++        rl[tid] = 0.0f;
++    }
++    __syncthreads();
++    int p_max = -1, lo_min = INT32_MAX;
++#pragma unroll
++    for (int i = 0; i < BM; ++i) {
++        if (rpos[i] >= 0) {
++            p_max = max(p_max, rpos[i]);
++            lo_min = min(lo_min, rlo[i]);
++        }
++    }
++    if (p_max < 0) return;
++    const int n_chunks = (p_max + 1 + kChunk - 1) / kChunk;
++    const int c_min = a.window > 0 ? (lo_min >> 6) : 0;
++    const int rem = a.window > 0 ? (c_min & (kWindowSplits - 1)) : 0;
++    const int first_chunk = c_min + (s >= rem ? s - rem : z - rem + s);
++    if (first_chunk >= n_chunks) return;
++    // Q: fp16 of q * (scale * log2e), staged over the start of the blob, then held as mma A fragments
++    const float qscale = a.scale * kLog2e;
++    __half(*qstage)[LD] = reinterpret_cast<__half(*)[LD]>(d3smem);
++    for (int idx = tid; idx < BM * HD; idx += 128) {
++        const int i = idx / HD, d = idx - i * HD, m = m0 + i;
++        const float v = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + d] * qscale : 0.0f;
++        qstage[i][d] = __float2half_rn(v);
++    }
++    unsigned qa[MT][HD / 16][4];
++    __syncthreads();   // the staged Q is complete
++#pragma unroll
++    for (int t = 0; t < MT; ++t)
++#pragma unroll
++        for (int k = 0; k < HD; k += 16) {
++            if (t * 16 + 16 <= BM) {
++                ldsm_x4(qa[t][k / 16][0], qa[t][k / 16][1], qa[t][k / 16][2], qa[t][k / 16][3],
++                        &qstage[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
++            } else {   // 8 live rows: a0 and a2 only, a1 and a3 (rows 8..15 of the tile) are 0
++                ldsm_x2(qa[t][k / 16][0], qa[t][k / 16][2], &qstage[t * 16 + (lane & 7)][k + ((lane >> 3) & 1) * 8]);
++                qa[t][k / 16][1] = 0u;
++                qa[t][k / 16][3] = 0u;
++            }
++        }
++    __syncthreads();   // every thread has its Q fragments, so the blob may be overwritten
++    const uint8_t* kbase = static_cast<const uint8_t*>(k_ptr) + (size_t) kvh * kRowBytes;
++    const uint8_t* vbase = static_cast<const uint8_t*>(v_ptr) + (size_t) kvh * kRowBytes;
++    const uint32_t cap32 = (uint32_t) a.cap;
++    float acc[MT][NT][4];
++#pragma unroll
++    for (int t = 0; t < MT; ++t)
++#pragma unroll
++        for (int n = 0; n < NT; ++n) acc[t][n][0] = acc[t][n][1] = acc[t][n][2] = acc[t][n][3] = 0.0f;
++    // K (kv 0) or V (kv 1) of chunk c0 into its slot: 5 x 16 B per row (320 per tensor), the window's wrap and validity as b2. A
++    // cell outside [lo_min, p_max] is zero-filled (src-size 0) and decodes to +0.
++    const auto issue = [&](int kv, int c0) {
++        const uint32_t base_cell = a.window > 0 ? ((uint32_t) c0 % cap32) : (uint32_t) c0;
++        unsigned char* slot = d3smem + (kv ? L::kV : L::kK);
++        const uint8_t* src = kv ? vbase : kbase;
++#pragma unroll
++        for (int jj = 0; jj < 3; ++jj) {
++            const int idx = tid + jj * 128;
++            if (idx < kChunk * (kRowBytes / 16)) {
++                const int cell = idx / 5, q = idx - cell * 5;
++                const int key = c0 + cell;
++                const bool valid = key >= lo_min && key <= p_max;
++                uint32_t rkey = base_cell + (uint32_t) cell;
++                if (a.window > 0 && rkey >= cap32) rkey -= cap32;
++                const size_t row_off = valid ? (size_t) rkey * kKvHeads * kRowBytes : 0;
++                cp16(slot + cell * kRowBytes + q * 16, src + row_off + (size_t) q * 16, valid);
++            }
++        }
++    };
++    const int qrow = tid >> 2, qm = tid & 3;   // this thread's softmax row (its quad) and member
++    issue(0, first_chunk * kChunk);
++    cp_commit();
++    for (int chunk = first_chunk; chunk < n_chunks; chunk += z) {
++        const int c0 = chunk * kChunk;
++        cp_wait0();            // K(chunk) has landed for this thread
++        __syncthreads();       // B0: the K slot is published; the V slot and the score tile are free
++        issue(1, c0);
++        cp_commit();
++        // QK: each warp's two key tiles; the K fragment of a step is decoded once for all M tiles
++#pragma unroll
++        for (int j = 0; j < 2; ++j) {
++            const int nc = warp + 4 * j;
++            const unsigned char* krow = kslot + (nc * 8 + g) * kRowBytes;
++            const uint2 sb = *reinterpret_cast<const uint2*>(krow + 64);
++            float s4[MT][4];
++#pragma unroll
++            for (int t = 0; t < MT; ++t) s4[t][0] = s4[t][1] = s4[t][2] = s4[t][3] = 0.0f;
++#pragma unroll
++            for (int h = 0; h < 2; ++h) {   // k-steps 4h .. 4h + 3
++                uint32_t w[8];
++                d3_kload(krow, h, w);
++#pragma unroll
++                for (int k4 = 0; k4 < 4; ++k4) {
++                    const int k = 4 * h + k4;
++                    unsigned b0, b1;
++                    d3_kfrag(w, d3_kscale(sb, k), c, k4, b0, b1);
++#pragma unroll
++                    for (int t = 0; t < MT; ++t)
++                        mma16816(s4[t], qa[t][k][0], qa[t][k][1], qa[t][k][2], qa[t][k][3], b0, b1);
++                }
++            }
++#pragma unroll
++            for (int t = 0; t < MT; ++t) {
++                scf[score_off(t * 16 + g, nc * 8 + 2 * c)] = s4[t][0];
++                scf[score_off(t * 16 + g, nc * 8 + 2 * c + 1)] = s4[t][1];
++                if (t * 16 + 16 <= BM) {
++                    scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c)] = s4[t][2];
++                    scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c + 1)] = s4[t][3];
++                }
++            }
++        }
++        __syncthreads();       // B1: the K slot is dead, the scores are complete
++        if (chunk + z < n_chunks) issue(0, (chunk + z) * kChunk);
++        cp_commit();           // (an empty group past the last chunk keeps the wait counts fixed)
++        // softmax: row qrow, member qm holds the keys 4i + qm + 32h (i < 8, h < 2) of the 64
++        if (qrow < BM) {
++            const int p = rpos[qrow], lo = rlo[qrow];
++            const bool maybe_rel = p >= 0 && (p - c0) < (kExtent + kChunk);
++            float sv[16];
++#pragma unroll
++            for (int kp = 0; kp < 4; ++kp) {
++                const float4 v4 = *reinterpret_cast<const float4*>(scf + score_unit_off(qrow, 4 * qm + kp));
++                sv[4 * kp] = v4.x, sv[4 * kp + 1] = v4.y, sv[4 * kp + 2] = v4.z, sv[4 * kp + 3] = v4.w;
++            }
++            float rv[kRel];
++            const float* tab = a.rel_table;
++            if (maybe_rel) {
++                const int m = m0 + qrow;
++                const float* rptr = a.r + ((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * kRel;
++#pragma unroll
++                for (int ri = 0; ri < kRel; ++ri) rv[ri] = __fmul_rn(__ldg(rptr + ri), kLog2e);
++            }
++            float val[16], mx = -INFINITY;
++#pragma unroll
++            for (int x = 0; x < 16; ++x) {   // x = i + 8h
++                const int key = c0 + 4 * (x & 7) + qm + 32 * (x >> 3);
++                float v = -INFINITY;
++                if (p >= 0 && key >= lo && key <= p) {
++                    v = sv[x];
++                    if (maybe_rel) {
++                        const int dist = p - key;
++                        if (dist < kExtent) {
++                            float b = 0.0f;
++#pragma unroll
++                            for (int ri = 0; ri < kRel; ++ri) b = fmaf(rv[ri], __ldg(tab + ri * kExtent + dist), b);
++                            v += b;
++                        }
++                    }
++                }
++                val[x] = v;
++                mx = fmaxf(mx, v);
++            }
++            mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 2));
++            mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 1));
++            const float mold = rm[qrow], mnew = fmaxf(mold, mx);
++            float leaf[8];
++            __syncwarp();   // every member has read its scores: P overwrites the row's first half
++#pragma unroll
++            for (int half4 = 0; half4 < 2; ++half4) {   // two passes of 8 keys (leaves 4 * half4 .. 4 * half4 + 3, keys x = i and 8 + i)
++#pragma unroll
++                for (int ii = 0; ii < 4; ++ii) {
++                    const int i = 4 * half4 + ii;
++                    const float pr0 = val[i] == -INFINITY ? 0.0f : exp2f(val[i] - mnew);
++                    const float pr1 = val[8 + i] == -INFINITY ? 0.0f : exp2f(val[8 + i] - mnew);
++                    sch[p_off(qrow, 4 * i + qm)] = __float2half_rn(pr0);
++                    sch[p_off(qrow, 4 * i + qm + 32)] = __float2half_rn(pr1);
++                    float l = 0.0f;
++                    l += pr0;
++                    l += pr1;
++                    leaf[i] = l;
++                }
++            }
++            // the row sum of attn_mma_kernel: lane (key mod 32 = 4i + qm), levels xor 16, 8, 4 inside the thread, xor 2, 1 across the quad
++            const float t0 = leaf[0] + leaf[4], t1 = leaf[1] + leaf[5], t2 = leaf[2] + leaf[6], t3 = leaf[3] + leaf[7];
++            float l = (t0 + t2) + (t1 + t3);
++            l += __shfl_xor_sync(0xffffffffu, l, 2);
++            l += __shfl_xor_sync(0xffffffffu, l, 1);
++            if (qm == 0) {
++                const float alpha = mx == -INFINITY ? 1.0f : (mold == -INFINITY ? 0.0f : exp2f(mold - mnew));
++                ra[qrow] = alpha;
++                if (mx > -INFINITY) {
++                    rl[qrow] = fmaf(rl[qrow], alpha, l);
++                    rm[qrow] = mnew;
++                }
++            }
++        }
++        cp_wait1();            // V(chunk) has landed for this thread (K(chunk + z) may still be in flight)
++        __syncthreads();       // B2: the V slot, P and ra are published
++#pragma unroll
++        for (int t = 0; t < MT; ++t) {
++            const float ag = ra[t * 16 + g];
++            const float ag8 = t * 16 + 16 <= BM ? ra[t * 16 + g + 8] : 0.0f;
++#pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                acc[t][n][0] *= ag;
++                acc[t][n][1] *= ag;
++                acc[t][n][2] *= ag8;
++                acc[t][n][3] *= ag8;
++            }
++        }
++        // PV: this warp's 32 output channels, 16 keys at a time through its private panel
++#pragma unroll 1
++        for (int kk = 0; kk < kChunk; kk += 16) {
++            {
++                const int key = kk + (lane & 15), half = lane >> 4;
++                const unsigned char* vr = vslot + key * kRowBytes;
++                const uint2 code = *reinterpret_cast<const uint2*>(vr + 16 * warp + 8 * half);
++                unsigned s0_h2, s1_h2;
++                nvfp4_sc2_h2((uint32_t) vr[64 + 2 * warp + half], s0_h2, s1_h2);
++                __half* dst = panel + (lane & 15) * kPanelHalves + 16 * half;
++                *reinterpret_cast<uint4*>(dst) = decode8_nvfp4_h2_cvt(code.x, s0_h2);
++                *reinterpret_cast<uint4*>(dst + 8) = decode8_nvfp4_h2_cvt(code.y, s0_h2);
++            }
++            __syncwarp();
++            unsigned b0[NT], b1[NT];
++#pragma unroll
++            for (int n = 0; n < NT; n += 2)
++                ldsm_x4_t(b0[n], b1[n], b0[n + 1], b1[n + 1],
++                          panel + ((lane & 7) + ((lane >> 3) & 1) * 8) * kPanelHalves + n * 8 + (lane >> 4) * 8);
++#pragma unroll
++            for (int t = 0; t < MT; ++t) {
++                unsigned a0, a1, a2, a3;
++                if (t * 16 + 16 <= BM) {
++                    ldsm_x4(a0, a1, a2, a3, sch + p_off(t * 16 + (lane & 15), kk + (lane >> 4) * 8));
++                } else {
++                    ldsm_x2(a0, a2, sch + p_off(t * 16 + (lane & 7), kk + ((lane >> 3) & 1) * 8));
++                    a1 = a3 = 0u;
++                }
++#pragma unroll
++                for (int n = 0; n < NT; ++n) mma16816(acc[t][n], a0, a1, a2, a3, b0[n], b1[n]);
++            }
++            __syncwarp();
++        }
++    }
++    cp_wait0();
++#pragma unroll
++    for (int t = 0; t < MT; ++t) {
++#pragma unroll
++        for (int hr = 0; hr < 2; ++hr) {
++            if (t * 16 + 8 * hr + 8 > BM) continue;
++            const int i = t * 16 + g + 8 * hr, m = m0 + i;
++            if (m >= M) continue;
++            const int r = row0 + m / kGroup, h = m % kGroup;
++            const size_t slot = ((size_t) r * kHeads + (size_t) kvh * kGroup + h) * z_stride + s;
++            if (warp == 0 && c == 0) {
++                part_ml[slot * 2] = rm[i] == -INFINITY ? -INFINITY : rm[i] * kLn2;
++                part_ml[slot * 2 + 1] = rl[i];
++            }
++#pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                const int d = warp * (HD / 4) + n * 8 + 2 * c;
++                const float v0 = rm[i] == -INFINITY ? 0.0f : acc[t][n][2 * hr] + 0.0f;
++                const float v1 = rm[i] == -INFINITY ? 0.0f : acc[t][n][2 * hr + 1] + 0.0f;
++                part_acc[slot * HD + d] = v0;
++                part_acc[slot * HD + d + 1] = v1;
++            }
++        }
++    }
++    } else {
+     constexpr int HD = kHeadDim;
+     constexpr int LD = HD + 8;       // padded fp16 stride of the decoded tile: 272 B
+     constexpr int NT = HD / 32;      // tiles of 8 dims per warp in the PV product
+@@ -351,6 +698,7 @@ attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_
+             }
+         }
+     }
++    }
+ }
+ // Every byte value in each byte position against every pair of E4M3 scale bytes, then random words and half2 scales (the domain
+ // of kv_nvfp4_parity's decode self-test): the hardware-cvt decode must return the arithmetic decode's 32-bit words.
+@@ -377,6 +725,43 @@ __global__ void d_decode_selftest(unsigned long long* mismatches) {
+     const uint4 a = decode8_nvfp4_h2(codes, sc), b = decode8_nvfp4_h2_cvt(codes, sc);
+     if (a.x != b.x || a.y != b.y || a.z != b.z || a.w != b.w) atomicAdd(mismatches, 1ull);
+ }
++// Fragment order of reader d3's K decode: one 32-thread block takes 8 synthetic 80 B rows (random code bytes, random E4M3 scale
++// bytes including 0, -0 and NaN), runs d3's own gather (2 x LDS.128 per half, byte_perm, cvt decode) in every lane and compares
++// b0 and b1 of each of the 8 k-steps with decode8_nvfp4_h2 of the same row: the mma B layout puts, in lane (g, c), row g (the
++// key n) and the dims 16s + 2c, 2c + 1 (b0) and 16s + 8 + 2c, 2c + 1 (b1), i.e. byte c of the code words 2s and 2s + 1.
++__global__ void d_fragment_selftest(unsigned long long* mismatches) {
++    __shared__ __align__(16) unsigned char rows[8][kRowBytes];
++    const int lane = threadIdx.x, g = lane >> 2, c = lane & 3;
++    for (int i = lane; i < 8 * kRowBytes; i += 32) {
++        uint64_t x = ((uint64_t) blockIdx.x * 8 * kRowBytes + (uint64_t) i + 1) * 0x9e3779b97f4a7c15ull;
++        x ^= x >> 29; x *= 0xbf58476d1ce4e5b9ull; x ^= x >> 32;
++        rows[i / kRowBytes][i % kRowBytes] = (unsigned char) x;
++    }
++    __syncwarp();
++    const unsigned char* row = rows[g];
++    const uint2 sb = *reinterpret_cast<const uint2*>(row + 64);
++    unsigned long long bad = 0;
++#pragma unroll
++    for (int h = 0; h < 2; ++h) {
++        uint32_t w[8];
++        d3_kload(row, h, w);
++#pragma unroll
++        for (int k4 = 0; k4 < 4; ++k4) {
++            const int s = 4 * h + k4;
++            unsigned b0, b1;
++            d3_kfrag(w, d3_kscale(sb, s), c, k4, b0, b1);
++            const unsigned sbyte = row[64 + s];
++            const __half2_raw hs = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) (sbyte | (sbyte << 8)), __NV_E4M3);
++            const unsigned sc = *reinterpret_cast<const unsigned*>(&hs);
++            const uint4 lo = decode8_nvfp4_h2(*reinterpret_cast<const uint32_t*>(row + 8 * s), sc);
++            const uint4 hi = decode8_nvfp4_h2(*reinterpret_cast<const uint32_t*>(row + 8 * s + 4), sc);
++            const unsigned e0 = c == 0 ? lo.x : c == 1 ? lo.y : c == 2 ? lo.z : lo.w;
++            const unsigned e1 = c == 0 ? hi.x : c == 1 ? hi.y : c == 2 ? hi.z : hi.w;
++            bad += (b0 != e0) + (b1 != e1);
++        }
++    }
++    if (bad) atomicAdd(mismatches, bad);
++}
+ }  // namespace
+ 
+ unsigned long long nvfp4_d_decode_selftest() {
+@@ -391,9 +776,24 @@ unsigned long long nvfp4_d_decode_selftest() {
+     return ok ? mismatches : ~0ull;
+ }
+ 
++unsigned long long nvfp4_d_fragment_selftest() {
++    unsigned long long* d = nullptr;
++    unsigned long long mismatches = 0;
++    if (cudaMalloc(&d, sizeof(*d)) != cudaSuccess) return ~0ull;
++    bool ok = cudaMemset(d, 0, sizeof(*d)) == cudaSuccess;
++    if (ok) d_fragment_selftest<<<(unsigned) (kNvfp4DFragmentSelftestRows / 8), 32>>>(d);
++    ok = ok && cudaGetLastError() == cudaSuccess && cudaDeviceSynchronize() == cudaSuccess &&
++         cudaMemcpy(&mismatches, d, sizeof(*d), cudaMemcpyDeviceToHost) == cudaSuccess;
++    cudaFree(d);
++    return ok ? mismatches : ~0ull;
++}
+ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
+                     float* part_ml, float* part_acc) {
+-    if (mode >= 6) {   // d2
++    if (mode >= 7) {   // d3: one dynamic blob per class, 4 blocks per SM
++        if (m_rows > 24) bk::launch_pdl(attn_nvfp4_d_kernel<32, 3>, grid, dim3(128), D3Layout<32>::kBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        else if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<24, 3>, grid, dim3(128), D3Layout<24>::kBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        else bk::launch_pdl(attn_nvfp4_d_kernel<16, 3>, grid, dim3(128), D3Layout<16>::kBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    } else if (mode >= 6) {   // d2
+         if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 2>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+         else bk::launch_pdl(attn_nvfp4_d_kernel<16, 2>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+     } else {           // d1
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.hpp b/src/models/inkling2/kernels/attn_nvfp4_d.hpp
+index d35b65c9..150ff974 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.hpp
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.hpp
+@@ -3,13 +3,18 @@
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include <cuda_runtime.h>
+ namespace basalt::models::inkling2 {
+-/// Launches attn_nvfp4_d_kernel for reader `mode` (5 = d1, 6 = d2) on the grid, split count and partial buffers attention_decode
+-/// computed for attn_mma_kernel (grid (tiles, kKvHeads, mma_z); same arguments). `m_rows` (16 or 32) is the block's query row
+-/// class; the output partials and the combine pass are the ones of attn_mma_kernel.
++/// Launches attn_nvfp4_d_kernel for reader `mode` (5 = d1, 6 = d2, 7 = d3) on the grid, split count and partial buffers attention_decode
++/// computed for attn_mma_kernel (grid (tiles, kKvHeads, mma_z); same arguments). `m_rows` is the launch's largest query row
++/// count per segment (max_seg_rows * kGroup): d1 and d2 use BM 16 or 32 from it, d3 BM 16, 24 or 32 (<= 16, <= 24, else); the
++/// output partials and the combine pass are the ones of attn_mma_kernel.
+ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t stream, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z,
+                     int z, float* part_ml, float* part_acc);
+ /// The hardware-cvt decode (reader d2) against decode8_nvfp4_h2 on the current device (kNvfp4DSelftestWords inputs). Returns
+ /// the number of words that differ, or ~0 if the launch failed. Runs a CUDA kernel: call it only in a GPU window.
+ constexpr unsigned long long kNvfp4DSelftestWords = 4ull * 256 * 65536 + (1ull << 20);
+ unsigned long long nvfp4_d_decode_selftest();
++/// Reader d3's K fragment gather and decode against decode8_nvfp4_h2 placed by the mma B layout, on kNvfp4DFragmentSelftestRows
++/// synthetic 80 B rows. Returns the number of differing fragment words, or ~0 if the launch failed. Runs a CUDA kernel: GPU window only.
++constexpr unsigned long long kNvfp4DFragmentSelftestRows = 8ull * 8192;
++unsigned long long nvfp4_d_fragment_selftest();
+ }  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index 5a279c5c..9ad1c727 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -228,6 +228,12 @@ static bool check_d_decode_selftest() {
+     std::printf("kv nvfp4 d decode selftest: words=%llu mismatches=%llu\n", ink::kNvfp4DSelftestWords, mismatches);
+     return mismatches == 0;
+ }
++// reader d3's K fragment gather and decode against decode8_nvfp4_h2 in the mma B layout
++static bool check_d_fragment_selftest() {
++    const unsigned long long mismatches = ink::nvfp4_d_fragment_selftest();
++    std::printf("kv nvfp4 d fragment selftest: rows=%llu mismatches=%llu\n", ink::kNvfp4DFragmentSelftestRows, mismatches);
++    return mismatches == 0;
++}
+ static bool check_attention_nvfp4(bool extended) {
+     constexpr int rows = ink::kDecodeRows, cap = 131072 + rows;
+     std::mt19937 rng(0x5f4a11);
+@@ -528,7 +534,7 @@ int main(int argc, char** argv) {
+     std::printf("kv_nvfp4_parity: rows=%d width=%d row_bytes=%zu mismatches=%d max_abs=%.7g max_rel(|x|>=1e-2)=%.7g\n",
+                 rows, ink::kHeadDim, row_bytes, mismatches, max_abs, max_rel);
+ 
+-    bool ok = mismatches == 0 && check_decode_selftest() && check_d_decode_selftest() && check_attention_nvfp4(extended);
++    bool ok = mismatches == 0 && check_decode_selftest() && check_d_decode_selftest() && check_d_fragment_selftest() && check_attention_nvfp4(extended);
+     if (bench) {
+         constexpr int bench_rows = 4096;
+         constexpr int reps = 200;
+-- 
+2.56.1
+
