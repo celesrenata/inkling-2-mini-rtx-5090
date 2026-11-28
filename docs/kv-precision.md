@@ -42,3 +42,15 @@ NVFP4 gives 1.425x the positions in the same pool. Neither reaches 1,048,576 wit
 
 ## Not done
 Long-context retrieval and coding quality for NVFP4, drafter KV format, PCIe under load, concurrency, a variance estimate on any timing.
+
+## Kernel-alone read time, 8 verify rows, one full-attention layer (`inkling2_kv_nvfp4_parity --bench`, 3 runs, `bench-kernel-*.txt`)
+Time per call at depth 262,144, in microseconds, runs 1/2/3. GB/s is the bench's own figure (bytes of one row's K and V per time).
+
+| Format | us (3 runs) | GB/s | Note |
+|---|---|---:|---|
+| fp16 | 951 / 978 / 931 | about 1130 | |
+| fp8 | 654 / 670 / 675 | about 800 | |
+| int8 | 530 / 530 / 556 | about 1100 | different reader (`mma_decode`) |
+| nvfp4 | 691 / 689 / 731 | about 470 | 0.34 GB per layer at 262K |
+
+Times at 131,072 are about half. Times scale linearly with depth, so there is no 32K to 131K flatness in the kernel itself. Eight layers at 262K give about 5.4 ms (fp8) and 5.6 ms (nvfp4), which matches the in-engine increase of 4.4 and 4.8 ms. The in-engine cost is kernel time, not hidden overlap. The int8 reader reads more bytes than nvfp4 and finishes in 77% of the time, so the NVFP4 reader is the slow part, not the format. An NVFP4 reader that reached int8's 1100 GB/s would take about 300 us per layer, 2.3x faster than now.
