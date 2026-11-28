@@ -32,6 +32,9 @@
 
       # an explicit subset by 4-digit prefix: patchPick ["0001" "0006" "0010"] is those patches only (0010 and 0011 apply on 0001..0006, not on 0007..0009)
       patchPick = names: lib.filter (p: lib.elem (builtins.substring 0 4 (baseNameOf p)) names) series;
+      # prefill FP8 attention: patches-prefill/ (BASALT_PROMPT_ATTN=fp8) applies on top of patches/0001..0006
+      prefillSeries = lib.sort (a: b: a < b) (map (n: ./patches-prefill + "/${n}")
+        (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches-prefill))));
       basaltPkg = mk { };
       basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
       wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
@@ -82,6 +85,9 @@
         # patches 0010 and 0011 on 0001..0006: BASALT_NVFP4_WRITER=legacy|f6|mse[+r128|+r16|+r0] (unset = the shipped writer) and the kv dump
         basalt-nvfp4kv-writer = mk { patches = patchPick [ "0001" "0002" "0003" "0004" "0005" "0006" "0010" "0011" ]; pname = "basalt-inkling2-nvfp4kv-writer"; };
         basalt-nvfp4kv-writer-tests = mk { patches = patchPick [ "0001" "0002" "0003" "0004" "0005" "0006" "0010" "0011" ]; withTests = true; pname = "basalt-inkling2-nvfp4kv-writer-tests"; };
+        # prefill FP8 attention: 0001..0006 plus patches-prefill/ (BASALT_PROMPT_ATTN=fp8; no GPU run yet)
+        basalt-prefill = mk { patches = patchSet "0006" ++ prefillSeries; pname = "basalt-inkling2-prefill"; };
+        basalt-prefill-tests = mk { patches = patchSet "0006" ++ prefillSeries; withTests = true; pname = "basalt-inkling2-prefill-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
