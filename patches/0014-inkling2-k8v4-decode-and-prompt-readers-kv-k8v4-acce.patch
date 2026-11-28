@@ -1,0 +1,664 @@
+From 45c7189c11d56be990909bac4e0e5b65329ca2fa Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sat, 28 Nov 2026 09:20:28 -0800
+Subject: [PATCH] inkling2: k8v4 decode and prompt readers, --kv k8v4 accepted
+
+attn_k8v4.cu: attn_k8v4_kernel<16/32>, reader d1 with a 128 B E4M3 key slot (8 x 16 B cp.async per row, exact
+fp16 decode) and the 80 B NVFP4 value slot; ring 26,624 B, opted in per device. attn.cu launches it when
+a.k8v4. attn_prompt.cu: KvKind::K8v4 with separate key and value raw row sizes. The adapter accepts k8v4;
+help gets one Inkling 2 line. Q is not rotated. Built on a host, not run on a GPU.
+---
+ CMakeLists.txt                             |   2 +-
+ src/models/inkling2/adapter.cpp            |   6 +-
+ src/models/inkling2/kernels/attn.cu        |   7 +-
+ src/models/inkling2/kernels/attn_k8v4.cu   | 392 +++++++++++++++++++++
+ src/models/inkling2/kernels/attn_k8v4.hpp  |  13 +
+ src/models/inkling2/kernels/attn_prompt.cu |  43 ++-
+ src/program/cli/help.cpp                   |   1 +
+ 7 files changed, 440 insertions(+), 24 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/attn_k8v4.cu
+ create mode 100644 src/models/inkling2/kernels/attn_k8v4.hpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7d34a5f7..825e4a01 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -265,7 +265,7 @@ set_target_properties(inkling2_experts PROPERTIES CUDA_ARCHITECTURES ${BASALT_CU
+ target_include_directories(inkling2_experts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_link_libraries(inkling2_experts PUBLIC ${_gpu_runtime_target})
+ # NVFP4 KV decode reader generation D (sm_120a: the hardware E2M1 conversion of reader d2 and later)
+-add_library(inkling2_attn_fp4 STATIC src/models/inkling2/kernels/attn_nvfp4_d.cu)
++add_library(inkling2_attn_fp4 STATIC src/models/inkling2/kernels/attn_nvfp4_d.cu src/models/inkling2/kernels/attn_k8v4.cu)
+ set_target_properties(inkling2_attn_fp4 PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
+ target_include_directories(inkling2_attn_fp4 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_link_libraries(inkling2_attn_fp4 PUBLIC ${_gpu_runtime_target})
+diff --git a/src/models/inkling2/adapter.cpp b/src/models/inkling2/adapter.cpp
+index 23f94b6c..771fea39 100644
+--- a/src/models/inkling2/adapter.cpp
++++ b/src/models/inkling2/adapter.cpp
+@@ -52,7 +52,7 @@ public:
+     const char* model_name() const override { return "Inkling-2-Mini"; }
+     const char* community_quant() const override { return "NVFP4"; }   // NVFP4 experts, Q8_0 dense
+ 
+-    // --kv: attention caches as fp16 (default), fp8, scaled int8 or nvfp4; --spec, --draft-log: drafter windows
++    // --kv: attention caches as fp16 (default), fp8, scaled int8, nvfp4 or k8v4 (E4M3 keys, NVFP4 values); --spec, --draft-log: drafter windows
+     bool parse_flag(const std::string& a, model::FlagArgs& args, program::CommonOptions& o, int&) const override {
+         if (a == "--kv") {
+             o.kv = args.next("--kv");
+@@ -62,8 +62,8 @@ public:
+     }
+ 
+     std::optional<int> finish_flags(program::CommonOptions& o) const override {
+-        if (!o.kv.empty() && o.kv != "fp16" && o.kv != "fp8" && o.kv != "int8" && o.kv != "nvfp4") {
+-            basalt::log::error("basalt inkling2", "--kv %s: the attention caches are fp16 (the default), fp8, int8 or nvfp4", o.kv.c_str());
++        if (!o.kv.empty() && o.kv != "fp16" && o.kv != "fp8" && o.kv != "int8" && o.kv != "nvfp4" && o.kv != "k8v4") {
++            basalt::log::error("basalt inkling2", "--kv %s: the attention caches are fp16 (the default), fp8, int8, nvfp4 or k8v4", o.kv.c_str());
+             return 2;
+         }
+         dspark_finish_flags(o);   // DSPARK HOOK
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index c3c1d7e3..758341e4 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -16,6 +16,7 @@
+ #include "basalt/models/inkling2/kv_writer.hpp"
+ #include "attn_mma.cuh"
+ #include "attn_nvfp4_d.hpp"
++#include "attn_k8v4.hpp"
+ #include "nvfp4_decode.cuh"
+ #include "prep.cuh"
+ #include "slices.hpp"
+@@ -2274,7 +2275,6 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+                                     bool mma, int mma_min_keys, bool scalar_prefix, Int8MmaPlan plan = Int8MmaPlan::Auto,
+                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
+                                     int shard_count = 0) {
+-    if (a.k8v4) throw std::invalid_argument("inkling2: the k8v4 cache has no decode reader in this build");
+     if (rows <= 0) return true;
+     cudaStream_t s = (cudaStream_t) stream;
+     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
+@@ -2293,6 +2293,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         cudaFuncSetAttribute(attn_mma_kernel<false, 16, 64, true, 2>, cudaFuncAttributeMaxDynamicSharedMemorySize, 2 * kNvfp4StageBytes);
+         cudaFuncSetAttribute(attn_mma_kernel<false, 32, 64, true, 3>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * kNvfp4StageBytes);
+         cudaFuncSetAttribute(attn_mma_kernel<false, 16, 64, true, 3>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * kNvfp4StageBytes);
++        k8v4_set_attributes();
+         set = true;
+     }
+     const bool seg_mode = a.seg.at.n > 0 || a.seg.at_d != nullptr;
+@@ -2320,7 +2321,9 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         const bool half_kv = (a.window == 0) && ((int64_t) (nseg * tiles_per_seg) * kKvHeads * act_splits > slots64) &&
+                              max_keys > 4096;
+         const dim3 grid((unsigned) (nseg * tiles_per_seg), kKvHeads, (unsigned) mma_z);
+-        if (bm == 32) {
++        if (a.k8v4) {
++            launch_k8v4_d(bm, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        } else if (bm == 32) {
+             if (half_kv) {
+                 if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+diff --git a/src/models/inkling2/kernels/attn_k8v4.cu b/src/models/inkling2/kernels/attn_k8v4.cu
+new file mode 100644
+index 00000000..903d8f84
+--- /dev/null
++++ b/src/models/inkling2/kernels/attn_k8v4.cu
+@@ -0,0 +1,392 @@
++// src/models/inkling2/kernels/attn_k8v4.cu - --kv k8v4 decode attention: E4M3 keys (128 B rows), NVFP4 values (80 B rows).
++//
++// attn_k8v4_kernel<BM> is attn_nvfp4_d_kernel<BM, 1> (reader d1) with the key slot of the raw ring changed: a key row is the 128
++// E4M3 bytes --kv fp8 writes (unit scale, unrotated), issued as 8 x 16 B and decoded to fp16 exactly (__nv_cvt_fp8x2_to_halfraw2).
++// Q is not rotated. The value slot, the splits, the 64-key chunks, the quad softmax, the row-sum tree and the PV mma are d1's, so
++// the logits are those of an fp16 mma over the exactly decoded E4M3 keys, the operands of the fp8 reader.
++#include "attn_k8v4.hpp"
++#include "attn_mma.cuh"
++#include "nvfp4_decode.cuh"
++#include "basalt/kernels/pdl.hpp"
++#include <cuda_fp16.h>
++#include <cuda_fp8.h>
++#include <cstdint>
++namespace basalt::models::inkling2 {
++namespace {
++namespace bk = basalt::kernels;
++using attn_mma::ldsm_x2;
++using attn_mma::ldsm_x4;
++using attn_mma::mma16816;
++constexpr int kGroup = kHeads / kKvHeads;   // query heads per key/value head, as attn.cu
++constexpr int kWindowSplits = 32;           // attn.cu's kWindowMmaSplits
++constexpr int kChunk = 64;
++constexpr int kKRowBytes = kK8v4KRowBytes;       // 128 E4M3 bytes
++constexpr int kVRowBytes = kK8v4VRowBytes;       // 80: 64 B of codes, 8 B of scales, 8 B of padding
++constexpr int kKSlot = kChunk * kKRowBytes;      // keys of a chunk, rows at the cache's own 128 B pitch
++constexpr int kVSlot = kChunk * kVRowBytes;      // values of a chunk, rows at the cache's own 80 B pitch
++constexpr int kStageBytes = kKSlot + kVSlot;     // K slot then V slot
++constexpr int kRingBytes = 2 * kStageBytes;
++static_assert(kKRowBytes == 128 && kVRowBytes == kKvNvfp4RowBytes && kVRowBytes == 80 && kRingBytes == 26624);
++
++__device__ __forceinline__ void ldsm_x2_t(unsigned& r0, unsigned& r1, const void* p) {
++    asm volatile("ldmatrix.sync.aligned.m8n8.x2.trans.shared.b16 {%0,%1}, [%2];\n" : "=r"(r0), "=r"(r1) : "r"(attn_mma::smem_u32(p)));
++}
++__device__ __forceinline__ void cp16(void* dst, const void* src, bool valid) {
++    asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::
++                 "r"(attn_mma::smem_u32(dst)), "l"(src), "r"(valid ? 16 : 0) : "memory");
++}
++__device__ __forceinline__ void cp_commit() { asm volatile("cp.async.commit_group;" ::: "memory"); }
++__device__ __forceinline__ void cp_wait0() { asm volatile("cp.async.wait_group 0;" ::: "memory"); }
++
++// Score tile: a row is 64 floats. A row's logical key 4i + m + 32h (i < 8, m < 4, h < 2) lives in the 16 floats of member m
++// of the row's quad at j = 16m + i + 8h, so a member reads its scores as 4 contiguous 16 B units 4m .. 4m + 3. A unit u is
++// stored at unit u ^ (row & 7) ^ ((u >> 3) << 1) (bank_model.py: mma C-fragment stores at most 2-way, member reads
++// conflict-free). The probabilities (fp16, 64 per row) alias the row's first 128 B, unit (key >> 3) ^ (row & 7).
++__device__ __forceinline__ int score_unit_off(int row, int u) { return row * 64 + 4 * (u ^ (row & 7) ^ (((u >> 3) & 1) << 1)); }
++__device__ __forceinline__ int score_off(int row, int key) {
++    const int j = 16 * (key & 3) + ((key >> 2) & 7) + 8 * (key >> 5);
++    return score_unit_off(row, j >> 2) + (j & 3);
++}
++__device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 * ((key >> 3) ^ (row & 7)) + (key & 7); }
++
++template <int BM>
++__global__ void __maxnreg__(200)
++attn_k8v4_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
++                    float* __restrict__ part_ml, float* __restrict__ part_acc) {
++    constexpr int HD = kHeadDim;
++    constexpr int LD = HD + 8;       // padded fp16 stride of the decoded tile: 272 B
++    constexpr int NT = HD / 32;      // tiles of 8 dims per warp in the PV product
++    constexpr int MT = BM / 16;      // M tiles of 16 query rows
++    constexpr float kLog2e = 1.4426950408889634f;
++    constexpr float kLn2 = 0.6931471805599453f;
++    static_assert(BM == 16 || BM == 32);
++
++    __shared__ __align__(16) __half kvs[kChunk][LD];   // decoded K, then V, of the chunk
++    __shared__ __align__(16) float sc[BM][64];         // scores (fp32), then the probabilities (fp16) in the same rows
++    __shared__ float rm[BM], rl[BM], ra[BM];
++    __shared__ int rpos[BM], rlo[BM];
++    extern __shared__ __align__(16) unsigned char ring[];   // 2 stages of [K slot | V slot]; Q (BM x LD fp16) aliases it at the start
++
++    bk::pdl_wait();
++    bk::pdl_launch_dependents();
++
++    const int tid = threadIdx.x, warp = tid >> 5, lane = tid & 31, g = lane >> 2, c = lane & 3;
++    const int kvh = blockIdx.y, s = blockIdx.z;
++    const bk::WindowSegs& at = seg_table(a.seg);
++    const bool segmented = at.n > 0;
++    const int seg = segmented ? (int) blockIdx.x / tiles_per_seg : 0;
++    const int tile = segmented ? (int) blockIdx.x % tiles_per_seg : (int) blockIdx.x;
++    if (segmented && seg >= at.n) return;
++    const int row0 = segmented ? at.row0[seg] : 0;
++    const int rows = (segmented ? at.row0[seg + 1] : total_rows) - row0;
++    const int M = rows * kGroup, m0 = tile * BM;
++    if (m0 >= M) return;
++    const void* k_ptr = segmented ? a.seg.c[seg].k : a.k_cache;
++    const void* v_ptr = segmented ? a.seg.c[seg].v : a.v_cache;
++
++    if (tid < BM) {
++        const int m = m0 + tid;
++        const int p = m < M ? a.pos[row0 + m / kGroup] : -1;
++        rpos[tid] = p;
++        rlo[tid] = p >= 0 && a.window > 0 ? max(0, p - a.window + 1) : 0;
++        rm[tid] = -INFINITY;
++        rl[tid] = 0.0f;
++    }
++    __syncthreads();
++
++    int p_max = -1, lo_min = INT32_MAX;
++#pragma unroll
++    for (int i = 0; i < BM; ++i) {
++        if (rpos[i] >= 0) {
++            p_max = max(p_max, rpos[i]);
++            lo_min = min(lo_min, rlo[i]);
++        }
++    }
++    if (p_max < 0) return;
++
++    const int n_chunks = (p_max + 1 + kChunk - 1) / kChunk;
++    const int c_min = a.window > 0 ? (lo_min >> 6) : 0;
++    const int rem = a.window > 0 ? (c_min & (kWindowSplits - 1)) : 0;
++    const int first_chunk = c_min + (s >= rem ? s - rem : z - rem + s);
++    if (first_chunk >= n_chunks) return;
++
++    // Q: fp16 of q * (scale * log2e), staged in the ring, then held as mma A fragments
++    const float qscale = a.scale * kLog2e;
++    __half(*qstage)[LD] = reinterpret_cast<__half(*)[LD]>(ring);
++    for (int idx = tid; idx < BM * HD; idx += 128) {
++        const int i = idx / HD, d = idx - i * HD, m = m0 + i;
++        const float v = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + d] * qscale : 0.0f;
++        qstage[i][d] = __float2half_rn(v);
++    }
++    unsigned qa[MT][HD / 16][4];
++    __syncthreads();   // the staged Q is complete
++#pragma unroll
++    for (int t = 0; t < MT; ++t)
++#pragma unroll
++        for (int k = 0; k < HD; k += 16)
++            ldsm_x4(qa[t][k / 16][0], qa[t][k / 16][1], qa[t][k / 16][2], qa[t][k / 16][3],
++                    &qstage[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
++    __syncthreads();   // every thread has its Q fragments, so the ring may be overwritten
++
++    const uint8_t* kbase = static_cast<const uint8_t*>(k_ptr) + (size_t) kvh * kKRowBytes;
++    const uint8_t* vbase = static_cast<const uint8_t*>(v_ptr) + (size_t) kvh * kVRowBytes;
++    const uint32_t cap32 = (uint32_t) a.cap;
++
++    float acc[MT][NT][4];
++#pragma unroll
++    for (int t = 0; t < MT; ++t)
++#pragma unroll
++        for (int n = 0; n < NT; ++n) acc[t][n][0] = acc[t][n][1] = acc[t][n][2] = acc[t][n][3] = 0.0f;
++
++    // Chunk c0 into ring stage `slot`: keys 8 x 16 B per row (512), values 5 x 16 B per row (320), the window's wrap and validity as b2.
++    // A cell outside [lo_min, p_max] is zero-filled (src-size 0) and decodes to +0.
++    const auto issue = [&](int slot, int c0) {
++        const uint32_t base_cell = a.window > 0 ? ((uint32_t) c0 % cap32) : (uint32_t) c0;
++        unsigned char* stage = ring + (size_t) slot * kStageBytes;
++#pragma unroll
++        for (int jj = 0; jj < 4; ++jj) {
++            const int idx = tid + jj * 128;   // < 512
++            const int cell = idx >> 3, q = idx & 7;
++            const int key = c0 + cell;
++            const bool valid = key >= lo_min && key <= p_max;
++            uint32_t rkey = base_cell + (uint32_t) cell;
++            if (a.window > 0 && rkey >= cap32) rkey -= cap32;
++            const size_t row_off = valid ? (size_t) rkey * kKvHeads * kKRowBytes : 0;
++            cp16(stage + cell * kKRowBytes + q * 16, kbase + row_off + (size_t) q * 16, valid);
++        }
++#pragma unroll
++        for (int jj = 0; jj < 3; ++jj) {
++            const int idx = tid + jj * 128;
++            if (idx < kChunk * (kVRowBytes / 16)) {
++                const int cell = idx / 5, q = idx - cell * 5;
++                const int key = c0 + cell;
++                const bool valid = key >= lo_min && key <= p_max;
++                uint32_t rkey = base_cell + (uint32_t) cell;
++                if (a.window > 0 && rkey >= cap32) rkey -= cap32;
++                const size_t row_off = valid ? (size_t) rkey * kKvHeads * kVRowBytes : 0;
++                cp16(stage + kKSlot + cell * kVRowBytes + q * 16, vbase + row_off + (size_t) q * 16, valid);
++            }
++        }
++    };
++    // Four fp8 bytes to two fp16 pairs (exact), as e4m3x2_to_h2 in attn_prompt.cu.
++    const auto e4m3x4_to_h2x2 = [](uint32_t w, uint32_t& lo, uint32_t& hi) {
++        const __half2_raw l = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t)(w & 0xffffu), __NV_E4M3);
++        const __half2_raw h = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t)(w >> 16), __NV_E4M3);
++        lo = (uint32_t) l.x | ((uint32_t) l.y << 16);
++        hi = (uint32_t) h.x | ((uint32_t) h.y << 16);
++    };
++    // Decode K (kv 0) or V (kv 1) of a stage into kvs. V: lane = q * 8 + cell8, so a quarter-warp stores 8 cells at one q.
++    // K: the same lane map for q = lane >> 3 and q + 4: a 128 B row is 8 pieces of 16 E4M3 bytes, 32 B of fp16 each.
++    const auto decode_stage = [&](int slot, int kv) {
++        const unsigned char* base = ring + (size_t) slot * kStageBytes + (kv ? kKSlot : 0);
++        const int q = lane >> 3, c8 = lane & 7;
++        if (kv == 0) {
++#pragma unroll
++            for (int j = 0; j < 2; ++j) {
++                const int cell = 8 * (warp + 4 * j) + c8;
++#pragma unroll
++                for (int h = 0; h < 2; ++h) {
++                    const int qq = q + 4 * h;
++                    const uint4 p = *reinterpret_cast<const uint4*>(base + cell * kKRowBytes + 16 * qq);
++                    uint4 o0, o1;
++                    e4m3x4_to_h2x2(p.x, o0.x, o0.y);
++                    e4m3x4_to_h2x2(p.y, o0.z, o0.w);
++                    e4m3x4_to_h2x2(p.z, o1.x, o1.y);
++                    e4m3x4_to_h2x2(p.w, o1.z, o1.w);
++                    __half* dst = &kvs[cell][16 * qq];
++                    *reinterpret_cast<uint4*>(dst) = o0;
++                    *reinterpret_cast<uint4*>(dst + 8) = o1;
++                }
++            }
++            return;
++        }
++#pragma unroll
++        for (int j = 0; j < 2; ++j) {
++            const int cell = 8 * (warp + 4 * j) + c8;
++            const uint4 p = *reinterpret_cast<const uint4*>(base + cell * kVRowBytes + 16 * q);
++            const uint32_t sc2 = *reinterpret_cast<const unsigned short*>(base + cell * kVRowBytes + 64 + 2 * q);
++            unsigned s0_h2, s1_h2;
++            nvfp4_sc2_h2(sc2, s0_h2, s1_h2);
++            __half* dst = &kvs[cell][32 * q];
++            *reinterpret_cast<uint4*>(dst) = decode8_nvfp4_h2_prmt(p.x, s0_h2);
++            *reinterpret_cast<uint4*>(dst + 8) = decode8_nvfp4_h2_prmt(p.y, s0_h2);
++            *reinterpret_cast<uint4*>(dst + 16) = decode8_nvfp4_h2_prmt(p.z, s1_h2);
++            *reinterpret_cast<uint4*>(dst + 24) = decode8_nvfp4_h2_prmt(p.w, s1_h2);
++        }
++    };
++    float* const scf = &sc[0][0];
++    __half* const sch = reinterpret_cast<__half*>(&sc[0][0]);
++    const int qrow = tid >> 2, qm = tid & 3;   // this thread's softmax row (its quad) and member
++
++    issue(0, first_chunk * kChunk);
++    cp_commit();
++    cp_wait0();
++    __syncthreads();
++    int it = 0;
++    for (int chunk = first_chunk; chunk < n_chunks; chunk += z, ++it) {
++        const int c0 = chunk * kChunk;
++        if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
++        cp_commit();
++        decode_stage(it & 1, 0);
++        __syncthreads();
++
++        // QK: each warp's two key tiles; the K fragments of a tile are loaded once for both M tiles
++#pragma unroll
++        for (int j = 0; j < 2; ++j) {
++            const int nc = warp + 4 * j;
++            unsigned b0[HD / 16], b1[HD / 16];
++#pragma unroll
++            for (int k = 0; k < HD / 16; ++k) ldsm_x2(b0[k], b1[k], &kvs[nc * 8 + (lane & 7)][k * 16 + ((lane >> 3) & 1) * 8]);
++#pragma unroll
++            for (int t = 0; t < MT; ++t) {
++                float s4[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++#pragma unroll
++                for (int k = 0; k < HD / 16; ++k)
++                    mma16816(s4, qa[t][k][0], qa[t][k][1], qa[t][k][2], qa[t][k][3], b0[k], b1[k]);
++                scf[score_off(t * 16 + g, nc * 8 + 2 * c)] = s4[0];
++                scf[score_off(t * 16 + g, nc * 8 + 2 * c + 1)] = s4[1];
++                scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c)] = s4[2];
++                scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c + 1)] = s4[3];
++            }
++        }
++        __syncthreads();
++
++        decode_stage(it & 1, 1);
++
++        // softmax: row qrow, member qm holds the keys 4i + qm + 32h (i < 8, h < 2) of the 64
++        if (qrow < BM) {
++            const int p = rpos[qrow], lo = rlo[qrow];
++            const bool maybe_rel = p >= 0 && (p - c0) < (kExtent + kChunk);
++            float sv[16];
++#pragma unroll
++            for (int kp = 0; kp < 4; ++kp) {
++                const float4 v4 = *reinterpret_cast<const float4*>(scf + score_unit_off(qrow, 4 * qm + kp));
++                sv[4 * kp] = v4.x, sv[4 * kp + 1] = v4.y, sv[4 * kp + 2] = v4.z, sv[4 * kp + 3] = v4.w;
++            }
++            float rv[kRel];
++            const float* tab = a.rel_table;
++            if (maybe_rel) {
++                const int m = m0 + qrow;
++                const float* rptr = a.r + ((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * kRel;
++#pragma unroll
++                for (int ri = 0; ri < kRel; ++ri) rv[ri] = __fmul_rn(__ldg(rptr + ri), kLog2e);
++            }
++            float val[16], mx = -INFINITY;
++#pragma unroll
++            for (int x = 0; x < 16; ++x) {   // x = i + 8h
++                const int key = c0 + 4 * (x & 7) + qm + 32 * (x >> 3);
++                float v = -INFINITY;
++                if (p >= 0 && key >= lo && key <= p) {
++                    v = sv[x];
++                    if (maybe_rel) {
++                        const int dist = p - key;
++                        if (dist < kExtent) {
++                            float b = 0.0f;
++#pragma unroll
++                            for (int ri = 0; ri < kRel; ++ri) b = fmaf(rv[ri], __ldg(tab + ri * kExtent + dist), b);
++                            v += b;
++                        }
++                    }
++                }
++                val[x] = v;
++                mx = fmaxf(mx, v);
++            }
++            mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 2));
++            mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 1));
++            const float mold = rm[qrow], mnew = fmaxf(mold, mx);
++            __half ph[16];
++            float leaf[8];
++#pragma unroll
++            for (int i = 0; i < 8; ++i) {
++                const float pr0 = val[i] == -INFINITY ? 0.0f : exp2f(val[i] - mnew);
++                const float pr1 = val[8 + i] == -INFINITY ? 0.0f : exp2f(val[8 + i] - mnew);
++                ph[i] = __float2half_rn(pr0);
++                ph[8 + i] = __float2half_rn(pr1);
++                float l = 0.0f;
++                l += pr0;
++                l += pr1;
++                leaf[i] = l;
++            }
++            __syncwarp();   // every member has read its scores: P overwrites the row's first half
++#pragma unroll
++            for (int x = 0; x < 16; ++x) sch[p_off(qrow, 4 * (x & 7) + qm + 32 * (x >> 3))] = ph[x];
++            // the row sum of attn_mma_kernel: lane (key mod 32 = 4i + qm), levels xor 16, 8, 4 inside the thread, xor 2, 1 across the quad
++            const float t0 = leaf[0] + leaf[4], t1 = leaf[1] + leaf[5], t2 = leaf[2] + leaf[6], t3 = leaf[3] + leaf[7];
++            float l = (t0 + t2) + (t1 + t3);
++            l += __shfl_xor_sync(0xffffffffu, l, 2);
++            l += __shfl_xor_sync(0xffffffffu, l, 1);
++            if (qm == 0) {
++                const float alpha = mx == -INFINITY ? 1.0f : (mold == -INFINITY ? 0.0f : exp2f(mold - mnew));
++                ra[qrow] = alpha;
++                if (mx > -INFINITY) {
++                    rl[qrow] = fmaf(rl[qrow], alpha, l);
++                    rm[qrow] = mnew;
++                }
++            }
++        }
++        __syncthreads();
++
++#pragma unroll
++        for (int t = 0; t < MT; ++t) {
++            const float ag = ra[t * 16 + g], ag8 = ra[t * 16 + g + 8];
++#pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                acc[t][n][0] *= ag;
++                acc[t][n][1] *= ag;
++                acc[t][n][2] *= ag8;
++                acc[t][n][3] *= ag8;
++            }
++        }
++#pragma unroll
++        for (int kk = 0; kk < kChunk; kk += 16) {
++            unsigned b0[NT], b1[NT];
++#pragma unroll
++            for (int n = 0; n < NT; ++n) ldsm_x2_t(b0[n], b1[n], &kvs[kk + (lane & 15)][warp * (HD / 4) + n * 8]);
++#pragma unroll
++            for (int t = 0; t < MT; ++t) {
++                unsigned a0, a1, a2, a3;
++                ldsm_x4(a0, a1, a2, a3, sch + p_off(t * 16 + (lane & 15), kk + (lane >> 4) * 8));
++#pragma unroll
++                for (int n = 0; n < NT; ++n) mma16816(acc[t][n], a0, a1, a2, a3, b0[n], b1[n]);
++            }
++        }
++        cp_wait0();   // chunk it + 1 has landed for this thread; the barrier publishes it
++        __syncthreads();
++    }
++    cp_wait0();
++
++#pragma unroll
++    for (int t = 0; t < MT; ++t) {
++#pragma unroll
++        for (int hr = 0; hr < 2; ++hr) {
++            const int i = t * 16 + g + 8 * hr, m = m0 + i;
++            if (m >= M) continue;
++            const int r = row0 + m / kGroup, h = m % kGroup;
++            const size_t slot = ((size_t) r * kHeads + (size_t) kvh * kGroup + h) * z_stride + s;
++            if (warp == 0 && c == 0) {
++                part_ml[slot * 2] = rm[i] == -INFINITY ? -INFINITY : rm[i] * kLn2;
++                part_ml[slot * 2 + 1] = rl[i];
++            }
++#pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                const int d = warp * (HD / 4) + n * 8 + 2 * c;
++                const float v0 = rm[i] == -INFINITY ? 0.0f : acc[t][n][2 * hr] + 0.0f;
++                const float v1 = rm[i] == -INFINITY ? 0.0f : acc[t][n][2 * hr + 1] + 0.0f;
++                part_acc[slot * HD + d] = v0;
++                part_acc[slot * HD + d + 1] = v1;
++            }
++        }
++    }
++}
++}  // namespace
++
++void k8v4_set_attributes() {
++    cudaFuncSetAttribute(attn_k8v4_kernel<32>, cudaFuncAttributeMaxDynamicSharedMemorySize, kRingBytes);
++    cudaFuncSetAttribute(attn_k8v4_kernel<16>, cudaFuncAttributeMaxDynamicSharedMemorySize, kRingBytes);
++}
++void launch_k8v4_d(int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
++                   float* part_ml, float* part_acc) {
++    if (m_rows > 16) bk::launch_pdl(attn_k8v4_kernel<32>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    else bk::launch_pdl(attn_k8v4_kernel<16>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn_k8v4.hpp b/src/models/inkling2/kernels/attn_k8v4.hpp
+new file mode 100644
+index 00000000..9e400fac
+--- /dev/null
++++ b/src/models/inkling2/kernels/attn_k8v4.hpp
+@@ -0,0 +1,13 @@
++// src/models/inkling2/kernels/attn_k8v4.hpp - --kv k8v4 decode attention (E4M3 keys, NVFP4 values).
++#pragma once
++#include "basalt/models/inkling2/kernels.hpp"
++#include <cuda_runtime.h>
++namespace basalt::models::inkling2 {
++/// Launches attn_k8v4_kernel on the grid, split count and partial buffers attention_decode computed for attn_mma_kernel (grid (tiles,
++/// kKvHeads, mma_z); same arguments). `m_rows` (16 or 32) is the block's query row class; the output partials and the combine pass
++/// are the ones of attn_mma_kernel.
++void launch_k8v4_d(int m_rows, dim3 grid, cudaStream_t stream, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z,
++                    int z, float* part_ml, float* part_acc);
++/// Opts attn_k8v4_kernel<16> and <32> in to their dynamic shared memory (static + ring exceeds 48 KiB); once per device, before the first launch.
++void k8v4_set_attributes();
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn_prompt.cu b/src/models/inkling2/kernels/attn_prompt.cu
+index acc4c992..a2f8190f 100644
+--- a/src/models/inkling2/kernels/attn_prompt.cu
++++ b/src/models/inkling2/kernels/attn_prompt.cu
+@@ -42,13 +42,15 @@ struct KvTile {
+     __half v[kKeys][kLd];
+ };
+ 
+-enum class KvKind { F16, Fp8, Int8, Nvfp4 };
++enum class KvKind { F16, Fp8, Int8, Nvfp4, K8v4 };
+ 
+ template <KvKind K>
+ struct RawKvTile {
+     static constexpr int kRowB = K == KvKind::Fp8 ? kHeadDim : K == KvKind::Nvfp4 ? kKvNvfp4RowBytes : kKvInt8RowBytes;
+-    alignas(16) uint8_t k[kKeys][kRowB];
+-    alignas(16) uint8_t v[kKeys][kRowB];
++    static constexpr int kRowBK = K == KvKind::K8v4 ? kK8v4KRowBytes : kRowB;   // --kv k8v4: E4M3 key rows (128 B) ...
++    static constexpr int kRowBV = K == KvKind::K8v4 ? kK8v4VRowBytes : kRowB;   // ... and NVFP4 value rows (80 B)
++    alignas(16) uint8_t k[kKeys][kRowBK];
++    alignas(16) uint8_t v[kKeys][kRowBV];
+ };
+ 
+ // Keep K/V ping-pong tiles separate from the relative-bias exchange so every tile (including sliding-window and near
+@@ -79,6 +81,7 @@ union Smem<KvKind::F16> {
+     } near;
+ };
+ 
++static_assert(sizeof(Smem<KvKind::K8v4>) <= 227 * 1024, "the k8v4 prompt kernel fits the opt-in shared memory limit");
+ void check(const char* what) {
+     const cudaError_t e = cudaGetLastError();
+     if (e != cudaSuccess) throw std::runtime_error(std::string("inkling2 ") + what + ": " + cudaGetErrorString(e));
+@@ -173,42 +176,45 @@ __device__ __forceinline__ void load_tile_f16(const AttnPromptArgs& a, KvTile& s
+ template <KvKind K>
+ __device__ __forceinline__ void load_raw_tile(const AttnPromptArgs& a, RawKvTile<K>& rt, int kvh, int64_t k0, int64_t lo,
+                                               int64_t hi, int tid, bool cap_pow2, bool chunk_pow2) {
+-    constexpr int kRowB = RawKvTile<K>::kRowB;
+-    constexpr int kVecs = kRowB / 16;
+-    constexpr int kPieces = kKeys * kVecs;
++    constexpr int kRowBK = RawKvTile<K>::kRowBK, kRowBV = RawKvTile<K>::kRowBV;
++    constexpr int kVecsK = kRowBK / 16, kVecsV = kRowBV / 16;
++    constexpr int kPieces = kKeys * kVecsK, kPiecesV = kKeys * kVecsV;   // keys' pieces, then values' pieces
+     if (k0 >= lo && k0 + kKeys - 1 <= hi && (k0 + kKeys <= a.pos0 || k0 >= a.pos0)) {
+         const bool fresh = k0 >= a.pos0;
+         const int64_t cap = fresh ? a.chunk_cap : a.cap;
+         const uint32_t cap32 = (uint32_t) cap;
+         const uint32_t s0 = tile_slot0(k0, cap, fresh ? chunk_pow2 : cap_pow2);
+-        const uint8_t* kc = static_cast<const uint8_t*>(fresh ? a.k_chunk : a.k_cache) + (size_t) kvh * kRowB;
+-        const uint8_t* vc = static_cast<const uint8_t*>(fresh ? a.v_chunk : a.v_cache) + (size_t) kvh * kRowB;
++        const uint8_t* kc = static_cast<const uint8_t*>(fresh ? a.k_chunk : a.k_cache) + (size_t) kvh * kRowBK;
++        const uint8_t* vc = static_cast<const uint8_t*>(fresh ? a.v_chunk : a.v_cache) + (size_t) kvh * kRowBV;
+         if (s0 + kKeys <= cap32) {
+ #pragma unroll
+-            for (int c = tid; c < 2 * kPieces; c += kThreads) {
++            for (int c = tid; c < kPieces + kPiecesV; c += kThreads) {
+                 const bool isv = c >= kPieces;
+                 const int rem = isv ? c - kPieces : c;
++                const int kVecs = isv ? kVecsV : kVecsK;
+                 const int j = rem / kVecs, col = (rem - j * kVecs) * 16;
+-                const size_t off = (size_t) (s0 + (uint32_t) j) * (kKvHeads * kRowB) + col;
++                const size_t off = (size_t) (s0 + (uint32_t) j) * (kKvHeads * (isv ? kRowBV : kRowBK)) + col;
+                 cp16(isv ? &rt.v[j][col] : &rt.k[j][col], (isv ? vc : kc) + off, true);
+             }
+         } else {
+ #pragma unroll
+-            for (int c = tid; c < 2 * kPieces; c += kThreads) {
++            for (int c = tid; c < kPieces + kPiecesV; c += kThreads) {
+                 const bool isv = c >= kPieces;
+                 const int rem = isv ? c - kPieces : c;
++                const int kVecs = isv ? kVecsV : kVecsK;
+                 const int j = rem / kVecs, col = (rem - j * kVecs) * 16;
+                 uint32_t sl = s0 + (uint32_t) j;
+                 if (sl >= cap32) sl -= cap32;
+-                const size_t off = (size_t) sl * (kKvHeads * kRowB) + col;
++                const size_t off = (size_t) sl * (kKvHeads * (isv ? kRowBV : kRowBK)) + col;
+                 cp16(isv ? &rt.v[j][col] : &rt.k[j][col], (isv ? vc : kc) + off, true);
+             }
+         }
+         return;
+     }
+-    for (int c = tid; c < 2 * kPieces; c += kThreads) {
++    for (int c = tid; c < kPieces + kPiecesV; c += kThreads) {
+         const bool isv = c >= kPieces;
+         const int rem = isv ? c - kPieces : c;
++        const int kVecs = isv ? kVecsV : kVecsK;
+         const int j = rem / kVecs, col = (rem - j * kVecs) * 16;
+         const int64_t key = k0 + j;
+         const bool ok = key >= lo && key <= hi;
+@@ -216,7 +222,7 @@ __device__ __forceinline__ void load_raw_tile(const AttnPromptArgs& a, RawKvTile
+         const int64_t cap = fresh ? a.chunk_cap : a.cap;
+         const int64_t slot = ok ? wrap_key(key, cap, fresh ? chunk_pow2 : cap_pow2) : 0;
+         const uint8_t* base = static_cast<const uint8_t*>(fresh ? (isv ? a.v_chunk : a.k_chunk) : (isv ? a.v_cache : a.k_cache));
+-        const uint8_t* src = base + ((size_t) slot * kKvHeads + kvh) * kRowB + col;
++        const uint8_t* src = base + ((size_t) slot * kKvHeads + kvh) * (isv ? kRowBV : kRowBK) + col;
+         cp16(isv ? &rt.v[j][col] : &rt.k[j][col], src, ok);
+     }
+ }
+@@ -231,7 +237,7 @@ __device__ __forceinline__ void unpack_raw_tile(const RawKvTile<K>& rt, KvTile&
+         const int j = rem >> 3, col = (rem & 7) * 16;
+         const uint8_t* rptr = isv ? rt.v[j] : rt.k[j];
+         __half* dst = isv ? &sm.v[j][col] : &sm.k[j][col];
+-        if constexpr (K == KvKind::Nvfp4) {
++        if (K == KvKind::Nvfp4 || (K == KvKind::K8v4 && isv)) {   // k8v4: the values are NVFP4 rows, the keys E4M3
+             const uint2 u = *reinterpret_cast<const uint2*>(rptr + col / 2);
+             const __half2_raw sh = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) rptr[kHeadDim / 2 + col / 16], __NV_E4M3);
+             const unsigned sc_u = __byte_perm(*reinterpret_cast<const unsigned*>(&sh), *reinterpret_cast<const unsigned*>(&sh), 0x1010u);
+@@ -254,7 +260,7 @@ __device__ __forceinline__ void unpack_raw_tile(const RawKvTile<K>& rt, KvTile&
+         } else {
+             const uint4 u = *reinterpret_cast<const uint4*>(rptr + col);
+             uint32_t h[8];
+-            if constexpr (K == KvKind::Fp8) {
++            if constexpr (K == KvKind::Fp8 || K == KvKind::K8v4) {
+                 const uint32_t w[4] = {u.x, u.y, u.z, u.w};
+ #pragma unroll
+                 for (int i = 0; i < 4; ++i) {
+@@ -653,7 +659,6 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+ 
+ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* stream) {
+     if (rows <= 0) return;
+-    if (a.k8v4) throw std::invalid_argument("inkling2: the k8v4 cache has no prompt reader in this build");
+     const dim3 grid((unsigned) ((rows + kPos - 1) / kPos), kKvHeads);
+     cudaStream_t s = (cudaStream_t) stream;
+     static bool sized[kOptInDevices] = {};
+@@ -662,9 +667,11 @@ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* strea
+         cudaFuncSetAttribute(attn_prompt_kernel<KvKind::F16>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::F16>));
+         cudaFuncSetAttribute(attn_prompt_kernel<KvKind::Int8>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::Int8>));
+         cudaFuncSetAttribute(attn_prompt_kernel<KvKind::Nvfp4>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::Nvfp4>));
++        cudaFuncSetAttribute(attn_prompt_kernel<KvKind::K8v4>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::K8v4>));
+         z = true;
+     }
+-    if (a.nvfp4) attn_prompt_kernel<KvKind::Nvfp4><<<grid, kThreads, sizeof(Smem<KvKind::Nvfp4>), s>>>(a, rows, out);
++    if (a.k8v4) attn_prompt_kernel<KvKind::K8v4><<<grid, kThreads, sizeof(Smem<KvKind::K8v4>), s>>>(a, rows, out);
++    else if (a.nvfp4) attn_prompt_kernel<KvKind::Nvfp4><<<grid, kThreads, sizeof(Smem<KvKind::Nvfp4>), s>>>(a, rows, out);
+     else if (a.int8) attn_prompt_kernel<KvKind::Int8><<<grid, kThreads, sizeof(Smem<KvKind::Int8>), s>>>(a, rows, out);
+     else if (a.fp8) attn_prompt_kernel<KvKind::Fp8><<<grid, kThreads, sizeof(Smem<KvKind::Fp8>), s>>>(a, rows, out);
+     else attn_prompt_kernel<KvKind::F16><<<grid, kThreads, sizeof(Smem<KvKind::F16>), s>>>(a, rows, out);
+diff --git a/src/program/cli/help.cpp b/src/program/cli/help.cpp
+index 78b4ae2e..89450aa0 100644
+--- a/src/program/cli/help.cpp
++++ b/src/program/cli/help.cpp
+@@ -35,6 +35,7 @@ void usage() {
+                  "                       slightly lower precision\n"
+                  "  --kv k8v4            hybrid: INT8 K (exact attention scores) + rotated Q4_0 V, 816 B/cell\n"
+                  "                       (vs int8's 1,056); not with --kv-resident\n"
++                 "                       Inkling 2 Mini: E4M3 K (as --kv fp8) + NVFP4 V, unrotated, 208 B per head\n"
+                  "  --kv fp8             compressed-attention caches (their default): FP8 window rows and FP4\n"
+                  "                       compressed rows and index keys, rounded as the model's reference; fp16 keeps\n"
+                  "                       them unrounded. Each model takes its own --kv values (docs/models)\n"
+-- 
+2.56.1
+
