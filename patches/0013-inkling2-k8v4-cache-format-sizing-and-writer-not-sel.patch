@@ -1,0 +1,777 @@
+From c0caae440db830a8dd9a15e2f06e6b17dccb1ddc Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sat, 28 Nov 2026 09:08:53 -0800
+Subject: [PATCH] inkling2: k8v4 cache format, sizing and writer (not
+ selectable yet)
+
+K8V4 = unit-scale E4M3 keys (the --kv fp8 bytes, unrotated, 128 B per head row)
+and unrotated NVFP4 values (80 B), in two buffers of different cell size.
+
+- kv_format.hpp: row and cell constants; kernels.hpp: kv_k_row_bytes /
+  kv_v_row_bytes, k8v4 flag on AttnPrep, AttnArgs, AttnPromptArgs.
+- prep.cuh: store_kv_k8v4_key, store_kv_row; store sites in ops.cu
+  (attn_prepare) and glue.cu (prepare_kernel) route k8v4 through it.
+- attn.cu / attn_prompt.cu: launch_attention_decode and attention_prompt
+  throw for k8v4 (no reader yet); attention_window rejects k8v4 + int8.
+- model.cpp/hpp: visit_cache_bytes, session_bytes, pool_bytes and the
+  planner size K and V separately; k8v4_ and cache_k8v4(); equal rows give
+  the old 2 * roundup.
+- session.cpp/prompt.cpp: per-array K and V cell bytes (elastic, kv_step,
+  grow, trim, save/restore), cell_format 6, per-visit k8v4 flags, no L2
+  read-ahead for k8v4 full visits.
+- kv_nvfp4_ref.hpp: ref_row_k8v4_key / ref_row_k8v4_value; ref test cases.
+
+--kv k8v4 is not accepted by the adapter yet. Not run on a GPU.
+---
+ include/basalt/models/inkling2/kernels.hpp    |  17 +++
+ include/basalt/models/inkling2/kv_format.hpp  |  15 +++
+ .../basalt/models/inkling2/prompt_kernels.hpp |   1 +
+ src/models/inkling2/kernels/attn.cu           |   2 +
+ src/models/inkling2/kernels/attn_prompt.cu    |   1 +
+ src/models/inkling2/kernels/glue.cu           |   6 +-
+ src/models/inkling2/kernels/kv_nvfp4_ref.hpp  |  14 ++-
+ src/models/inkling2/kernels/ops.cu            |   8 +-
+ src/models/inkling2/kernels/prep.cuh          |  16 +++
+ src/models/inkling2/kv_nvfp4_ref_test.cpp     | 111 ++++++++++++++++++
+ src/models/inkling2/model.cpp                 |  44 ++++---
+ src/models/inkling2/model.hpp                 |   7 +-
+ src/models/inkling2/prompt.cpp                |   5 +-
+ src/models/inkling2/session.cpp               |  56 +++++----
+ 14 files changed, 253 insertions(+), 50 deletions(-)
+ create mode 100644 include/basalt/models/inkling2/kv_format.hpp
+
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index 3869d283..407b56fe 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -9,6 +9,7 @@
+ 
+ #include "basalt/kernels/iq_kernels.hpp"
+ #include "basalt/kernels/window_segs.hpp"
++#include "basalt/models/inkling2/kv_format.hpp"
+ 
+ #include <cstddef>
+ #include <cstdint>
+@@ -27,6 +28,20 @@ __host__ __device__
+ constexpr int kv_cache_row_bytes(bool fp8, bool int8, bool nvfp4 = false) {
+     return nvfp4 ? kKvNvfp4RowBytes : fp8 ? kHeadDim : int8 ? kKvInt8RowBytes : 2 * kHeadDim;
+ }
++static_assert(kK8v4KRowBytes == kHeadDim && kK8v4VRowBytes == kKvNvfp4RowBytes, "the K8V4 rows are an E4M3 row and an NVFP4 row");
++/// The key and value rows of a head: --kv k8v4 stores E4M3 keys (128 bytes) and NVFP4 values (80); every other format uses one row size for both.
++#ifdef __CUDACC__
++__host__ __device__
++#endif
++constexpr int kv_k_row_bytes(bool fp8, bool int8, bool nvfp4, bool k8v4 = false) {
++    return k8v4 ? kK8v4KRowBytes : kv_cache_row_bytes(fp8, int8, nvfp4);
++}
++#ifdef __CUDACC__
++__host__ __device__
++#endif
++constexpr int kv_v_row_bytes(bool fp8, bool int8, bool nvfp4, bool k8v4 = false) {
++    return k8v4 ? kK8v4VRowBytes : kv_cache_row_bytes(fp8, int8, nvfp4);
++}
+ constexpr int kRel = 16;            ///< relative state per head
+ constexpr int kExtent = 1024;       ///< distances the relative bias covers (also the window)
+ constexpr int kConv = 4;            ///< short convolution taps
+@@ -117,6 +132,7 @@ struct AttnPrep {
+     bool fp8 = false;                  ///< unit-scale E4M3 codes (keys are clipped and values normed, so they fit)
+     bool int8 = false;                 ///< symmetric INT8 codes with two per-row FP16 scales
+     bool nvfp4 = false;                ///< E2M1 codes with an E4M3 scale per 16 channels; keys (and queries) Hadamard-rotated
++    bool k8v4 = false;                 ///< --kv k8v4: unit-scale E4M3 keys (128 B rows) and NVFP4 values (80 B rows), neither rotated; the other flags stay false
+     float* q = nullptr;                ///< out: the clipped (and scaled) queries [rows][kHeads][kHeadDim]
+     float* r = nullptr;                ///< out: the relative states [rows][kHeads][kRel]
+     float* sink = nullptr;             ///< out: [rows][kHeads]
+@@ -150,6 +166,7 @@ struct AttnArgs {
+     bool fp8 = false;
+     bool int8 = false;
+     bool nvfp4 = false;
++    bool k8v4 = false;                 ///< E4M3 keys and NVFP4 values (kv_format.hpp); the other flags stay false
+     int window = 0;                    ///< > 0: keys at distance < window only (the cache is then a ring of cap >= window + rows)
+     float scale = 0.08838834764831845f;
+     const float* gate = nullptr;       ///< set: the output is gated by sigmoid(gate[r * gate_ld + h * kHeadDim + d])
+diff --git a/include/basalt/models/inkling2/kv_format.hpp b/include/basalt/models/inkling2/kv_format.hpp
+new file mode 100644
+index 00000000..7a68d832
+--- /dev/null
++++ b/include/basalt/models/inkling2/kv_format.hpp
+@@ -0,0 +1,15 @@
++// include/basalt/models/inkling2/kv_format.hpp - the K8V4 cache format's sizes (host only, no CUDA).
++//
++// --kv k8v4 keeps a full-attention visit's keys as unit-scale E4M3 (the bytes --kv fp8 writes, unrotated, 128 bytes a head
++// row) and its values as an NVFP4 row (64 E2M1 bytes, 8 E4M3 scale bytes, 8 zero bytes: 80 bytes, unrotated). Keys and values
++// are separate buffers, so their cells differ in size. kernels.hpp ties these to kHeadDim and kKvNvfp4RowBytes.
++#pragma once
++#include <cstdint>
++namespace basalt::models::inkling2 {
++constexpr int kK8v4KRowBytes = 128;   ///< a key head row: 128 E4M3 codes
++constexpr int kK8v4VRowBytes = 80;    ///< a value head row: the NVFP4 row
++/// One position's key and value bytes for `heads` heads of one visit.
++constexpr uint64_t kK8v4CellBytes(int heads) { return (uint64_t) heads * (kK8v4KRowBytes + kK8v4VRowBytes); }
++/// One position's bytes over `visits` full-attention visits.
++constexpr uint64_t kK8v4PositionBytes(int heads, int visits) { return kK8v4CellBytes(heads) * (uint64_t) visits; }
++}  // namespace basalt::models::inkling2
+diff --git a/include/basalt/models/inkling2/prompt_kernels.hpp b/include/basalt/models/inkling2/prompt_kernels.hpp
+index 90d0dd33..c1b4356d 100644
+--- a/include/basalt/models/inkling2/prompt_kernels.hpp
++++ b/include/basalt/models/inkling2/prompt_kernels.hpp
+@@ -29,6 +29,7 @@ struct AttnPromptArgs {
+     bool fp8 = false;                  ///< unit-scale E4M3 codes instead of fp16
+     bool int8 = false;                 ///< symmetric INT8 codes with two per-row FP16 scales
+     bool nvfp4 = false;                ///< E2M1 codes with an E4M3 scale per 16 channels
++    bool k8v4 = false;                 ///< E4M3 keys and NVFP4 values (kv_format.hpp); the other flags stay false
+     int window = 0;                    ///< > 0: keys at distance < window only
+     float scale = 0.08838834764831845f;
+ };
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index d149972d..c3c1d7e3 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -2274,6 +2274,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+                                     bool mma, int mma_min_keys, bool scalar_prefix, Int8MmaPlan plan = Int8MmaPlan::Auto,
+                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
+                                     int shard_count = 0) {
++    if (a.k8v4) throw std::invalid_argument("inkling2: the k8v4 cache has no decode reader in this build");
+     if (rows <= 0) return true;
+     cudaStream_t s = (cudaStream_t) stream;
+     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
+@@ -2419,6 +2420,7 @@ void attention_decode_int8_test_set_slices(int slices) {
+ 
+ void attention_window(const AttnPrep& pa_in, const AttnArgs& a, int rows, int64_t max_keys, void* scratch, void* stream) {
+     if (rows <= 0) return;
++    if (a.k8v4 && a.int8) throw std::invalid_argument("inkling2: k8v4 needs the unfused decode path");
+     AttnPrep pa = pa_in;
+     pa.writer = kv_writer_code();   // BASALT_NVFP4_WRITER, read once (the fused kernel and decode_prepare both read it)
+     const int fused_splits = (int) std::max<int64_t>(1, (max_keys + kUnit - 1) / kUnit);
+diff --git a/src/models/inkling2/kernels/attn_prompt.cu b/src/models/inkling2/kernels/attn_prompt.cu
+index 85ff1a08..acc4c992 100644
+--- a/src/models/inkling2/kernels/attn_prompt.cu
++++ b/src/models/inkling2/kernels/attn_prompt.cu
+@@ -653,6 +653,7 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+ 
+ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* stream) {
+     if (rows <= 0) return;
++    if (a.k8v4) throw std::invalid_argument("inkling2: the k8v4 cache has no prompt reader in this build");
+     const dim3 grid((unsigned) ((rows + kPos - 1) / kPos), kKvHeads);
+     cudaStream_t s = (cudaStream_t) stream;
+     static bool sized[kOptInDevices] = {};
+diff --git a/src/models/inkling2/kernels/glue.cu b/src/models/inkling2/kernels/glue.cu
+index bd6b3c64..c7ce2edb 100644
+--- a/src/models/inkling2/kernels/glue.cu
++++ b/src/models/inkling2/kernels/glue.cu
+@@ -741,9 +741,11 @@ __global__ void __launch_bounds__(128) prepare_kernel(AttnPrep a) {
+         void* cache = w ? (b ? sc.v : a.v_cache) : (b ? sc.k : a.k_cache);
+         float val[4], raw[4], f, scale[2] = {};
+         prep::kv_row(a, r, p, g, w, lane, wt, val, raw, f, ring, b ? at.row0[k] : 0, scale);
+-        const size_t row_bytes = (size_t) kv_cache_row_bytes(a.fp8, a.int8, a.nvfp4);
++        const size_t row_bytes = (size_t) (w ? kv_v_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4) : kv_k_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4));
+         void* row = static_cast<uint8_t*>(cache) + ((size_t) (p % a.cap) * kKvHeads + g) * row_bytes;
+-        if (a.nvfp4) {
++        if (a.k8v4) {
++            prep::store_kv_row(row, w == 0, val, f, lane, a.writer);
++        } else if (a.nvfp4) {
+             prep::store_kv_nvfp4(row, val, f, w == 0, lane, a.writer);
+         } else {
+ #pragma unroll
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_ref.hpp b/src/models/inkling2/kernels/kv_nvfp4_ref.hpp
+index bba9ac0d..6b0f7f14 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_ref.hpp
++++ b/src/models/inkling2/kernels/kv_nvfp4_ref.hpp
+@@ -11,7 +11,7 @@
+ #include <cstdint>
+ #include <cstring>
+ namespace basalt::models::inkling2::nvfp4ref {
+-constexpr int kDim = 128, kBlocks = 8, kRowBytes = 80;
++constexpr int kDim = 128, kBlocks = 8, kRowBytes = 80, kK8v4KeyBytes = 128;
+ // the value of positive E4M3 code c (1..126); 0 is zero
+ inline double e4m3_value_d(uint32_t c) {
+     const uint32_t e = c >> 3, m = c & 7u;
+@@ -154,4 +154,16 @@ inline void ref_row(const float* x, bool is_key, int writer, uint8_t* row, doubl
+         }
+     }
+ }
++// --kv k8v4 keys: the 128 E4M3 bytes of the same inputs --kv fp8 writes (sign, nearest code, saturated at 448, unrotated);
++// `held` (128 doubles, may be null) takes the values the row holds.
++inline void ref_row_k8v4_key(const float* x, uint8_t* row128, double* held) {
++    for (int d = 0; d < kDim; ++d) {
++        const uint32_t code = e4m3_code(std::fabs(x[d]));
++        const uint32_t sign = std::signbit(x[d]) ? 1u : 0u;
++        row128[d] = (uint8_t) ((sign << 7) | code);
++        if (held != nullptr) held[d] = (sign ? -1.0 : 1.0) * e4m3_value_d(code);
++    }
++}
++// --kv k8v4 values: the NVFP4 value row, unrotated; only the writer's scale part applies.
++inline void ref_row_k8v4_value(const float* x, int writer, uint8_t* row80, double* held) { ref_row(x, false, writer, row80, held); }
+ }  // namespace basalt::models::inkling2::nvfp4ref
+diff --git a/src/models/inkling2/kernels/ops.cu b/src/models/inkling2/kernels/ops.cu
+index 378f515d..b8cec704 100644
+--- a/src/models/inkling2/kernels/ops.cu
++++ b/src/models/inkling2/kernels/ops.cu
+@@ -301,7 +301,7 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+         const float f = which == 0 ? fminf(a.qk_clip / (sqrtf(ss) + 1e-6f), 1.f) : rsqrtf(ss / (float) kHeadDim + a.eps);
+         float scale[2] = {};
+         const int64_t cell = p % a.cap;
+-        const size_t row_bytes = (size_t) kv_cache_row_bytes(a.fp8, a.int8, a.nvfp4);
++        const size_t row_bytes = (size_t) (which ? kv_v_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4) : kv_k_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4));
+         void* cache = which ? a.v_cache : a.k_cache;
+         if (uint16_t* dump = which ? a.dump_v : a.dump_k) {   // BASALT_KV_DUMP: the value the writer receives, before any rotation
+             uint16_t* dst = dump + ((size_t) r * kKvHeads + w) * kHeadDim + lane * 4;
+@@ -309,7 +309,11 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+ #pragma unroll
+             for (int u = 0; u < 4; ++u) dst[u] = __half_as_ushort(__float2half_rn(__fmul_rn(dv[u], f)));
+         }
+-        if (a.nvfp4) {
++        if (a.k8v4) {
++            float val[4] = {val0, val1, val2, val3};
++            void* row = static_cast<uint8_t*>(cache) + ((size_t) cell * kKvHeads + w) * row_bytes;
++            prep::store_kv_row(row, which == 0, val, f, lane, a.writer);
++        } else if (a.nvfp4) {
+             float val[4] = {val0, val1, val2, val3};
+             void* row = static_cast<uint8_t*>(cache) + ((size_t) cell * kKvHeads + w) * row_bytes;
+             prep::store_kv_nvfp4(row, val, f, which == 0, lane, a.writer);
+diff --git a/src/models/inkling2/kernels/prep.cuh b/src/models/inkling2/kernels/prep.cuh
+index 9ea7ad0f..762c3043 100644
+--- a/src/models/inkling2/kernels/prep.cuh
++++ b/src/models/inkling2/kernels/prep.cuh
+@@ -252,6 +252,22 @@ __device__ __forceinline__ void store_kv_nvfp4(void* row, const float (&val)[4],
+     }
+ }
+ 
++// --kv k8v4 keys: the 128 E4M3 bytes --kv fp8 writes (the same conversion of val * f, unrotated), four a lane.
++__device__ __forceinline__ void store_kv_k8v4_key(void* row, const float (&val)[4], float f, int lane) {
++    uint32_t packed = 0;
++#pragma unroll
++    for (int u = 0; u < 4; ++u) {
++        const float v = val[u] * f;
++        __nv_fp8_e4m3 q(v);
++        packed |= (uint32_t) *reinterpret_cast<uint8_t*>(&q) << (8 * u);
++    }
++    reinterpret_cast<uint32_t*>(row)[lane] = packed;
++}
++// --kv k8v4: a key head row (128 B) or a value head row (80 B, NVFP4, unrotated, the writer's scale rule). The store sites call this.
++__device__ __forceinline__ void store_kv_row(void* row, bool is_key, const float (&val)[4], float f, int lane, int writer) {
++    if (is_key) store_kv_k8v4_key(row, val, f, lane);
++    else store_kv_nvfp4(row, val, f, false, lane, writer);
++}
+ // Warps 2 and 3 of head g for row r at position p: the clipped (and scaled) queries of heads 3g..3g+2 into q3
+ // [3][kHeadDim], warp 3 also their relative states into r3 [3][kRel] and their sinks into s3 [3]. Every projection value a
+ // warp takes is loaded before its first sum, so the warp waits for one memory trip, not one a head.
+diff --git a/src/models/inkling2/kv_nvfp4_ref_test.cpp b/src/models/inkling2/kv_nvfp4_ref_test.cpp
+index 7e305704..338393f7 100644
+--- a/src/models/inkling2/kv_nvfp4_ref_test.cpp
++++ b/src/models/inkling2/kv_nvfp4_ref_test.cpp
+@@ -1,6 +1,7 @@
+ // src/models/inkling2/kv_nvfp4_ref_test.cpp - the host reference of the NVFP4 KV writer (kernels/kv_nvfp4_ref.hpp): the golden
+ // vectors of tools/nvfp4-accuracy/gen_golden.py, the shipped rule bit for bit, the scale search's ordering, the rotations, the
+ // writer-code parser and the row layout. Host compiler only.
++#include "basalt/models/inkling2/kernels.hpp"
+ #include "models/inkling2/kernels/kv_nvfp4_ref.hpp"
+ #include <algorithm>
+ #include <cmath>
+@@ -226,6 +227,111 @@ void test_override() {
+     kv_writer_set_test_override(-1);
+     expect(kv_writer_code() == env, "override reset", kv_writer_code(), env);
+ }
++// ---- K8V4: keys are the fp8 bytes, values the NVFP4 value row, and the sizes ----------------------------------------------------
++// (a) the E4M3 reference against the independent encoder: every finite code, midpoints, saturation, sign, subnormals
++void test_k8v4_e4m3() {
++    for (uint32_t c = 0; c <= 126; ++c) {
++        expect(ref::e4m3_code((float) ref::e4m3_value_d(c)) == c, "e4m3 round trip", c);
++        expect(legacy_e4m3_code(legacy_e4m3_value(c)) == c, "independent e4m3 round trip", c);
++    }
++    for (uint32_t c = 0; c < 126; ++c) {   // the midpoint of two neighbouring codes (exact in float) goes to the even one
++        const double mid = 0.5 * (ref::e4m3_value_d(c) + ref::e4m3_value_d(c + 1));
++        const uint32_t want = (c & 1u) == 0 ? c : c + 1;
++        expect(ref::e4m3_code((float) mid) == want, "e4m3 tie goes to even", c, want);
++        expect(legacy_e4m3_code((float) mid) == want, "independent e4m3 tie goes to even", c, want);
++    }
++    float x[128] = {};
++    uint8_t row[128];
++    x[0] = 448.f, x[1] = -448.f, x[2] = 1e9f, x[3] = -1e9f, x[4] = 1.f, x[5] = -1.f, x[6] = 0.f, x[7] = -0.f;
++    x[8] = (float) std::ldexp(1.0, -9), x[9] = (float) std::ldexp(1.0, -10), x[10] = (float) std::ldexp(1.0, -11), x[11] = -(float) std::ldexp(3.0, -9);
++    ref::ref_row_k8v4_key(x, row, nullptr);
++    expect(row[0] == 0x7E && row[1] == 0xFE, "e4m3 +-448", row[0], row[1]);
++    expect(row[2] == 0x7E && row[3] == 0xFE, "e4m3 saturates", row[2], row[3]);
++    expect(row[4] == 0x38 && row[5] == 0xB8, "e4m3 +-1", row[4], row[5]);
++    expect(row[6] == 0x00 && row[7] == 0x80, "e4m3 +-0", row[6], row[7]);
++    expect(row[8] == 0x01, "e4m3 smallest subnormal", row[8]);
++    expect(row[9] == 0x00, "e4m3 half the smallest subnormal ties to zero", row[9]);
++    expect(row[10] == 0x00, "e4m3 below half the smallest subnormal", row[10]);
++    expect(row[11] == 0x83, "e4m3 negative subnormal", row[11]);
++}
++// (b) the key row is the fp8 byte of every element (independent encoder), and `held` is what those bytes decode to
++void test_k8v4_key() {
++    std::mt19937 rng(19);
++    for (int i = 0; i < 3000; ++i) {
++        float x[128];
++        random_row(rng, x, i % 2);
++        uint8_t row[128];
++        double held[128];
++        ref::ref_row_k8v4_key(x, row, held);
++        for (int d = 0; d < 128; ++d) {
++            const uint32_t code = legacy_e4m3_code(std::fabs(x[d]));
++            const uint8_t want = (uint8_t) (code | (std::signbit(x[d]) ? 0x80u : 0u));
++            expect(row[d] == want, "k8v4 key byte is the fp8 byte", i, d);
++            expect(held[d] == (std::signbit(x[d]) ? -1.0 : 1.0) * (double) legacy_e4m3_value(code), "k8v4 key held value", i, d);
++        }
++    }
++}
++// (c) the value row is the NVFP4 value row of each scale rule, and the rotation bits of the writer code change nothing
++void test_k8v4_value() {
++    std::mt19937 rng(23);
++    for (int i = 0; i < 2000; ++i) {
++        float x[128];
++        random_row(rng, x, i % 2);
++        for (int mode = 0; mode < 3; ++mode) {
++            uint8_t want[80];
++            ref::ref_row(x, false, mode, want, nullptr);
++            for (int rot = 0; rot < 3; ++rot) {
++                uint8_t got[80];
++                ref::ref_row_k8v4_value(x, mode | (rot << 2), got, nullptr);
++                expect(std::memcmp(got, want, 80) == 0, "k8v4 value row ignores the rotation bits", i, mode | (rot << 2));
++            }
++            if (mode == 0) {
++                uint8_t legacy[80];
++                legacy_row(x, false, legacy);
++                expect(std::memcmp(want, legacy, 80) == 0, "k8v4 legacy value row equals the shipped value row", i);
++            }
++        }
++    }
++    for (int row = 0; row < 24; ++row)
++        for (int mode = 0; mode < 3; ++mode) {
++            uint8_t got[80];
++            ref::ref_row_k8v4_value(kGoldenIn[row], mode, got, nullptr);
++            expect(std::memcmp(got, kGolden[row * 9 + mode * 3 + 2], 80) == 0, "k8v4 value row equals the golden value row", row, mode);
++        }
++}
++// (d) the format constants and the per-format row helpers
++void test_k8v4_format() {
++    static_assert(kK8v4KRowBytes == 128 && kK8v4VRowBytes == 80, "k8v4 rows");
++    static_assert(kK8v4CellBytes(kKvHeads) == 8 * 208, "k8v4 bytes of a position of one visit");
++    static_assert(kK8v4PositionBytes(kKvHeads, 8) == 13312, "k8v4 bytes of a position over 8 full visits");
++    static_assert(kK8v4KRowBytes + kK8v4VRowBytes == 208 && 2 * kKvNvfp4RowBytes == 160 && 2 * kHeadDim == 256, "k8v4 head vs nvfp4 and fp8");
++    expect(kK8v4KRowBytes == kHeadDim && kK8v4VRowBytes == kKvNvfp4RowBytes && kK8v4VRowBytes == ref::kRowBytes, "k8v4 constants tie to the formats");
++    for (int f = 0; f < 4; ++f) {   // fp16, fp8, int8, nvfp4
++        const bool fp8 = f == 1, int8 = f == 2, nvfp4 = f == 3;
++        expect(kv_k_row_bytes(fp8, int8, nvfp4) == kv_cache_row_bytes(fp8, int8, nvfp4), "k row bytes equal the shared row", f);
++        expect(kv_v_row_bytes(fp8, int8, nvfp4) == kv_cache_row_bytes(fp8, int8, nvfp4), "v row bytes equal the shared row", f);
++    }
++    expect(kv_k_row_bytes(false, false, false, true) == 128 && kv_v_row_bytes(false, false, false, true) == 80, "k8v4 row helpers");
++}
++// (e) the pool's granule rounding: roundup(K) + roundup(V) is the old 2 * roundup when the rows are equal, and exact for k8v4
++void test_k8v4_pool() {
++    const uint64_t gran = 2ull << 20;
++    const auto roundup = [&](uint64_t n) { return (n + gran - 1) / gran * gran; };
++    for (const int64_t positions : {1L, 1000L, 16384L, 262144L, 1048576L}) {
++        for (int f = 0; f < 4; ++f) {
++            const bool fp8 = f == 1, int8 = f == 2, nvfp4 = f == 3;
++            const uint64_t k = (uint64_t) kKvHeads * kv_k_row_bytes(fp8, int8, nvfp4) * (uint64_t) positions;
++            const uint64_t v = (uint64_t) kKvHeads * kv_v_row_bytes(fp8, int8, nvfp4) * (uint64_t) positions;
++            const uint64_t old = (uint64_t) kKvHeads * kv_cache_row_bytes(fp8, int8, nvfp4) * (uint64_t) positions;
++            expect(roundup(k) + roundup(v) == 2 * roundup(old), "equal rows keep 2 * roundup", f, (long) positions);
++        }
++        const uint64_t k = (uint64_t) kKvHeads * kv_k_row_bytes(false, false, false, true) * (uint64_t) positions;
++        const uint64_t v = (uint64_t) kKvHeads * kv_v_row_bytes(false, false, false, true) * (uint64_t) positions;
++        expect(k + v == kK8v4CellBytes(kKvHeads) * (uint64_t) positions, "k8v4 pool cells add up", (long) positions);
++        expect(roundup(k) + roundup(v) >= k + v && roundup(k) + roundup(v) < k + v + 2 * gran, "k8v4 granule rounding", (long) positions);
++        expect(roundup(k) + roundup(v) <= 2 * roundup(k), "k8v4 pool is no larger than two key arrays", (long) positions);
++    }
++}
+ }  // namespace
+ int main() {
+     test_golden();
+@@ -235,6 +341,11 @@ int main() {
+     test_parse();
+     test_layout();
+     test_override();
++    test_k8v4_e4m3();
++    test_k8v4_key();
++    test_k8v4_value();
++    test_k8v4_format();
++    test_k8v4_pool();
+     if (failures != 0) {
+         std::fprintf(stderr, "kv_nvfp4_ref_test: %d failures\n", failures);
+         return 1;
+diff --git a/src/models/inkling2/model.cpp b/src/models/inkling2/model.cpp
+index cba29bec..dc4943a2 100644
+--- a/src/models/inkling2/model.cpp
++++ b/src/models/inkling2/model.cpp
+@@ -99,33 +99,37 @@ uint64_t expert_stride(int type, uint64_t blob) {
+ 
+ namespace {
+ // The cached keys and values of one visit of layer `layer` for `context` positions (a sliding-window layer: its ring).
+-uint64_t visit_cache_bytes(const Geometry& g, int layer, int64_t context, bool fp8, bool int8, bool nvfp4 = false) {
+-    // Under --kv nvfp4, the fixed-size sliding-window rings stay in FP8 while the context-scaling full visits use NVFP4.
++uint64_t visit_cache_bytes(const Geometry& g, int layer, int64_t context, bool fp8, bool int8, bool nvfp4 = false, bool k8v4 = false) {
++    // Under --kv nvfp4 and k8v4, the fixed-size sliding-window rings stay in FP8 while the context-scaling full visits use the format.
+     const bool swa = g.swa[(size_t) layer];
+-    const bool use_fp8 = fp8 || (nvfp4 && swa);
++    const bool use_fp8 = fp8 || ((nvfp4 || k8v4) && swa);
+     const bool use_nvfp4 = nvfp4 && !swa;
+-    const uint64_t per_pos = 2ull * kKvHeads * kv_cache_row_bytes(use_fp8, int8, use_nvfp4);
++    const bool use_k8v4 = k8v4 && !swa;
++    const uint64_t per_pos = (uint64_t) kKvHeads * (kv_k_row_bytes(use_fp8, int8, use_nvfp4, use_k8v4) + kv_v_row_bytes(use_fp8, int8, use_nvfp4, use_k8v4));
+     return per_pos * (uint64_t) visit_cells(swa, (int64_t) g.window, context);
+ }
+ }  // namespace
+ 
+-uint64_t session_bytes(const Geometry& g, int64_t context, bool fp8, bool int8, bool nvfp4, int cut, int card) {
++uint64_t session_bytes(const Geometry& g, int64_t context, bool fp8, bool int8, bool nvfp4, int cut, int card, bool k8v4) {
+     // a visit's window caches, its four convolution rings, and the window's routed ids the copies' ranking keeps
+     uint64_t own = kSessionMargin + 3ull * (uint64_t) g.n_layers * (uint64_t) g.n_expert * 4;
+     for (const Visit& v : g.visits) {
+         if ((cut > 0 && v.layer >= cut ? 1 : 0) != card) continue;
+-        if (g.swa[(size_t) v.layer]) own += visit_cache_bytes(g, v.layer, context, fp8, int8, nvfp4);
++        if (g.swa[(size_t) v.layer]) own += visit_cache_bytes(g, v.layer, context, fp8, int8, nvfp4, k8v4);
+         own += (uint64_t) kConvRing * (2ull * kKvHeads * kHeadDim + 2ull * (uint64_t) g.n_embd) * 4;
+         own += (uint64_t) kBatchRows * (uint64_t) g.n_used * 4;
+     }
+     return own;
+ }
+ 
+-uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, bool nvfp4, uint64_t gran, int cut, int card) {
+-    const uint64_t cells = (uint64_t) kKvHeads * kv_cache_row_bytes(fp8, int8, nvfp4) * (uint64_t) positions;
++uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, bool nvfp4, uint64_t gran, int cut, int card, bool k8v4) {
++    // keys and values are two arrays, each rounded to the granule (the same bytes as 2 * one array when the rows are equal)
++    const uint64_t cells_k = (uint64_t) kKvHeads * kv_k_row_bytes(fp8, int8, nvfp4, k8v4) * (uint64_t) positions;
++    const uint64_t cells_v = (uint64_t) kKvHeads * kv_v_row_bytes(fp8, int8, nvfp4, k8v4) * (uint64_t) positions;
+     uint64_t n = 0;
+     for (const Visit& v : g.visits)
+-        if (!g.swa[(size_t) v.layer] && (cut > 0 && v.layer >= cut ? 1 : 0) == card) n += 2 * ((cells + gran - 1) / gran * gran);
++        if (!g.swa[(size_t) v.layer] && (cut > 0 && v.layer >= cut ? 1 : 0) == card)
++            n += (cells_k + gran - 1) / gran * gran + (cells_v + gran - 1) / gran * gran;
+     return n;
+ }
+ 
+@@ -234,6 +238,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+     ldev_ = device_;
+     fp8_ = req.kv == "fp8";
+     nvfp4_ = req.kv == "nvfp4";
++    k8v4_ = req.kv == "k8v4";
+     const Geometry& g = pack_.geo;
+     desc_.arch = "inkling2";
+     desc_.n_layers = g.n_layers;
+@@ -404,6 +409,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+     fp8_ = req.kv == "fp8";
+     int8_ = req.kv == "int8";
+     nvfp4_ = req.kv == "nvfp4";
++    k8v4_ = req.kv == "k8v4";
+     // DSPARK HOOK: the drafter's weights (none with --spec 1), before the context is sized from what the weights leave
+     if (req.spec >= 2)
+         if (model::Result r = dspark_plan(pack_, reads, file, device_, dspark_); !r.ok()) return r;
+@@ -441,10 +447,10 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+         if (!core::vmm::supported()) return fail("the KV pool needs virtual memory management, which this card does not offer");
+         const uint64_t gran = core::vmm::granularity();
+         // DSPARK HOOK: a session's drafter beside its own buffers, its full layers' cells in the main card's pool
+-        const auto own_on = [&](int c) { return session_bytes(g, want, fp8_, int8_, nvfp4_, cut_, c) + (c == 0 && dspark_ ? dspark_session_bytes(pack_) : 0); };
++        const auto own_on = [&](int c) { return session_bytes(g, want, fp8_, int8_, nvfp4_, cut_, c, k8v4_) + (c == 0 && dspark_ ? dspark_session_bytes(pack_) : 0); };
+         // a pool of `positions` positions of one session (its granules rounded as `round` says)
+         const auto one_on = [&](int c, int64_t positions, uint64_t round) {
+-            return pool_bytes(g, positions, fp8_, int8_, nvfp4_, round, cut_, c) + (c == 0 && dspark_ ? dspark_pool_bytes(pack_, positions, round, int8_) : 0);
++            return pool_bytes(g, positions, fp8_, int8_, nvfp4_, round, cut_, c, k8v4_) + (c == 0 && dspark_ ? dspark_pool_bytes(pack_, positions, round, int8_) : 0);
+         };
+         // the least pool: every session at its first granule (the pool takes what is left after the experts; a conversation
+         // that outgrows it waits for room or is refused); with --kv-pool off every session holds the whole context
+@@ -469,7 +475,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+                                                   " MiB on CUDA" + std::to_string(card_device(c)) + "; " + std::to_string(room >> 20) +
+                                                   " MiB are left beside the weights and the slots' own buffers (about " +
+                                                   std::to_string(per ? room / per : 0) + " positions" +
+-                                                  (fp8_ || int8_ || nvfp4_ ? ")" : "; --kv fp8 halves a position's bytes)")};
++                                                  (fp8_ || int8_ || nvfp4_ || k8v4_ ? ")" : "; --kv fp8 halves a position's bytes)")};
+             }
+             kv_pool_[c].set_budget(free_b - kept);
+             return {};
+@@ -776,7 +782,7 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
+     // card already, so its room is what is free now)
+     const int64_t want = req.max_context > 0 ? req.max_context : kDefaultContext;
+     const uint64_t n_sess = (uint64_t) std::max(req.sessions, 1);
+-    const bool fp8 = req.kv == "fp8", int8 = req.kv == "int8", nvfp4 = req.kv == "nvfp4";
++    const bool fp8 = req.kv == "fp8", int8 = req.kv == "int8", nvfp4 = req.kv == "nvfp4", k8v4 = req.kv == "k8v4";
+     const uint64_t gran = core::vmm::supported() ? core::vmm::granularity() : 1;
+     std::vector<int> visits((size_t) g.n_layers, 0);
+     for (const Visit& v : g.visits) ++visits[(size_t) v.layer];
+@@ -789,13 +795,15 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
+                                prefill::q8::scale_plane_bytes((int64_t) g.n_embd, 3072);
+         // a sliding-window visit's rings in every slot; a full visit's cells in the card's KV pool, at least one slot at the
+         // whole context or every slot at one granule (with --kv-pool off, every slot at the whole context)
+-        const uint64_t cells = (uint64_t) kKvHeads * kv_cache_row_bytes(fp8, int8, nvfp4) * (uint64_t) want;
+-        const uint64_t full = (cells + gran - 1) / gran * gran;
+-        const uint64_t kv = g.swa[(size_t) l] ? visit_cache_bytes(g, l, want, fp8, int8, nvfp4) * n_sess
+-                                              : 2 * (req.kv_pool ? std::max(full, n_sess * gran) : n_sess * full);
++        const uint64_t cells_k = (uint64_t) kKvHeads * kv_k_row_bytes(fp8, int8, nvfp4, k8v4) * (uint64_t) want;
++        const uint64_t cells_v = (uint64_t) kKvHeads * kv_v_row_bytes(fp8, int8, nvfp4, k8v4) * (uint64_t) want;
++        const uint64_t full_k = (cells_k + gran - 1) / gran * gran, full_v = (cells_v + gran - 1) / gran * gran;
++        const uint64_t kv = g.swa[(size_t) l] ? visit_cache_bytes(g, l, want, fp8, int8, nvfp4, k8v4) * n_sess
++                                              : (req.kv_pool ? std::max(full_k, n_sess * gran) + std::max(full_v, n_sess * gran)
++                                                             : n_sess * (full_k + full_v));
+         s.layer.push_back((uint64_t) g.n_expert * expert_stride(el.gu_type, el.blob_bytes) + dense + (uint64_t) visits[(size_t) l] * kv);
+     }
+-    const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1);   // a slot's own beyond its caches (no layer on card 1)
++    const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1, k8v4);   // a slot's own beyond its caches (no layer on card 1)
+     s.fixed = {kCardSpare + shared_bytes(g, req.spec >= 2, true) + batch_graphs_bytes(n_sess) + slot_rest * n_sess + (req.spec >= 2 ? 1000ull << 20 : 0),
+                kCardSpare + shared_bytes(g, false, false) + slot_rest * n_sess};
+     for (const model::GpuCards::Card& card : c.cards) {
+diff --git a/src/models/inkling2/model.hpp b/src/models/inkling2/model.hpp
+index ac171cbe..8f0abc4e 100644
+--- a/src/models/inkling2/model.hpp
++++ b/src/models/inkling2/model.hpp
+@@ -99,6 +99,7 @@ public:
+     const core::KvPool& kv_pool(int card) const { return kv_pool_[card]; }
+     bool cache_int8() const { return int8_; }
+     bool cache_nvfp4() const { return nvfp4_; }
++    bool cache_k8v4() const { return k8v4_; }   ///< --kv k8v4: E4M3 keys and NVFP4 values in the full visits
+     /// [vision] The image encoder: staged with --vision, else it refuses pictures. One per model; ENC runs between requests
+     /// and windows, so nothing reads the experts while it holds their memory (lend_room).
+     ImageEncoder& encoder() const { return vis_; }
+@@ -277,7 +278,7 @@ private:
+     model::LoadRequest flags_;
+     int device_ = 0, fd_ = -1;
+     int ldev_ = 0;                           ///< the card the weights being planned load to
+-    bool fp8_ = false, int8_ = false, nvfp4_ = false;
++    bool fp8_ = false, int8_ = false, nvfp4_ = false, k8v4_ = false;
+     int64_t ctx_ = kDefaultContext;
+     core::KvPool kv_pool_[2];
+     mutable ImageEncoder vis_;   // [vision]
+@@ -374,10 +375,10 @@ std::unique_ptr<model::ModelSession> make_session(InklingModel& model, std::stri
+ 
+ /// The device bytes a session holds of its own for `context` positions in the selected KV cache format, its drafter aside,
+ /// on card `card` of a split at `cut` (0: one card, every visit): the sliding-window visits' rings and its fixed buffers.
+-uint64_t session_bytes(const Geometry& g, int64_t context, bool fp8, bool int8, bool nvfp4 = false, int cut = 0, int card = 0);
++uint64_t session_bytes(const Geometry& g, int64_t context, bool fp8, bool int8, bool nvfp4 = false, int cut = 0, int card = 0, bool k8v4 = false);
+ /// The KV pool bytes of card `card` the full visits' caches of one session take at `positions` positions, the drafter aside,
+ /// each cache's allocation granules of `gran` bytes counted whole.
+-uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, bool nvfp4, uint64_t gran, int cut = 0, int card = 0);
++uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, bool nvfp4, uint64_t gran, int cut = 0, int card = 0, bool k8v4 = false);
+ /// The device bytes every session shares once on a card: the forward's scratch, the prompt path, the drafter's tap (the
+ /// first card's) and, on the card that draws (`head`), the sampler's list for a request without a top-k limit.
+ uint64_t shared_bytes(const Geometry& g, bool drafter, bool head);
+diff --git a/src/models/inkling2/prompt.cpp b/src/models/inkling2/prompt.cpp
+index 2639d9b8..5c2b9117 100644
+--- a/src/models/inkling2/prompt.cpp
++++ b/src/models/inkling2/prompt.cpp
+@@ -705,9 +705,10 @@ private:
+                      q8::Epilogue::Store, strm());
+         }
+         // convolutions, clips and the keys: a sliding-window visit stages the chunk's own, a full visit writes its cells
+-        const bool fp8 = m_.cache_fp8() || (m_.cache_nvfp4() && c.ring);
++        const bool fp8 = m_.cache_fp8() || ((m_.cache_nvfp4() || m_.cache_k8v4()) && c.ring);
+         const bool int8 = m_.cache_int8();
+         const bool nvfp4 = m_.cache_nvfp4() && !c.ring;
++        const bool k8v4 = m_.cache_k8v4() && !c.ring;
+         AttnPrep ap;
+         ap.yq = b().yq;
+         ap.yk = one ? b().yq + kProjQ : b().yk;
+@@ -732,6 +733,7 @@ private:
+         ap.fp8 = fp8;
+         ap.int8 = int8;
+         ap.nvfp4 = nvfp4;
++        ap.k8v4 = k8v4;
+         ap.q = b().q;
+         ap.r = b().r;
+         ap.sink = b().sink;
+@@ -756,6 +758,7 @@ private:
+         aa.fp8 = fp8;
+         aa.int8 = int8;
+         aa.nvfp4 = nvfp4;
++        aa.k8v4 = k8v4;
+         aa.window = c.ring ? g_.window : 0;
+         aa.scale = 1.0f / std::sqrt((float) kHeadDim);
+         attention_prompt(aa, rows, b().attn, strm());
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index fb51a33d..00689ae7 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -381,9 +381,9 @@ public:
+             c.cap = visit_cells(c.ring, (int64_t) g_.window, ctx);
+             const size_t bytes = (size_t) kKvHeads * (size_t) c.cap * visit_row_bytes(c.ring);
+             if (!c.ring) {   // the range of the whole context reserved, backed from the card's KV pool as the conversation grows
+-                for (int j = 0; j < 2; ++j) {
++                for (int j = 0; j < 2; ++j) {   // keys then values: under --kv k8v4 their rows differ in size
+                     auto a = std::make_unique<core::ElasticArray>();
+-                    if (ok && !a->open(bytes, err, 1)) ok = false;
++                    if (ok && !a->open((size_t) kKvHeads * (size_t) c.cap * (j ? v_row_bytes() : row_bytes()), err, 1)) ok = false;
+                     (j ? c.v : c.k) = a->data();
+                     elastic_.push_back(std::move(a));
+                     elastic_card_.push_back(slot_card_[(size_t) v.slot]);
+@@ -858,15 +858,23 @@ public:
+     // the convolutions' rings by checkpoint (running_state). A window ring holds its window (or the context) and
+     // kWindowRows positions past it, and a convolution ring kConvRing, so a checkpoint at `pos` is intact while the
+     // session has not run more than kWindowRows rows past it.
+-    // under --kv nvfp4 the window rings stay FP8 and the full visits' cells are NVFP4
++    // under --kv nvfp4 and k8v4 the window rings stay FP8 and the full visits' cells are NVFP4 (k8v4: E4M3 keys, NVFP4 values)
++    // visit_row_bytes is a key row, which is also the value row but for a full visit under k8v4 (v_row_bytes)
+     size_t visit_row_bytes(bool ring) const {
+-        return (size_t) kv_cache_row_bytes(m_.cache_fp8() || (m_.cache_nvfp4() && ring), m_.cache_int8(), m_.cache_nvfp4() && !ring);
++        const bool small = m_.cache_nvfp4() || m_.cache_k8v4();
++        return (size_t) kv_k_row_bytes(m_.cache_fp8() || (small && ring), m_.cache_int8(), m_.cache_nvfp4() && !ring, m_.cache_k8v4() && !ring);
+     }
+     size_t row_bytes() const { return visit_row_bytes(false); }
++    size_t v_row_bytes() const {
++        return (size_t) kv_v_row_bytes(m_.cache_fp8(), m_.cache_int8(), m_.cache_nvfp4(), m_.cache_k8v4());
++    }
+     static model::Result stale() {
+         return {model::Status::Error, "inkling2: a failed read left the conversation's state unknown: start it over or restore a checkpoint"};
+     }
+-    uint64_t cell_bytes() const { return (uint64_t) kKvHeads * row_bytes(); }
++    // A full visit's key and value cells (all heads of one position); elastic array i is a key array when i is even, a value array when odd.
++    uint64_t k_cell_bytes() const { return (uint64_t) kKvHeads * row_bytes(); }
++    uint64_t v_cell_bytes() const { return (uint64_t) kKvHeads * v_row_bytes(); }
++    uint64_t elastic_cell_bytes(size_t i) const { return i % 2 ? v_cell_bytes() : k_cell_bytes(); }
+ 
+     static model::Result wedged() { return {model::Status::Error, "inkling2: the model is wedged; restart the engine"}; }
+ 
+@@ -884,7 +892,7 @@ public:
+     // The positions every full-attention cache backs: the visits' and the drafter's full layers'.
+     void count_backed() {
+         backed_ = m_.context();
+-        for (const auto& a : elastic_) backed_ = std::min(backed_, (int64_t) (a->backed() / cell_bytes()));
++        for (size_t i = 0; i < elastic_.size(); ++i) backed_ = std::min(backed_, (int64_t) (elastic_[i]->backed() / elastic_cell_bytes(i)));
+         if (dspark_.on()) backed_ = std::min(backed_, std::max<int64_t>(0, dspark_.backed_cells() - kDsBlock));
+     }
+ 
+@@ -921,7 +929,6 @@ public:
+     bool ensure_positions(int64_t positions, std::string& err) {
+         if (positions <= backed_) return true;
+         const int64_t target = std::min<int64_t>(m_.context(), (positions + kv_step() - 1) / kv_step() * kv_step());
+-        const uint64_t bytes = cell_bytes() * (uint64_t) target;
+         uint64_t grow = grow_bytes(target, positions);
+         const uint64_t keep_free = m_.held_free(kElasticKeep);
+         const int64_t at = backed_;
+@@ -973,7 +980,7 @@ public:
+         const auto map = [&] {
+             for (size_t i = 0; i < elastic_.size(); ++i) {
+                 const core::OnDevice on(m_.card_device(elastic_card_[i]));
+-                if (!elastic_[i]->ensure(bytes, 0, err)) {
++                if (!elastic_[i]->ensure(elastic_cell_bytes(i) * (uint64_t) target, 0, err)) {
+                     out_of_memory = elastic_[i]->out_of_memory();
+                     return false;
+                 }
+@@ -1012,7 +1019,7 @@ public:
+         return false;
+     }
+     // The positions a grow maps at once: an allocation granule of a full visit's cache.
+-    int64_t kv_step() const { return std::max<int64_t>(1, (int64_t) (core::vmm::granularity() / cell_bytes())); }
++    int64_t kv_step() const { return std::max<int64_t>(1, (int64_t) (core::vmm::granularity() / std::max(k_cell_bytes(), v_cell_bytes()))); }
+     // The positions the caches stay backed for from start to end: one grow step (the pool counts one a slot).
+     int64_t kv_floor() const { return std::min<int64_t>(kv_step(), m_.context()); }
+     // The device bytes the pooled caches (the visits' and the drafter's) back now, on card `card` or on every card.
+@@ -1028,7 +1035,7 @@ public:
+     uint64_t grow_on(int card, int64_t positions, int64_t dpos) const {
+         uint64_t n = card == 0 ? dspark_.grow_bytes(positions, dpos) : 0;   // DSPARK HOOK
+         for (size_t i = 0; i < elastic_.size(); ++i)
+-            if (elastic_card_[i] == card) n += elastic_[i]->growth(cell_bytes() * (uint64_t) positions);
++            if (elastic_card_[i] == card) n += elastic_[i]->growth(elastic_cell_bytes(i) * (uint64_t) positions);
+         return n;
+     }
+     uint64_t grow_bytes(int64_t positions, int64_t dpos) const {
+@@ -1041,7 +1048,7 @@ public:
+         const int64_t backed_keep = std::max(keep, kv_floor());
+         for (size_t i = 0; i < elastic_.size(); ++i) {
+             const core::OnDevice on(m_.card_device(elastic_card_[i]));
+-            elastic_[i]->trim(cell_bytes() * (uint64_t) backed_keep);
++            elastic_[i]->trim(elastic_cell_bytes(i) * (uint64_t) backed_keep);
+         }
+         dspark_.trim(keep);
+         int64_t moved = 0;
+@@ -1213,12 +1220,12 @@ public:
+         return {};
+     }
+ 
+-    int cell_format() const { return m_.cache_nvfp4() ? 5 : m_.cache_int8() ? 4 : m_.cache_fp8() ? 1 : 3; }   // 3: fp16, 1: E4M3, 4: scaled INT8, 5: NVFP4
++    int cell_format() const { return m_.cache_k8v4() ? 6 : m_.cache_nvfp4() ? 5 : m_.cache_int8() ? 4 : m_.cache_fp8() ? 1 : 3; }   // 3: fp16, 1: E4M3, 4: scaled INT8, 5: NVFP4, 6: K8V4 (E4M3 keys, NVFP4 values)
+ 
+     size_t cells_bytes(int64_t positions) const override {
+         size_t n = 0;
+         for (const VisitCache& c : vc_)
+-            if (!c.ring) n += 2 * (size_t) positions * cell_bytes();
++            if (!c.ring) n += (size_t) positions * (k_cell_bytes() + v_cell_bytes());
+         return n + dspark_.cells_bytes(positions);   // DSPARK HOOK
+     }
+ 
+@@ -1229,7 +1236,7 @@ public:
+         if (positions < 0 || positions > backed_) return {model::Status::Error, "inkling2: positions past the backed caches"};
+         cudaStreamSynchronize(stream_);
+         kv.clear();
+-        const size_t run = (size_t) positions * cell_bytes();
++        const size_t run_k = (size_t) positions * k_cell_bytes(), run_v = (size_t) positions * v_cell_bytes();
+         for (const VisitCache& c : vc_) {
+             if (c.ring) continue;
+             core::ConversationKv k;
+@@ -1238,8 +1245,8 @@ public:
+             k.cells = positions;
+             k.heads = kKvHeads;
+             k.head_dim = kHeadDim;
+-            k.k.resize_for_overwrite(run);
+-            k.v.resize_for_overwrite(run);
++            k.k.resize_for_overwrite(run_k);
++            k.v.resize_for_overwrite(run_v);
+             const auto down = [](const void* dev, core::ConversationBuffer& to) {
+                 return to.visit(0, to.size(), [&](uint8_t* p, size_t n, size_t at) {
+                     return basalt::core::device_copy(p, (const uint8_t*) dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
+@@ -1257,19 +1264,19 @@ public:
+         if (positions < 0 || positions > m_.context()) return {model::Status::Error, "inkling2: positions past the context"};
+         if (std::string e; !ensure_positions(positions, e)) return grow_failed(e);
+         cudaStreamSynchronize(stream_);
+-        const size_t run = (size_t) positions * cell_bytes();
++        const size_t run_k = (size_t) positions * k_cell_bytes(), run_v = (size_t) positions * v_cell_bytes();
+         size_t i = 0;
+         for (const VisitCache& c : vc_) {
+             if (c.ring) continue;
+             if (i >= kv.size() || kv[i].format != cell_format() || kv[i].cells != positions || kv[i].heads != kKvHeads ||
+-                kv[i].k.size() < run || kv[i].v.size() < run)
++                kv[i].k.size() < run_k || kv[i].v.size() < run_v)
+                 return {model::Status::Error, "inkling2: a parked conversation has other caches"};
+-            const auto up = [&](void* dev, const core::ConversationBuffer& from) {
++            const auto up = [&](void* dev, const core::ConversationBuffer& from, size_t run) {
+                 return from.visit(0, run, [&](const uint8_t* p, size_t n, size_t at) {
+                     return basalt::core::device_copy((uint8_t*) dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
+                 });
+             };
+-            if (!up(c.k, kv[i].k) || !up(c.v, kv[i].v)) return {model::Status::Error, "inkling2: writing a cache back failed"};
++            if (!up(c.k, kv[i].k, run_k) || !up(c.v, kv[i].v, run_v)) return {model::Status::Error, "inkling2: writing a cache back failed"};
+             ++i;
+         }
+         if (dspark_.on() && !dspark_.restore_cells(kv, i, positions, stream_))   // DSPARK HOOK
+@@ -1337,7 +1344,7 @@ public:
+         const std::string n = std::to_string(expert_pairs() - m_.spill().spilled);
+         uint64_t ram = 0;
+         for (int l = 0; l < g_.n_layers; ++l) ram += (uint64_t) m_.layer(l).n_spill * m_.layer(l).expert_stride;
+-        return "expert_slots=" + n + " expert_slots_primary=" + n + " ram_experts_mib=" + std::to_string(ram >> 20) + (m_.cache_nvfp4() ? " kv=nvfp4 " : m_.cache_int8() ? " kv=int8 " : m_.cache_fp8() ? " kv=fp8 " : " kv=fp16 ") +
++        return "expert_slots=" + n + " expert_slots_primary=" + n + " ram_experts_mib=" + std::to_string(ram >> 20) + (m_.cache_k8v4() ? " kv=k8v4 " : m_.cache_nvfp4() ? " kv=nvfp4 " : m_.cache_int8() ? " kv=int8 " : m_.cache_fp8() ? " kv=fp8 " : " kv=fp16 ") +
+                program::spill_words({0, expert_pairs(), 0});
+     }
+ 
+@@ -1403,7 +1410,7 @@ private:
+         mn.queries = w.attn_query;
+         mn.eps = g_.rms_eps;
+         mn.kv_pos = view_ ? nullptr : x.pos_d_;   // the attention's older cells into L2 while this mix and the projections run
+-        mn.kv_k = view_ ? nullptr : c.k;          // (one conversation's window only)
++        mn.kv_k = view_ || (m_.cache_k8v4() && !c.ring) ? nullptr : c.k;   // (one conversation's window only; null for k8v4 full visits, whose key and value cells differ: no read-ahead)
+         mn.kv_v = c.v;
+         mn.kv_cap = c.cap;
+         mn.kv_window = c.ring ? g_.window : 0;
+@@ -1497,11 +1504,13 @@ private:
+         ap.k_cache = c.k;
+         ap.v_cache = c.v;
+         ap.cap = c.cap;
+-        const bool use_fp8 = m_.cache_fp8() || (m_.cache_nvfp4() && c.ring);
++        const bool use_fp8 = m_.cache_fp8() || ((m_.cache_nvfp4() || m_.cache_k8v4()) && c.ring);
+         const bool use_nvfp4 = m_.cache_nvfp4() && !c.ring;
++        const bool use_k8v4 = m_.cache_k8v4() && !c.ring;
+         ap.fp8 = use_fp8;
+         ap.int8 = m_.cache_int8();
+         ap.nvfp4 = use_nvfp4;
++        ap.k8v4 = use_k8v4;
+         ap.q = x.q_;
+         ap.r = x.r_;
+         ap.sink = x.sink_;
+@@ -1518,6 +1527,7 @@ private:
+         aa.fp8 = use_fp8;
+         aa.int8 = m_.cache_int8();
+         aa.nvfp4 = use_nvfp4;
++        aa.k8v4 = use_k8v4;
+         aa.window = c.ring ? g_.window : 0;
+         aa.scale = 1.0f / std::sqrt((float) kHeadDim);
+         aa.gate = ap.yq + kOffGate;
+-- 
+2.56.1
+
