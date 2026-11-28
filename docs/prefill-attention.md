@@ -2,6 +2,41 @@
 
 **Nothing in this document ran on a GPU.** The numbers below come from a CPU numpy emulation on **synthetic data**. They say how much error the planned arithmetic adds on random inputs. They do not predict model quality and they are not speed measurements. Real-data and GPU steps are not run.
 
+## Evidence and arithmetic
+Source: `results/2026-11-28-nsys/` (`kern-262144_cuda_gpu_kern_sum.csv`, `kern-32768_...csv`), summarised in `profile.md`. Build `basalt-nvfp4kv-readerD1`, `--kv nvfp4`, one run each.
+- 262,144-token prefill: 34.5 s. `attn_prompt_kernel<KvKind 3>` (NVFP4 caches, the 8 full-attention visits) 22,968,088,563 ns over 512 launches, 58.2% of all kernel time in the run and about 66% of the prompt. At 32K it is 0.36 s of a 1.9 s prompt (19%).
+- `attn_prompt_kernel<KvKind 1>` (FP8 caches of the 40 sliding-window visits): 1.40 s over 2,560 launches, about 4% of the prefill.
+- FLOP: one full visit at 262K is 4 x 128 x 24 x N^2/2 = 4.22e14, so 8 visits are 3.38e15. In 22.97 s that is 147 TFLOPS [est from nsys time and the count]. Peaks on this card quoted from Qwen's docs: f16 `mma.sync` 253 TFLOPS, block-scaled FP8 about 1,007 TFLOPS (not measured here).
+- Sliding visits: 40 x 262,144 x 1,024 x 12,288 = 1.3e14 FLOP in 1.40 s (94 TFLOPS). Each tile carries the f16 relative-bias band and the total is 4% of the prefill, so even a 2x gain there is under 2% of the prompt. They stay f16.
+## Stage 1 design (patch 0201)
+New unit `attn_prompt_fp8.cu` (sm_120a, own static library, as patch 0006 does for the decode reader). It keeps `attn_prompt_kernel`'s control flow (64-position blocks, 12 warps, 4-stage cp.async ring for far tiles, near tiles with the bias band) and changes the tile arithmetic:
+- Q: each row of each head is rounded to E4M3 with its own fp32 scale amax/448, folded into the score scale. Per-row scales make the result independent of the chunk and batch a row arrives in.
+- K and V: E4M3 with unit scale. An FP8 cache is copied. An NVFP4 cache is decoded to fp16 (exact) and rounded once to E4M3 (`cvt.rn.satfinite.e4m3x2.f16x2`).
+- QK and PV on `mma kind::mxf8f6f4 block_scale m16n8k32`, both scales 2^0 (pattern of `moe_mxfp8.cu:61`, `fp8_gemm.cu:95`).
+- P = E4M3(256 exp2(s - m)); the row sum is taken over the rounded values so numerator and denominator agree. V is stored transposed with its keys permuted ({2tq, 2tq+1, 8+2tq, 9+2tq, +16}) so a thread's P fragment is its own A fragment.
+- The relative bias, sink and softmax stay fp32 / fp16 as before.
+### Switch semantics
+`BASALT_PROMPT_ATTN` is read once per process (function-local static, as `nvfp4_reader()` in patch 0003). `fp8` tries `attention_prompt_fp8`; if it returns false, the f16 kernel runs. Unset, `f16`, `fp4qk` (reserved, stage 2) and any other value run f16. Default behaviour is unchanged.
+### Cache kinds
+| Cache kind | Behaviour with `fp8` |
+|---|---|
+| Fp8 (E4M3, unit scale) | K/V used exactly; only Q and P add rounding |
+| Nvfp4 | one extra E4M3 rounding of K and V after the exact fp16 decode |
+| F16, Int8 | f16 kernel |
+| Sliding window (`window != 0`) | f16 kernel |
+### Chunk and batch invariance
+Scales are per row and per head, and the P rounding uses a fixed 256 factor, so no value depends on the other rows of a chunk. The parity test checks rows 37.. and 137.. bitwise across chunkings (`same_bits`). Not run.
+### Expected gain
+Survey estimate: attention time -25..-45% [est], which gives 262K prefill 34.5 s to 24-29 s [est] and +5-9% at 32K [est] (`.agents/tasks/sm120-survey-report.md`, row 1). Qwen's own full-prompt gain with FP8 attention: +4%, +7%, +11.5% at 19K, 73K, 194K (their numbers, not ours). No speed was measured for this patch.
+### Build facts (host, no GPU)
+`cuobjdump --dump-resource-usage` of `inkling2_prompt_parity`: `attn_prompt_fp8_kernel<Fp8>` 162 registers, `<Nvfp4>` 164, no stack or local memory (0 spills), 1,024 B static shared; dynamic shared (from the struct sizes) 73,984 B near / 54,272 B far for Fp8 and 67,840 B / 41,984 B for Nvfp4, under 99 KB. `ctest -L cpu` 93/93. See `build-log.md`.
+## Stage 2 (design only, not written)
+Idea: QK on `mxf4nvf4` with Q quantised to NVFP4 per 16 (as patch 0009 does for decode, and Qwen `attention.cu:1064-1097`), K from the NVFP4 cache used directly, PV stays E4M3. Reasons it is not in stage 1: Qwen's decision log (P7-8) reports KLD 0.0401 to 0.0416 with this step, and our decode x1 variant (patch 0009) showed about 5% attention error. The prototype (below) puts it at 1.23-2.66x the stage-1 error against fp64 on the same cache values (`fp4qk` rows). The kernel would need a second MMA shape, an NVFP4 Q quantiser and the scale-factor layout; the dispatcher already reserves `BASALT_PROMPT_ATTN=fp4qk`.
+## OPEN POINT for the user
+If stage 1 passes G1-G4 with room to spare, stage 2 is not needed. If stage 1 quality is **borderline** against G1-G4 (`quality.md`), should stage 2 be attempted? Stage 2 has a larger error than stage 1, so it would be the speed option, not the quality fix. Decision needed after the run plan's results.
+## What was not measured
+Anything on a GPU: parity of the kernel, the fragment byte order of the cvt and the V^T permutation (read from PTX docs and Qwen's layout, unconfirmed), speed at any length, real-data error (the prototype is synthetic), wikitext KLD, G1-G4. The estimates above are [est].
+Run plan for all of it: `prefill-attention-run-plan.md`.
 ## Numerics prototype
 
 **Synthetic only.** Script: `tools/prefill-attention/proto.py` (numpy only, seed 20261201). Run: `uv run --with numpy python tools/prefill-attention/proto.py --selftest` and `... --sweep --out results/2026-11-28-prefill-fp8-proto`. The sweep takes about 5 minutes on one CPU core and a re-run reproduced `summary.csv` and `summary.json` byte for byte. The table below is `proto.py --table results/2026-11-28-prefill-fp8-proto`, so its numbers are the CSV's strings.
