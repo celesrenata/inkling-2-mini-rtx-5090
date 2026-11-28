@@ -1,0 +1,231 @@
+{
+ "cap_evidence": {
+  "per_comparison": {
+   "f6": {
+    "discordant": 18,
+    "with_truncation": 16
+   },
+   "k8v4": {
+    "discordant": 17,
+    "with_truncation": 16
+   },
+   "legacy": {
+    "discordant": 33,
+    "with_truncation": 31
+   }
+  },
+  "pooled_discordant": 68,
+  "pooled_with_truncation": 63,
+  "share": 0.9264705882352942,
+  "triggered": true
+ },
+ "caps": {
+  "codeedit": 8192,
+  "contradiction": 8192,
+  "crossfile": 12288,
+  "max_context_headroom": 13312,
+  "needle": 12288,
+  "toolcall": null
+ },
+ "choice_note": "k=3: smallest counts with power >= 0.8 for G1, each G2 and T; 2290 s worst-format estimate vs 9000 s target.",
+ "cost_detail": {
+  "f6": {
+   "kld": 53.4513475177305,
+   "per_test": {
+    "codeedit": 183.52594562647755,
+    "contradiction": 423.0804255319149,
+    "crossfile": 792.8118203309693,
+    "needle": 216.03748817966903,
+    "toolcall": 310.9868085106383
+   },
+   "retention": 51.029881796690304,
+   "seconds": 2217.785939716312,
+   "worst_case_truncation_addon": 126.86222222222221
+  },
+  "fp8": {
+   "kld": 53.4513475177305,
+   "per_test": {
+    "codeedit": 180.920390070922,
+    "contradiction": 423.10264775413714,
+    "crossfile": 836.3562647754137,
+    "needle": 218.74762706855793,
+    "toolcall": 310.6490307328605
+   },
+   "retention": 51.178770685579195,
+   "seconds": 2261.268300827423,
+   "worst_case_truncation_addon": 126.86222222222221
+  },
+  "k8v4": {
+   "kld": 53.4513475177305,
+   "per_test": {
+    "codeedit": 195.7092789598109,
+    "contradiction": 423.29820330969267,
+    "crossfile": 821.0295981087471,
+    "needle": 228.28457151300236,
+    "toolcall": 310.8690307328605
+   },
+   "retention": 49.932104018912526,
+   "seconds": 2269.436356382979,
+   "worst_case_truncation_addon": 126.86222222222221
+  },
+  "legacy": {
+   "kld": 53.4513475177305,
+   "per_test": {
+    "codeedit": 187.15372340425532,
+    "contradiction": 422.6226477541371,
+    "crossfile": 836.6940425531916,
+    "needle": 241.1940159574468,
+    "toolcall": 310.82680851063833
+   },
+   "retention": 50.90099290780142,
+   "seconds": 2289.705800827423,
+   "worst_case_truncation_addon": 126.86222222222221
+  }
+ },
+ "cost_seconds_per_format": {
+  "f6": 2217.785939716312,
+  "fp8": 2261.268300827423,
+  "k8v4": 2269.436356382979,
+  "legacy": 2289.705800827423
+ },
+ "items": {
+  "codeedit": {
+   "131072": 10,
+   "32768": 20
+  },
+  "contradiction": {
+   "131072": 24,
+   "32768": 24,
+   "65536": 24
+  },
+  "crossfile": {
+   "131072": 40,
+   "32768": 40,
+   "65536": 40
+  },
+  "needle": {
+   "131072": 4,
+   "262144": 3,
+   "32768": 6,
+   "65536": 6
+  },
+  "toolcall": {
+   "131072": 30,
+   "32768": 30
+  }
+ },
+ "needles_per_prompt": 3,
+ "note": "SIMULATION built from observed results; see power-report.md",
+ "power": {
+  "A": {
+   "analytic": {
+    "G1": 0.805,
+    "G2": {
+     "codeedit": 0.8855,
+     "contradiction": 0.97,
+     "crossfile": 0.979,
+     "needle": 0.2985,
+     "toolcall": 0.9755
+    },
+    "T": 0.6845,
+    "joint": 0.2455
+   },
+   "bootstrap": {
+    "G1": 0.775,
+    "G2": {
+     "codeedit": 0.8925,
+     "contradiction": 0.965,
+     "crossfile": 0.99,
+     "needle": 0.2825,
+     "toolcall": 0.96
+    },
+    "T": 0.71,
+    "joint": 0.2275,
+    "reps": 1000,
+    "sims": 400
+   }
+  },
+  "B": {
+   "analytic": {
+    "G1": 0.9985,
+    "G2": {
+     "codeedit": 0.884,
+     "contradiction": 0.962,
+     "crossfile": 0.9995,
+     "needle": 1.0,
+     "toolcall": 0.9735
+    },
+    "T": 1.0,
+    "joint": 0.8275
+   },
+   "bootstrap": {
+    "G1": 0.9975,
+    "G2": {
+     "codeedit": 0.8725,
+     "contradiction": 0.9725,
+     "crossfile": 1.0,
+     "needle": 0.9975,
+     "toolcall": 0.965
+    },
+    "T": 1.0,
+    "joint": 0.8225,
+    "reps": 1000,
+    "sims": 400
+   }
+  }
+ },
+ "prompts": {
+  "codeedit": 30,
+  "contradiction": 72,
+  "crossfile": 120,
+  "needle": 19,
+  "toolcall": 60
+ },
+ "scales_vs_full": {
+  "codeedit": 1.25,
+  "contradiction": 1.0,
+  "crossfile": 1.0,
+  "needle": 1.0,
+  "toolcall": 1.0
+ },
+ "scenario": "B",
+ "sensitivity": {
+  "codeedit": {
+   "d=2%": {
+    "G1": 0.998,
+    "G2": 0.973
+   },
+   "d=4%": {
+    "G1": 0.999,
+    "G2": 0.879
+   },
+   "floor": 0.006944444444444444,
+   "floor_G2": 0.993
+  },
+  "contradiction": {
+   "d=2%": {
+    "G1": 1.0,
+    "G2": 0.998
+   },
+   "d=4%": {
+    "G1": 0.999,
+    "G2": 0.966
+   },
+   "floor": 0.0023148148148148147,
+   "floor_G2": 1.0
+  },
+  "toolcall": {
+   "d=2%": {
+    "G1": 0.999,
+    "G2": 0.997
+   },
+   "d=4%": {
+    "G1": 0.999,
+    "G2": 0.98
+   },
+   "floor": 0.002777777777777778,
+   "floor_G2": 1.0
+  }
+ },
+ "target_seconds": 9000.0
+}

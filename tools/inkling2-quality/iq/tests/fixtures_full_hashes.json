@@ -1,0 +1,22 @@
+{
+ "codeedit": {
+  "codeedit-32-000": "ba7fa6debb19097d6cbe29967ef2db37ec006abb787cec36b4cdd9cb4111eb1e",
+  "codeedit-32-001": "003500b64991a94a951f1571565dde3d25e42a97afcce992fb33d730048e3eec"
+ },
+ "contradiction": {
+  "contradiction-32-000": "24b2ab455e1c11cfdd9878613f7233ba7ddfb514d3e7b93c05616e6e65297b3b",
+  "contradiction-32-001": "cd7266fba3e7dcf4a30bfd75f5e1ff5928d5cdbff2b03b98a770e5f076dc071b"
+ },
+ "crossfile": {
+  "crossfile-32-000": "778d95f79de8e174f9539a9ece9c80830d3eb5c95c9e0972d845bcf57f86e76c",
+  "crossfile-32-001": "87a50792aac9fb9b40d43ebb7912163a05370acdf319e17727d24b5290e7337a"
+ },
+ "needle": {
+  "needle-32-000": "7ecb7b4061b48c214fa4157839780c4fd07f4fea14757a504ba196e9a3e0d81b",
+  "needle-32-001": "783b67bb4deec4fd3520568ad468874fc2c9c60eb7997f3ee1cc6b63c1710f34"
+ },
+ "toolcall": {
+  "toolcall-32-000": "93eb27399a8d980dded5ac6cb9425d1bd00eedeef03ee4527459025bb6c01433",
+  "toolcall-32-001": "67a0dcd057edf27145c50177bf79ada2eb8ac2f99aed075b3583b5ac49ddff4c"
+ }
+}
