@@ -1,0 +1,2 @@
+pcie.link.gen.current, clocks.current.sm [MHz], power.draw [W], power.limit [W], temperature.gpu
+1, 382 MHz, 30.60 W, 575.00 W, 43.86
