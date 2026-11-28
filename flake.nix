@@ -42,6 +42,9 @@
         # reader B: cp.async staged raw ring (patch 0004, cumulative on A); BASALT_NVFP4_READER=legacy|a|b2|b3
         basalt-nvfp4kv-readerB = mk { patches = patchSet "0004"; pname = "basalt-inkling2-nvfp4kv-readerB"; };
         basalt-nvfp4kv-readerB-tests = mk { patches = patchSet "0004"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerB-tests"; };
+        # reader C: NVFP4 KH=32 staged variant + launch rule (patch 0005, cumulative on A+B); BASALT_NVFP4_READER=legacy|a|b2|b3|c
+        basalt-nvfp4kv-readerC = mk { patches = patchSet "0005"; pname = "basalt-inkling2-nvfp4kv-readerC"; };
+        basalt-nvfp4kv-readerC-tests = mk { patches = patchSet "0005"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerC-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
