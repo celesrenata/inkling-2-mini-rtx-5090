@@ -1,0 +1,243 @@
+From f4c6b64bad74edbb85bd9d1e39141c29b77e85b2 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Fri, 27 Nov 2026 20:28:08 -0800
+Subject: [PATCH] inkling2: NVFP4 reader d2, hardware E2M1 decode
+ (cvt.rn.f16x2.e2m1x2)
+
+Reader generation D, step 2 (BASALT_NVFP4_READER=d2, default), cumulative on d1. attn_nvfp4_d_kernel<BM, 2> decodes K and V
+with decode8_nvfp4_h2_cvt (new nvfp4_decode_a.cuh, sm_120a only): one cvt.rn.f16x2.e2m1x2 and one hmul2 per code byte,
+same operand order as decode8_nvfp4_h2_prmt, so the fp16 words are meant to be identical. Everything else is d1.
+nvfp4_d_decode_selftest() (attn_nvfp4_d.cu) compares the cvt decode with decode8_nvfp4_h2 as 32-bit words over every byte
+value in each byte position against every E4M3 scale byte pair plus 2^20 random words; inkling2_kv_nvfp4_parity prints
+"kv nvfp4 d decode selftest: words=N mismatches=M" and fails on M != 0. Default output is otherwise unchanged.
+Not run on a GPU.
+---
+ src/models/inkling2/kernels/attn.cu           |  9 +--
+ src/models/inkling2/kernels/attn_nvfp4_d.cu   | 67 ++++++++++++++++---
+ src/models/inkling2/kernels/attn_nvfp4_d.hpp  |  6 +-
+ .../inkling2/kernels/kv_nvfp4_parity.cu       |  9 ++-
+ .../inkling2/kernels/nvfp4_decode_a.cuh       | 25 +++++++
+ 5 files changed, 101 insertions(+), 15 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/nvfp4_decode_a.cuh
+
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index 3206c010..621b08d8 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -2238,12 +2238,12 @@ static bool mma_decode(const AttnArgs& a, int rows, int64_t max_keys) {
+     return a.int8 && a.window == 0 && rows <= limit && (kMmaSingleton || rows >= 2) && max_keys >= kMmaMinKeys;
+ }
+ 
+-// NVFP4 MMA reader variant. BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1 overrides the compiled default; it is read once on the host,
++// NVFP4 MMA reader variant. BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1|d2 overrides the compiled default; it is read once on the host,
+ // so a CUDA graph capture sees one fixed kernel. Unknown values keep the default. b2 and b3 stage the packed rows and scales
+ // through a cp.async ring of 2 or 3 stages (patch 0004). c uses the KH=32 staged kernel (RD 4, patch 0005) on the half_kv
+-// launch and b2 elsewhere. d1 (5, patch 0006) is the separate attn_nvfp4_d.cu kernel (sm_120a); d2 = 6, d3 = 7 and x1 = 8 are
+-// reserved for later patches.
+-constexpr int kNvfp4ReaderDefault = 5;
++// launch and b2 elsewhere. d1 (5, patch 0006) and d2 (6, patch 0007) are the separate attn_nvfp4_d.cu kernel (sm_120a); d3 = 7 and
++// x1 = 8 are reserved for later patches.
++constexpr int kNvfp4ReaderDefault = 6;
+ static int nvfp4_reader() {
+     static const int mode = [] {
+         const char* v = std::getenv("BASALT_NVFP4_READER");
+@@ -2253,6 +2253,7 @@ static int nvfp4_reader() {
+         if (v != nullptr && std::strcmp(v, "b3") == 0) return 3;
+         if (v != nullptr && std::strcmp(v, "c") == 0) return 4;
+         if (v != nullptr && std::strcmp(v, "d1") == 0) return 5;
++        if (v != nullptr && std::strcmp(v, "d2") == 0) return 6;
+         return kNvfp4ReaderDefault;
+     }();
+     return mode;
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 123ea8dc..2b14c038 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -8,10 +8,11 @@
+ //   - the raw ring keeps the 80 B cache row as is (5 x 16 B cp.async per row, scales read from the slot), and the decode, ring,
+ //     score and probability accesses are bank-conflict free (tools/nvfp4-reader-d/bank_model.py);
+ //   - the relative-state row is read from global (no shared copy).
+-// VER 1: arithmetic E2M1 decode of reader a (the byte_perm form).
++// VER 1 (d1): the byte_perm E2M1 decode of reader a. VER 2 (d2): the same words from the hardware cvt.rn.f16x2.e2m1x2.
+ #include "attn_nvfp4_d.hpp"
+ #include "attn_mma.cuh"
+ #include "nvfp4_decode.cuh"
++#include "nvfp4_decode_a.cuh"
+ #include "basalt/kernels/pdl.hpp"
+ #include <cuda_fp16.h>
+ #include <cuda_fp8.h>
+@@ -62,7 +63,7 @@ attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_
+     constexpr int MT = BM / 16;      // M tiles of 16 query rows
+     constexpr float kLog2e = 1.4426950408889634f;
+     constexpr float kLn2 = 0.6931471805599453f;
+-    static_assert(VER == 1 && (BM == 16 || BM == 32));
++    static_assert((VER == 1 || VER == 2) && (BM == 16 || BM == 32));
+ 
+     __shared__ __align__(16) __half kvs[kChunk][LD];   // decoded K, then V, of the chunk
+     __shared__ __align__(16) float sc[BM][64];         // scores (fp32), then the probabilities (fp16) in the same rows
+@@ -173,10 +174,17 @@ attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_
+             unsigned s0_h2, s1_h2;
+             nvfp4_sc2_h2(sc2, s0_h2, s1_h2);
+             __half* dst = &kvs[cell][32 * q];
+-            *reinterpret_cast<uint4*>(dst) = decode8_nvfp4_h2_prmt(p.x, s0_h2);
+-            *reinterpret_cast<uint4*>(dst + 8) = decode8_nvfp4_h2_prmt(p.y, s0_h2);
+-            *reinterpret_cast<uint4*>(dst + 16) = decode8_nvfp4_h2_prmt(p.z, s1_h2);
+-            *reinterpret_cast<uint4*>(dst + 24) = decode8_nvfp4_h2_prmt(p.w, s1_h2);
++            if constexpr (VER >= 2) {
++                *reinterpret_cast<uint4*>(dst) = decode8_nvfp4_h2_cvt(p.x, s0_h2);
++                *reinterpret_cast<uint4*>(dst + 8) = decode8_nvfp4_h2_cvt(p.y, s0_h2);
++                *reinterpret_cast<uint4*>(dst + 16) = decode8_nvfp4_h2_cvt(p.z, s1_h2);
++                *reinterpret_cast<uint4*>(dst + 24) = decode8_nvfp4_h2_cvt(p.w, s1_h2);
++            } else {
++                *reinterpret_cast<uint4*>(dst) = decode8_nvfp4_h2_prmt(p.x, s0_h2);
++                *reinterpret_cast<uint4*>(dst + 8) = decode8_nvfp4_h2_prmt(p.y, s0_h2);
++                *reinterpret_cast<uint4*>(dst + 16) = decode8_nvfp4_h2_prmt(p.z, s1_h2);
++                *reinterpret_cast<uint4*>(dst + 24) = decode8_nvfp4_h2_prmt(p.w, s1_h2);
++            }
+         }
+     };
+ 
+@@ -344,12 +352,53 @@ attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_
+         }
+     }
+ }
++// Every byte value in each byte position against every pair of E4M3 scale bytes, then random words and half2 scales (the domain
++// of kv_nvfp4_parity's decode self-test): the hardware-cvt decode must return the arithmetic decode's 32-bit words.
++constexpr unsigned long long kSelftestDet = 4ull * 256 * 65536, kSelftestRandom = 1ull << 20;
++static_assert(kSelftestDet + kSelftestRandom == kNvfp4DSelftestWords);
++__global__ void d_decode_selftest(unsigned long long* mismatches) {
++    const unsigned long long i = (unsigned long long) blockIdx.x * blockDim.x + threadIdx.x;
++    uint32_t codes;
++    unsigned sc;
++    if (i < kSelftestDet) {
++        codes = (uint32_t) (i & 255) << (8 * (uint32_t) ((i >> 8) & 3));
++        const __half2_raw h = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) (i >> 10), __NV_E4M3);
++        sc = *reinterpret_cast<const unsigned*>(&h);
++    } else {
++        const unsigned long long j = i - kSelftestDet;
++        if (j >= kSelftestRandom) return;
++        uint64_t x = (j + 1) * 0x9e3779b97f4a7c15ull;
++        x ^= x >> 29; x *= 0xbf58476d1ce4e5b9ull; x ^= x >> 32;
++        uint64_t y = (j + 1) * 0xd6e8feb86659fd93ull;
++        y ^= y >> 31; y *= 0x94d049bb133111ebull; y ^= y >> 29;
++        codes = (uint32_t) x;
++        sc = (uint32_t) y;
++    }
++    const uint4 a = decode8_nvfp4_h2(codes, sc), b = decode8_nvfp4_h2_cvt(codes, sc);
++    if (a.x != b.x || a.y != b.y || a.z != b.z || a.w != b.w) atomicAdd(mismatches, 1ull);
++}
+ }  // namespace
+ 
++unsigned long long nvfp4_d_decode_selftest() {
++    unsigned long long* d = nullptr;
++    unsigned long long mismatches = 0;
++    if (cudaMalloc(&d, sizeof(*d)) != cudaSuccess) return ~0ull;
++    bool ok = cudaMemset(d, 0, sizeof(*d)) == cudaSuccess;
++    if (ok) d_decode_selftest<<<(unsigned) ((kNvfp4DSelftestWords + 255) / 256), 256>>>(d);
++    ok = ok && cudaGetLastError() == cudaSuccess && cudaDeviceSynchronize() == cudaSuccess &&
++         cudaMemcpy(&mismatches, d, sizeof(*d), cudaMemcpyDeviceToHost) == cudaSuccess;
++    cudaFree(d);
++    return ok ? mismatches : ~0ull;
++}
++
+ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
+                     float* part_ml, float* part_acc) {
+-    (void) mode;   // 5 = d1
+-    if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+-    else bk::launch_pdl(attn_nvfp4_d_kernel<16, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    if (mode >= 6) {   // d2
++        if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 2>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        else bk::launch_pdl(attn_nvfp4_d_kernel<16, 2>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    } else {           // d1
++        if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        else bk::launch_pdl(attn_nvfp4_d_kernel<16, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    }
+ }
+ }  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.hpp b/src/models/inkling2/kernels/attn_nvfp4_d.hpp
+index 89c2ed34..d35b65c9 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.hpp
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.hpp
+@@ -3,9 +3,13 @@
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include <cuda_runtime.h>
+ namespace basalt::models::inkling2 {
+-/// Launches attn_nvfp4_d_kernel for reader `mode` (5 = d1) on the grid, split count and partial buffers attention_decode
++/// Launches attn_nvfp4_d_kernel for reader `mode` (5 = d1, 6 = d2) on the grid, split count and partial buffers attention_decode
+ /// computed for attn_mma_kernel (grid (tiles, kKvHeads, mma_z); same arguments). `m_rows` (16 or 32) is the block's query row
+ /// class; the output partials and the combine pass are the ones of attn_mma_kernel.
+ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t stream, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z,
+                     int z, float* part_ml, float* part_acc);
++/// The hardware-cvt decode (reader d2) against decode8_nvfp4_h2 on the current device (kNvfp4DSelftestWords inputs). Returns
++/// the number of words that differ, or ~0 if the launch failed. Runs a CUDA kernel: call it only in a GPU window.
++constexpr unsigned long long kNvfp4DSelftestWords = 4ull * 256 * 65536 + (1ull << 20);
++unsigned long long nvfp4_d_decode_selftest();
+ }  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index 5582fea9..5a279c5c 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -1,6 +1,7 @@
+ // src/models/inkling2/kernels/kv_nvfp4_parity.cu - NVFP4 KV writer and decode attention parity against CPU references.
+ // With --bench, also time the encoder and decode window attention over every cache format at the model's depths.
+ #include "basalt/core/device_copy.hpp"
++#include "attn_nvfp4_d.hpp"
+ #include "nvfp4_decode.cuh"
+ #include "prep.cuh"
+ 
+@@ -221,6 +222,12 @@ static bool check_decode_selftest() {
+     std::printf("kv nvfp4 decode selftest: words=%llu mismatches=%llu\n", total, mismatches);
+     return ok && mismatches == 0;
+ }
++// reader d2's hardware-cvt decode against the arithmetic decode (attn_nvfp4_d.cu, built for sm_120a)
++static bool check_d_decode_selftest() {
++    const unsigned long long mismatches = ink::nvfp4_d_decode_selftest();
++    std::printf("kv nvfp4 d decode selftest: words=%llu mismatches=%llu\n", ink::kNvfp4DSelftestWords, mismatches);
++    return mismatches == 0;
++}
+ static bool check_attention_nvfp4(bool extended) {
+     constexpr int rows = ink::kDecodeRows, cap = 131072 + rows;
+     std::mt19937 rng(0x5f4a11);
+@@ -521,7 +528,7 @@ int main(int argc, char** argv) {
+     std::printf("kv_nvfp4_parity: rows=%d width=%d row_bytes=%zu mismatches=%d max_abs=%.7g max_rel(|x|>=1e-2)=%.7g\n",
+                 rows, ink::kHeadDim, row_bytes, mismatches, max_abs, max_rel);
+ 
+-    bool ok = mismatches == 0 && check_decode_selftest() && check_attention_nvfp4(extended);
++    bool ok = mismatches == 0 && check_decode_selftest() && check_d_decode_selftest() && check_attention_nvfp4(extended);
+     if (bench) {
+         constexpr int bench_rows = 4096;
+         constexpr int reps = 200;
+diff --git a/src/models/inkling2/kernels/nvfp4_decode_a.cuh b/src/models/inkling2/kernels/nvfp4_decode_a.cuh
+new file mode 100644
+index 00000000..e986488d
+--- /dev/null
++++ b/src/models/inkling2/kernels/nvfp4_decode_a.cuh
+@@ -0,0 +1,25 @@
++// src/models/inkling2/kernels/nvfp4_decode_a.cuh - E2M1x8 -> fp16x8 decode with the sm_120a hardware conversion (device inline).
++// decode8_nvfp4_h2_cvt returns the same 32-bit words as decode8_nvfp4_h2 for every input (nvfp4_d_decode_selftest compares
++// every byte value in each byte position against every pair of E4M3 scale bytes, plus random words, on a GPU). Only for
++// translation units built for sm_120a (cvt.rn.f16x2.e2m1x2).
++#pragma once
++#include "nvfp4_decode.cuh"
++#if defined(__CUDA_ARCH__) && !defined(__CUDA_ARCH_FEAT_SM120_ALL)
++#error "nvfp4_decode_a.cuh needs an sm_120a device build (cvt.rn.f16x2.e2m1x2)"
++#endif
++namespace basalt::models::inkling2 {
++// One cvt per code byte: the low nibble becomes the low half and the high nibble the high half (decode8_nvfp4_h2's order),
++// the product with the broadcast scale is one hmul2, so every word is rounded once, as in the arithmetic form.
++__device__ __forceinline__ uint4 decode8_nvfp4_h2_cvt(uint32_t codes, unsigned sc_h2) {
++    const __half2 sc = *reinterpret_cast<const __half2*>(&sc_h2);
++    uint32_t r[4];
++#pragma unroll
++    for (int e = 0; e < 4; ++e) {
++        uint32_t h;
++        asm("{\n .reg .b8 t;\n cvt.u8.u32 t, %1;\n cvt.rn.f16x2.e2m1x2 %0, t;\n}" : "=r"(h) : "r"((codes >> (8 * e)) & 0xffu));
++        const __half2 v = __hmul2(*reinterpret_cast<const __half2*>(&h), sc);
++        r[e] = *reinterpret_cast<const uint32_t*>(&v);
++    }
++    return make_uint4(r[0], r[1], r[2], r[3]);
++}
++}  // namespace basalt::models::inkling2
+-- 
+2.56.1
+
