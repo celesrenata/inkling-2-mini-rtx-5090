@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-ENV_KEYS = ("BASALT_NVFP4_READER",)
+ENV_KEYS = ("BASALT_NVFP4_READER", "BASALT_PROMPT_ATTN")
 
 
 def _run(cmd: list[str], cwd: str | None = None, timeout: int = 10) -> str | None:

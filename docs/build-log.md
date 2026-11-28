@@ -54,3 +54,5 @@ The 1 MiB difference in GPU memory is the service's own drift. `nix-flakes-refac
 ## Not done here
 - The pull of this repo to `~/sources/celesrenata/inkling-2-mini-rtx-5090` on the host and the `github:` URL build, which need the push (a later step).
 - Any GPU test, any run of a Basalt program, any model load.
+## prefill-fp8 FEAT-003 rebuild check
+Docs, `patches-prefill/README.md` and `runinfo.py` do not enter the Basalt derivations, so on the host (`nice -n 19 ionice -c3 nix build --builders "" --max-jobs 1 --cores 4`) `basalt-prefill-tests` (`...-basalt-inkling2-prefill-tests-0.5.7`) and `basalt-nvfp4kv-readerD1-tests` (`...-readerD1-tests-0.5.7`) were store hits in 1 s and 0 s wall: nothing recompiled, ctest did not rerun. The last real build of `basalt-prefill-tests` (FEAT-002) took 476 s wall with `ctest -L cpu` 93/93. No GPU use.
