@@ -1,0 +1,440 @@
+From a54531720b748688715b633be5d2f258f2adc1e3 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 01:22:44 -0800
+Subject: [PATCH] inkling2: BASALT_INK_FUSE decode combine v2 (bit-identical)
+ and parity test
+
+---
+ CMakeLists.txt                                |   4 +
+ .../basalt/models/inkling2/decode_fuse.hpp    |  12 +
+ src/models/inkling2/kernels/attn.cu           |   3 +-
+ .../inkling2/kernels/decode_fuse_parity.cu    | 252 ++++++++++++++++++
+ src/models/inkling2/kernels/fuse_combine.cuh  | 102 +++++++
+ 5 files changed, 372 insertions(+), 1 deletion(-)
+ create mode 100644 include/basalt/models/inkling2/decode_fuse.hpp
+ create mode 100644 src/models/inkling2/kernels/decode_fuse_parity.cu
+ create mode 100644 src/models/inkling2/kernels/fuse_combine.cuh
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eab0e2e6..6f4e1558 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -294,6 +294,10 @@ if(BUILD_TESTING)
+   target_include_directories(inkling2_kv_nvfp4_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_gpu_include_directories})
+   target_link_libraries(inkling2_kv_nvfp4_parity PRIVATE inkling2_kernels ${_gpu_runtime_target})
+   basalt_gpu_test(NAME inkling2_kv_nvfp4_parity COMMAND inkling2_kv_nvfp4_parity)
++  add_executable(inkling2_decode_fuse_parity src/models/inkling2/kernels/decode_fuse_parity.cu)
++  target_include_directories(inkling2_decode_fuse_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_gpu_include_directories})
++  target_link_libraries(inkling2_decode_fuse_parity PRIVATE inkling2_kernels ${_gpu_runtime_target})
++  basalt_gpu_test(NAME inkling2_decode_fuse_parity COMMAND inkling2_decode_fuse_parity)
+   add_executable(inkling2_dspark_parity src/models/inkling2/kernels/dspark_parity.cpp)
+   target_include_directories(inkling2_dspark_parity PRIVATE ${_gpu_include_directories})
+   target_link_libraries(inkling2_dspark_parity PRIVATE inkling2_kernels kernels ${_gpu_runtime_target})
+diff --git a/include/basalt/models/inkling2/decode_fuse.hpp b/include/basalt/models/inkling2/decode_fuse.hpp
+new file mode 100644
+index 00000000..4d83451c
+--- /dev/null
++++ b/include/basalt/models/inkling2/decode_fuse.hpp
+@@ -0,0 +1,12 @@
++// include/basalt/models/inkling2/decode_fuse.hpp - the run-time switch of the fused decode glue kernels (BASALT_INK_FUSE).
++#pragma once
++
++namespace basalt::models::inkling2 {
++
++/// 0 (default): the decode glue kernels as before. 1: attn_combine_v2_kernel merges the slices of the MMA readers (bit-identical
++/// to attn_combine_kernel). BASALT_INK_FUSE is read once on the host, so a CUDA graph capture sees one fixed kernel.
++int decode_fuse_mode();
++/// Overwrites the mode read from the environment. A CUDA graph captured earlier keeps its kernel: call before capture.
++void decode_fuse_set_mode_for_test(int mode);
++
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index 3206c010..f64d276c 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -1603,6 +1603,7 @@ __global__ void __launch_bounds__(32) attn_combine_kernel(AttnArgs a, int z, int
+     }
+ }
+ 
++#include "fuse_combine.cuh"
+ // ---- the fused window attention ----------------------------------------------------------------------------------------
+ //
+ // A window of up to kFusedRows rows whose keys split in at most kClusterSplits slices of kUnit keys (every sliding-window
+@@ -2379,7 +2380,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         else bk::launch_pdl(attn_split_kernel<false, false>, grid, dim3(kWarps * 32), sizeof(Smem), s, a, z, part_ml, part_acc);
+     }
+     check("attention_decode");
+-    bk::launch_pdl(attn_combine_kernel, dim3((unsigned) rows, kHeads * (kHeadDim / 32)), dim3(32), 0, s, a, z, use_mma ? mma_z : 0, (const float*) part_ml, (const float*) part_acc, out);
++    launch_combine(a, rows, z, use_mma ? mma_z : 0, (const float*) part_ml, (const float*) part_acc, out, s);
+     check("attention_decode/combine");
+     return true;
+ }
+diff --git a/src/models/inkling2/kernels/decode_fuse_parity.cu b/src/models/inkling2/kernels/decode_fuse_parity.cu
+new file mode 100644
+index 00000000..15bb6dad
+--- /dev/null
++++ b/src/models/inkling2/kernels/decode_fuse_parity.cu
+@@ -0,0 +1,252 @@
++// src/models/inkling2/kernels/decode_fuse_parity.cu - BASALT_INK_FUSE=1 against =0: attention_decode's merge of the slices
++// (attn_combine_v2_kernel against attn_combine_kernel) must give the same bits, fp32 output and q8_1 blocks, for the fp8 and
++// NVFP4 caches, window rings and full caches, T = 1..8 rows, under CUDA graph capture, and a row alone against its row of the window.
++// Exits 77 without a CUDA device.
++#include "basalt/core/device_copy.hpp"
++#include "basalt/models/inkling2/decode_fuse.hpp"
++#include "basalt/models/inkling2/kernels.hpp"
++#include <cuda_fp16.h>
++#include <cuda_fp8.h>
++#include <cuda_runtime.h>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <random>
++#include <vector>
++namespace ink = basalt::models::inkling2;
++static bool check_cuda(cudaError_t e, const char* what) {
++    if (e == cudaSuccess) return true;
++    std::fprintf(stderr, "decode_fuse_parity: %s: %s\n", what, cudaGetErrorString(e));
++    return false;
++}
++// ---- random caches ------------------------------------------------------------------------------------------------------
++static uint32_t e4m3_code_cpu(float v) { return (uint32_t) __nv_cvt_float_to_fp8(v, __NV_SATFINITE, __NV_E4M3); }
++// Repeat random cache records over a prime period.
++constexpr int kPeriod = 257;
++constexpr int kRows = ink::kDecodeRows;
++constexpr int kOutput = ink::kHeads * ink::kHeadDim;
++constexpr int kQ8Blocks = kOutput / 32;
++constexpr int kQ8BlockBytes = 4 + 32;   // half2 ds, 32 int8
++constexpr int kCellNvfp4 = ink::kKvHeads * ink::kKvNvfp4RowBytes;
++constexpr int kCellFp8 = ink::kKvHeads * ink::kHeadDim;
++// Random valid NVFP4 rows: nonzero E4M3 scales and any E2M1 codes, padding zeroed.
++static void random_cache_nvfp4(std::mt19937& rng, std::vector<uint8_t>& bytes) {
++    std::uniform_int_distribution<int> code(0, 15);
++    std::uniform_real_distribution<float> magnitude(0.002f, 0.2f);
++    for (int i = 0; i < kPeriod * ink::kKvHeads; ++i) {
++        uint8_t* row = bytes.data() + (size_t) i * ink::kKvNvfp4RowBytes;
++        std::memset(row, 0, ink::kKvNvfp4RowBytes);
++        for (int grp = 0; grp < 8; ++grp) {
++            row[ink::kHeadDim / 2 + grp] = (uint8_t) e4m3_code_cpu(magnitude(rng));
++            for (int d = grp * 16; d < grp * 16 + 16; ++d) {
++                const uint32_t q = (uint32_t) code(rng);
++                if (d % 2 == 0) row[d / 2] = (uint8_t) ((row[d / 2] & 0xf0) | q);
++                else row[d / 2] = (uint8_t) ((q << 4) | (row[d / 2] & 0x0f));
++            }
++        }
++    }
++}
++// Random E4M3 bytes, the NaN codes 0x7f and 0xff replaced.
++static void random_cache_fp8(std::mt19937& rng, std::vector<uint8_t>& bytes) {
++    std::uniform_int_distribution<int> byte(0, 255);
++    for (uint8_t& b : bytes) {
++        b = (uint8_t) byte(rng);
++        if (b == 0x7f) b = 0x3f;
++        if (b == 0xff) b = 0xbf;
++    }
++}
++static uint64_t fnv1a(const uint8_t* p, size_t n, uint64_t h = 1469598103934665603ull) {
++    for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 1099511628211ull;
++    return h;
++}
++// ---- device state ---------------------------------------------------------------------------------------------------------
++constexpr int kFullCap = 131072 + 16;
++constexpr int kRingCap = 2048;
++struct Dev {
++    int32_t* pos = nullptr;
++    float *q = nullptr, *r = nullptr, *sink = nullptr, *gate = nullptr, *table = nullptr, *out = nullptr;
++    uint8_t *k8 = nullptr, *v8 = nullptr, *k4 = nullptr, *v4 = nullptr, *q8 = nullptr;
++    void* scratch = nullptr;
++};
++struct Result {
++    std::vector<uint8_t> out, q8;   // the T rows' fp32 output and q8_1 bytes (empty when not requested)
++    uint64_t hash = 0;
++};
++struct Case {
++    bool nvfp4 = false, window = false;
++    int where = 0;          // window: the first row's position; full: the depth (row j at depth - 8 + j)
++    bool gate = true, q8 = true;
++};
++static bool run(const Dev& dev, const Case& c, int first, int rows, int mode, Result& res, void* stream = nullptr, bool capture_graph = false) {
++    ink::decode_fuse_set_mode_for_test(mode);
++    ink::AttnArgs a;
++    a.nvfp4 = c.nvfp4;
++    a.fp8 = !c.nvfp4;
++    a.q = dev.q + (size_t) first * kOutput;
++    a.r = dev.r + (size_t) first * ink::kHeads * ink::kRel;
++    a.sink = dev.sink + (size_t) first * ink::kHeads;
++    a.rel_table = dev.table;
++    a.pos = dev.pos + first;
++    a.k_cache = c.nvfp4 ? dev.k4 : dev.k8;
++    a.v_cache = c.nvfp4 ? dev.v4 : dev.v8;
++    a.cap = c.window ? kRingCap : kFullCap;
++    a.window = c.window ? ink::kExtent : 0;
++    if (c.gate) {
++        a.gate = dev.gate + (size_t) first * kOutput;
++        a.gate_ld = kOutput;
++    }
++    if (c.q8) a.q8 = dev.q8 + (size_t) first * kQ8Blocks * kQ8BlockBytes;
++    const int pos_first = c.window ? c.where + first : c.where - 8 + first;
++    const int pos_last = pos_first + rows - 1;
++    a.min_full_keys = c.window ? 0 : pos_first + 1;
++    const int64_t keys = c.window ? ink::kExtent : pos_last + 1;
++    float* out = dev.out + (size_t) first * kOutput;
++    cudaStream_t s = (cudaStream_t) stream;
++    cudaGraph_t graph = nullptr;
++    cudaGraphExec_t exec = nullptr;
++    bool ok = check_cuda(cudaMemset(dev.out, 0, kRows * kOutput * sizeof(float)), "clear out") &&
++              check_cuda(cudaMemset(dev.q8, 0, (size_t) kRows * kQ8Blocks * kQ8BlockBytes), "clear q8") &&
++              check_cuda(cudaDeviceSynchronize(), "clear sync");
++    if (!ok) return false;
++    if (capture_graph) {
++        ok = check_cuda(cudaStreamBeginCapture(s, cudaStreamCaptureModeThreadLocal), "begin capture");
++        ink::attention_decode(a, rows, keys, dev.scratch, out, stream);
++        ok = check_cuda(cudaStreamEndCapture(s, &graph), "end capture") && ok &&
++             check_cuda(cudaGraphInstantiate(&exec, graph, 0), "instantiate");
++        // launched twice: the second launch must give the same bits as the first
++        ok = ok && check_cuda(cudaGraphLaunch(exec, s), "graph launch 1") && check_cuda(cudaGraphLaunch(exec, s), "graph launch 2");
++    } else {
++        ink::attention_decode(a, rows, keys, dev.scratch, out, stream);
++    }
++    ok = ok && check_cuda(cudaGetLastError(), "attention_decode") && check_cuda(cudaStreamSynchronize(s), "synchronize");
++    if (exec) cudaGraphExecDestroy(exec);
++    if (graph) cudaGraphDestroy(graph);
++    if (!ok) return false;
++    res.out.assign((size_t) rows * kOutput * sizeof(float), 0);
++    res.q8.assign(c.q8 ? (size_t) rows * kQ8Blocks * kQ8BlockBytes : 0, 0);
++    ok = check_cuda(cudaMemcpy(res.out.data(), out, res.out.size(), cudaMemcpyDeviceToHost), "copy out");
++    if (ok && c.q8)
++        ok = check_cuda(cudaMemcpy(res.q8.data(), (uint8_t*) a.q8, res.q8.size(), cudaMemcpyDeviceToHost), "copy q8");
++    res.hash = fnv1a(res.q8.data(), res.q8.size(), fnv1a(res.out.data(), res.out.size()));
++    return ok;
++}
++static bool any_nonzero(const std::vector<uint8_t>& v) {
++    for (uint8_t b : v) if (b) return true;
++    return false;
++}
++static bool setup(Dev& dev) {
++    std::mt19937 rng(0xf05e01);
++    std::normal_distribution<float> normal(0.f, 0.4f);
++    std::vector<float> q(kRows * kOutput), r(kRows * ink::kHeads * ink::kRel), sink(kRows * ink::kHeads), gate(kRows * kOutput),
++        table(ink::kRel * ink::kExtent);
++    for (auto* v : {&q, &r, &sink, &gate, &table})
++        for (float& x : *v) x = normal(rng);
++    std::vector<uint8_t> p4k(kPeriod * kCellNvfp4), p4v(kPeriod * kCellNvfp4), p8k(kPeriod * kCellFp8), p8v(kPeriod * kCellFp8);
++    random_cache_nvfp4(rng, p4k);
++    random_cache_nvfp4(rng, p4v);
++    random_cache_fp8(rng, p8k);
++    random_cache_fp8(rng, p8v);
++    const auto alloc = [](auto** ptr, size_t bytes) { return check_cuda(cudaMalloc((void**) ptr, bytes), "allocate"); };
++    const auto upload = [&](float** ptr, const std::vector<float>& v) {
++        return alloc(ptr, v.size() * 4) && check_cuda(basalt::core::device_copy(*ptr, v.data(), v.size() * 4, cudaMemcpyHostToDevice), "upload");
++    };
++    const auto upload_cache = [&](uint8_t** ptr, const std::vector<uint8_t>& pattern, size_t cell) {
++        std::vector<uint8_t> host((size_t) kFullCap * cell);
++        for (size_t i = 0; i < host.size(); i += pattern.size()) std::memcpy(host.data() + i, pattern.data(), std::min(pattern.size(), host.size() - i));
++        return alloc(ptr, host.size()) && check_cuda(basalt::core::device_copy(*ptr, host.data(), host.size(), cudaMemcpyHostToDevice), "upload cache");
++    };
++    return upload(&dev.q, q) && upload(&dev.r, r) && upload(&dev.sink, sink) && upload(&dev.gate, gate) && upload(&dev.table, table) &&
++           upload_cache(&dev.k4, p4k, kCellNvfp4) && upload_cache(&dev.v4, p4v, kCellNvfp4) && upload_cache(&dev.k8, p8k, kCellFp8) &&
++           upload_cache(&dev.v8, p8v, kCellFp8) && alloc(&dev.pos, kRows * sizeof(int32_t)) && alloc(&dev.out, kRows * kOutput * 4) &&
++           alloc(&dev.q8, (size_t) kRows * kQ8Blocks * kQ8BlockBytes) &&
++           alloc(&dev.scratch, ink::attention_decode_scratch(kRows, kFullCap));
++}
++static bool set_positions(const Dev& dev, const Case& c) {
++    int32_t pos[kRows];
++    for (int j = 0; j < kRows; ++j) pos[j] = c.window ? c.where + j : c.where - 8 + j;
++    return check_cuda(basalt::core::device_copy(dev.pos, pos, sizeof(pos), cudaMemcpyHostToDevice), "positions");
++}
++int main() {
++    int devices = 0;
++    if (cudaGetDeviceCount(&devices) != cudaSuccess || devices == 0) {
++        std::printf("decode fuse parity: no CUDA device, skipped\n");
++        return 77;
++    }
++    Dev dev;
++    if (!setup(dev)) return 1;
++    cudaStream_t side = nullptr;
++    if (!check_cuda(cudaStreamCreateWithFlags(&side, cudaStreamNonBlocking), "stream")) return 1;
++    bool all_ok = true;
++    const auto fail = [&](const char* why, const Case& c, int T) {
++        std::printf("decode fuse parity: FAIL %s fmt=%s kind=%s where=%d T=%d\n", why, c.nvfp4 ? "nvfp4" : "fp8", c.window ? "window" : "full", c.where, T);
++        all_ok = false;
++    };
++    const auto matrix_case = [&](const Case& c, int T, bool invariance, bool graph) {
++        Result r0, r1;
++        if (!set_positions(dev, c) || !run(dev, c, 0, T, 0, r0) || !run(dev, c, 0, T, 1, r1)) { all_ok = false; return; }
++        const bool equal = r0.out == r1.out && r0.q8 == r1.q8;
++        std::printf("decode fuse parity: fmt=%s kind=%s depth=%d T=%d hash0=%016llx hash1=%016llx equal=%d gate=%d q8=%d\n", c.nvfp4 ? "nvfp4" : "fp8",
++                    c.window ? "window" : "full", c.where, T, (unsigned long long) r0.hash, (unsigned long long) r1.hash, equal ? 1 : 0, c.gate, c.q8);
++        if (!equal) fail("mode 1 differs from mode 0", c, T);
++        if (!any_nonzero(r0.out)) fail("output is all zero", c, T);
++        if (invariance) {
++            // each row alone in mode 1 against its row of the T-row window, mode 1
++            for (int j = 0; j < T; ++j) {
++                Result one;
++                if (!run(dev, c, j, 1, 1, one)) { all_ok = false; return; }
++                const bool same = std::memcmp(one.out.data(), r1.out.data() + (size_t) j * kOutput * 4, kOutput * 4) == 0 &&
++                                  (!c.q8 || std::memcmp(one.q8.data(), r1.q8.data() + (size_t) j * kQ8Blocks * kQ8BlockBytes, kQ8Blocks * kQ8BlockBytes) == 0);
++                if (!same) fail("row alone differs from its row of the window", c, T);
++            }
++            std::printf("decode fuse parity: row invariance fmt=%s kind=%s depth=%d T=%d checked\n", c.nvfp4 ? "nvfp4" : "fp8",
++                        c.window ? "window" : "full", c.where, T);
++        }
++        if (graph) {
++            // mode 1 captured in a graph on a non-default stream and launched twice: the hash of the eager mode 0 run
++            Result g;
++            if (!run(dev, c, 0, T, 1, g, side, true)) { all_ok = false; return; }
++            std::printf("decode fuse parity: graph fmt=%s kind=%s depth=%d T=%d hash0=%016llx hash1=%016llx equal=%d\n", c.nvfp4 ? "nvfp4" : "fp8",
++                        c.window ? "window" : "full", c.where, T, (unsigned long long) r0.hash, (unsigned long long) g.hash, g.hash == r0.hash ? 1 : 0);
++            if (g.hash != r0.hash) fail("graph run differs from eager mode 0", c, T);
++        }
++    };
++    // window rings (fp8 only): the ring holds 1, 2, 3, 17 slices of the row depending on the position
++    for (const int p : {10, 63, 64, 130, 1100, 5000, 40000})
++        for (int T = 1; T <= 8; ++T) {
++            Case c;
++            c.window = true;
++            c.where = p;
++            matrix_case(c, T, T == 8, T == 8 && p == 1100);
++        }
++    for (const bool nvfp4 : {false, true})
++        for (const int depth : {63, 64, 65, 1024, 4096, 32768, 65536, 131072})
++            for (int T = 1; T <= 8; ++T) {
++                Case c;
++                c.nvfp4 = nvfp4;
++                c.where = depth;
++                matrix_case(c, T, T == 8, T == 8 && depth == 4096);
++            }
++    // rows without a gate, without q8_1 and without both
++    for (const bool nvfp4 : {false, true})
++        for (const int variant : {0, 1}) {
++            Case c;
++            c.nvfp4 = nvfp4;
++            c.where = 4096;
++            c.gate = variant != 0;
++            c.q8 = variant == 0;
++            matrix_case(c, 8, false, false);
++        }
++    {
++        Case c;
++        c.window = true;
++        c.where = 1100;
++        c.gate = false;
++        c.q8 = false;
++        matrix_case(c, 8, false, false);
++    }
++    cudaStreamDestroy(side);
++    ink::decode_fuse_set_mode_for_test(0);
++    std::printf("decode fuse parity: %s\n", all_ok ? "ok" : "FAILED");
++    return all_ok ? 0 : 1;
++}
+diff --git a/src/models/inkling2/kernels/fuse_combine.cuh b/src/models/inkling2/kernels/fuse_combine.cuh
+new file mode 100644
+index 00000000..b7c80f13
+--- /dev/null
++++ b/src/models/inkling2/kernels/fuse_combine.cuh
+@@ -0,0 +1,102 @@
++// src/models/inkling2/kernels/fuse_combine.cuh - BASALT_INK_FUSE: the slice merge of attention_decode as one CTA a (row, head).
++// Included by attn.cu inside its anonymous namespace, right after attn_combine_kernel; never compiled alone.
++//
++// attn_combine_v2_kernel is attn_combine_kernel with the same arithmetic in the same order for every output channel: the
++// (m, l) of the slices are loaded once a CTA instead of once a warp, the slices' accumulators are loaded before the
++// max/exp phase and software-pipelined 16 splits deep. The per-channel chain is the same fmaf sequence over the same split
++// order, so the output (fp32 and q8_1) is bit-identical.
++}  // namespace
++}  // namespace basalt::models::inkling2
++// The switch has external linkage (decode_fuse.hpp), so it leaves the anonymous namespace; both namespaces reopen after it.
++#include "basalt/models/inkling2/decode_fuse.hpp"
++#include <cstdlib>
++#include <cstring>
++namespace basalt::models::inkling2 {
++static int& decode_fuse_mode_storage() {
++    static int mode = [] {
++        const char* v = std::getenv("BASALT_INK_FUSE");
++        return (v != nullptr && std::strcmp(v, "1") == 0) ? 1 : 0;
++    }();
++    return mode;
++}
++int decode_fuse_mode() { return decode_fuse_mode_storage(); }
++// A CUDA graph captured earlier keeps its kernel; call before capture.
++void decode_fuse_set_mode_for_test(int mode) { decode_fuse_mode_storage() = mode; }
++namespace {
++
++constexpr int kFuseBatch = 16;   // accumulator loads in flight a thread
++// One CTA of 4 warps a (row, head): warp wb owns channels d = wb * 32 + lane, as blockIdx.y & 3 of attn_combine_kernel.
++__global__ void __launch_bounds__(128) attn_combine_v2_kernel(AttnArgs a, int z, int mma_z, const float* __restrict__ part_ml,
++                                                              const float* __restrict__ part_acc, float* __restrict__ out) {
++    __shared__ float sm_x[kMaxSplits], sm_l[kMaxSplits];
++    __shared__ float sm_f[4][kMaxSplits];
++    const int r = blockIdx.x, h = blockIdx.y, wb = threadIdx.x >> 5, lane = threadIdx.x & 31;
++    const int d = wb * 32 + lane;
++    const int c = h * kHeadDim + d;
++    int p, lo, n;
++    row_keys(a, r, p, lo, n);
++    const float gmul = a.gate ? (1.f / (1.f + expf(-a.gate[(size_t) r * a.gate_ld + c]))) : 1.f;
++    bk::pdl_wait();
++    bk::pdl_launch_dependents();
++    const size_t base = ((size_t) r * kHeads + h) * z;
++    const float t = a.sink[(size_t) r * kHeads + h];
++    const bool window = mma_z > 0 && a.window > 0;
++    int k0 = 0, cnt;
++    if (window) {
++        k0 = lo >> 6;
++        const int k1 = p >> 6;
++        cnt = k1 - k0 + 1;
++    } else {
++        cnt = min(mma_z, (n + 63) / 64);
++    }
++    const float* pa = part_acc + base * kHeadDim + d;
++    const auto split_of = [&](int i) { return window ? ((k0 + i) & (kWindowMmaSplits - 1)) : i; };
++    if (threadIdx.x < cnt) {
++        const float2 ml = *reinterpret_cast<const float2*>(part_ml + (base + split_of(threadIdx.x)) * 2);
++        sm_x[threadIdx.x] = ml.x;
++        sm_l[threadIdx.x] = ml.y;
++    }
++    float cur[kFuseBatch], nxt[kFuseBatch];
++#pragma unroll
++    for (int j = 0; j < kFuseBatch; ++j) cur[j] = j < cnt ? pa[split_of(j) * kHeadDim] : 0.f;
++    __syncthreads();
++    float mlane = t;
++    for (int i = lane; i < cnt; i += 32) mlane = fmaxf(mlane, sm_x[i]);
++    const float mm = warp_max(mlane);
++    for (int i = lane; i < cnt; i += 32) sm_f[wb][i] = expf(sm_x[i] - mm);
++    __syncwarp();
++    float ll = expf(t - mm), aa = 0.f;
++    for (int i0 = 0; i0 < cnt; i0 += kFuseBatch) {
++#pragma unroll
++        for (int j = 0; j < kFuseBatch; ++j) nxt[j] = i0 + kFuseBatch + j < cnt ? pa[split_of(i0 + kFuseBatch + j) * kHeadDim] : 0.f;
++#pragma unroll
++        for (int j = 0; j < kFuseBatch; ++j) {
++            if (i0 + j < cnt) {
++                const float f = sm_f[wb][i0 + j];
++                ll = fmaf(sm_l[i0 + j], f, ll);
++                aa = fmaf(cur[j], f, aa);
++            }
++        }
++#pragma unroll
++        for (int j = 0; j < kFuseBatch; ++j) cur[j] = nxt[j];
++    }
++    float o = aa / ll;
++    if (a.gate) o *= gmul;
++    if (out) out[(size_t) r * kHeads * kHeadDim + c] = o;
++    if (a.q8) {
++        const float amax = warp_max(fabsf(o));
++        const float sum = warp_sum(o);
++        const float dq = bk::q8_1_finite(amax / 127.0f);
++        Q81& b = reinterpret_cast<Q81*>(a.q8)[(size_t) r * (kHeads * kHeadDim / 32) + c / 32];
++        b.qs[lane] = bk::q8_1_quant(o, dq, amax);
++        if (lane == 0) b.ds = bk::q8_1_ds(dq, sum);
++    }
++}
++// The combine launch of launch_attention_decode: v2 for the MMA readers when BASALT_INK_FUSE=1, else attn_combine_kernel.
++static void launch_combine(const AttnArgs& a, int rows, int z, int mma_z_or_0, const float* part_ml, const float* part_acc,
++                           float* out, cudaStream_t s) {
++    if (decode_fuse_mode() == 1 && mma_z_or_0 > 0)
++        bk::launch_pdl(attn_combine_v2_kernel, dim3((unsigned) rows, kHeads), dim3(128), 0, s, a, z, mma_z_or_0, part_ml, part_acc, out);
++    else
++        bk::launch_pdl(attn_combine_kernel, dim3((unsigned) rows, kHeads * (kHeadDim / 32)), dim3(32), 0, s, a, z, mma_z_or_0, part_ml, part_acc, out);
++}
+-- 
+2.56.1
+

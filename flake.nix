@@ -35,7 +35,8 @@
       inkling2 = pkgs.symlinkJoin { name = "inkling2"; paths = [ wrappers basaltPkg ]; };
     in
     {
-      packages.${system} = {
+      # decode-fuse block (nix/fuse.nix): basalt-fuse, basalt-fuse-tests
+      packages.${system} = (import ./nix/fuse.nix { inherit lib mk patchSet; patchesDir = ./patches-fuse; }) // {
         default = inkling2;
         inherit inkling2 wrappers;
         basalt = basaltPkg;
