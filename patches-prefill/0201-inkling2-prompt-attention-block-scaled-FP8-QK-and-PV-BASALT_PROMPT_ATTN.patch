@@ -1,0 +1,960 @@
+From db5a51318ec21359abedd9be66652bdf3a90cf33 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 01:46:52 -0800
+Subject: [PATCH] inkling2: prompt attention, block-scaled FP8 QK and PV
+ (BASALT_PROMPT_ATTN=fp8)
+
+New sm_120a unit attn_prompt_fp8.cu (static library inkling2_attn_fp8p): attn_prompt_fp8_kernel<Fp8|Nvfp4>, called through
+attention_prompt_fp8, for full-attention layers (window == 0) with E4M3 or NVFP4 caches. It keeps attn_prompt_kernel's
+control flow (64-position blocks, 12 warps, the kv_grp order, a 4-stage cp.async raw ring for the far tiles, the bias band
+for the near ones) and changes the tile arithmetic: Q rounded per row and head to E4M3 with scale amax / 448, K and V as
+E4M3 with unit scale (an NVFP4 cache is decoded to fp16 and rounded once), QK and PV on mma kind::mxf8f6f4 block_scale
+m16n8k32 with both scales 2^0, P = E4M3(256 exp2(s - m)) with the row sum over the rounded values, V stored transposed with
+its keys permuted so P needs no shuffle. The relative bias stays on the fp16 MMAs.
+
+attention_prompt becomes a dispatcher: BASALT_PROMPT_ATTN=fp8 tries attention_prompt_fp8 and falls back to
+attention_prompt_f16 (the previous body, renamed) when it returns false; unset, f16, the reserved fp4qk and any other value
+run f16. prompt_parity gains test_attention_prompt_fp8 (kernel against a CPU reference of its numerics, against the fp16
+kernel, chunk invariance, inputs that return false) and a f16-versus-fp8 timing loop at 32K, 128K and 256K.
+THIRD_PARTY_LICENSES: Qwen engine (MIT), recipe and fragment layout ported, no code linked.
+
+Not run on a GPU.
+---
+ CMakeLists.txt                                |   7 +-
+ THIRD_PARTY_LICENSES                          |  26 +
+ .../basalt/models/inkling2/prompt_kernels.hpp |   4 +
+ src/models/inkling2/kernels/attn_prompt.cu    |  16 +-
+ .../inkling2/kernels/attn_prompt_fp8.cu       | 554 ++++++++++++++++++
+ .../inkling2/kernels/attn_prompt_fp8.hpp      |  10 +
+ src/models/inkling2/kernels/prompt_parity.cpp | 205 +++++++
+ 7 files changed, 820 insertions(+), 2 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/attn_prompt_fp8.cu
+ create mode 100644 src/models/inkling2/kernels/attn_prompt_fp8.hpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eab0e2e6..e2d30a17 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -269,7 +269,12 @@ add_library(inkling2_attn_fp4 STATIC src/models/inkling2/kernels/attn_nvfp4_d.cu
+ set_target_properties(inkling2_attn_fp4 PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
+ target_include_directories(inkling2_attn_fp4 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_link_libraries(inkling2_attn_fp4 PUBLIC ${_gpu_runtime_target})
+-target_link_libraries(inkling2_kernels PUBLIC inkling2_experts inkling2_attn_fp4 ${_gpu_runtime_target})
++# prompt attention on the block-scaled FP8 tensor cores (sm_120a: kind::mxf8f6f4)
++add_library(inkling2_attn_fp8p STATIC src/models/inkling2/kernels/attn_prompt_fp8.cu)
++set_target_properties(inkling2_attn_fp8p PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
++target_include_directories(inkling2_attn_fp8p PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
++target_link_libraries(inkling2_attn_fp8p PUBLIC ${_gpu_runtime_target})
++target_link_libraries(inkling2_kernels PUBLIC inkling2_experts inkling2_attn_fp4 inkling2_attn_fp8p ${_gpu_runtime_target})
+ add_library(model_inkling2 STATIC src/models/inkling2/adapter.cpp src/models/inkling2/pretok_inkling2.cpp
+   src/models/inkling2/pack.cpp src/models/inkling2/model.cpp src/models/inkling2/session.cpp src/models/inkling2/walk.cpp
+   src/models/inkling2/prompt.cpp src/models/inkling2/vision.cpp src/models/inkling2/vision_encoder.cpp
+diff --git a/THIRD_PARTY_LICENSES b/THIRD_PARTY_LICENSES
+index ed1ef7b4..054eda0c 100644
+--- a/THIRD_PARTY_LICENSES
++++ b/THIRD_PARTY_LICENSES
+@@ -461,3 +461,29 @@ to 8.0. FFmpeg is Copyright (c) the FFmpeg developers and is licensed under the
+ GNU Lesser General Public License version 2.1 or later
+ (https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html); some optional parts
+ of an FFmpeg build are under the GPL.
++================================================================================
++Qwen engine (Masahiro Kiyota), ideas and fragment layout in src/models/inkling2/kernels/attn_prompt_fp8.cu
++================================================================================
++The block-scaled FP8 prompt attention follows the recipe of the Qwen engine's attention kernel (E4M3 queries with a per-row
++scale, E4M3 keys and values with unit scale, probabilities scaled by 256 and rounded to E4M3, the mma kind::mxf8f6f4 fragment
++layout and the permuted-key V transpose). The recipe and layout were ported; no code of that engine is linked or copied.
++
++Copyright (c) 2026 Masahiro Kiyota
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+diff --git a/include/basalt/models/inkling2/prompt_kernels.hpp b/include/basalt/models/inkling2/prompt_kernels.hpp
+index 90d0dd33..bbf08d71 100644
+--- a/include/basalt/models/inkling2/prompt_kernels.hpp
++++ b/include/basalt/models/inkling2/prompt_kernels.hpp
+@@ -36,7 +36,11 @@ struct AttnPromptArgs {
+ /// out[i][h] = sum_j softmax_j(scale q.k_j + bias(p_i - p_j)) v_j over the keys at positions p_j <= p_i (and within the
+ /// window), exp(sink[i][h]) beside them in the denominator: attention_decode's result for each row, on the tensor cores
+ /// (q, the relative states and the bias table rounded to fp16 for the products, fp32 accumulation and softmax).
++/// BASALT_PROMPT_ATTN=fp8 selects attention_prompt_fp8 (attn_prompt_fp8.hpp) where it applies; otherwise, and by default,
++/// attention_prompt_f16.
+ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* stream);
++/// attention_prompt on the fp16 tensor cores, whatever BASALT_PROMPT_ATTN says.
++void attention_prompt_f16(const AttnPromptArgs& a, int rows, float* out, void* stream);
+ 
+ /// Bytes of scratch moe_sort needs for `pairs` (row, slot) pairs.
+ size_t moe_sort_scratch(int pairs, int n_expert);
+diff --git a/src/models/inkling2/kernels/attn_prompt.cu b/src/models/inkling2/kernels/attn_prompt.cu
+index 85ff1a08..775541cb 100644
+--- a/src/models/inkling2/kernels/attn_prompt.cu
++++ b/src/models/inkling2/kernels/attn_prompt.cu
+@@ -12,12 +12,15 @@
+ #include "basalt/kernels/kv_fp4.cuh"
+ #include "basalt/models/inkling2/prompt_kernels.hpp"
+ #include "attn_mma.cuh"
++#include "attn_prompt_fp8.hpp"
+ 
+ #include <cuda_fp16.h>
+ #include <cuda_fp8.h>
+ #include <cuda_runtime.h>
+ 
+ #include <cmath>
++#include <cstdlib>
++#include <cstring>
+ #include <stdexcept>
+ #include <string>
+ 
+@@ -651,7 +654,7 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+ 
+ }  // namespace
+ 
+-void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* stream) {
++void attention_prompt_f16(const AttnPromptArgs& a, int rows, float* out, void* stream) {
+     if (rows <= 0) return;
+     const dim3 grid((unsigned) ((rows + kPos - 1) / kPos), kKvHeads);
+     cudaStream_t s = (cudaStream_t) stream;
+@@ -670,4 +673,15 @@ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* strea
+     check("attention_prompt");
+ }
+ 
++// BASALT_PROMPT_ATTN=fp8 runs the block-scaled FP8 kernel (attn_prompt_fp8.cu) for the inputs it takes; unset, "f16", the
++// reserved "fp4qk" and any other value run the fp16 kernel above.
++void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* stream) {
++    static const int mode = [] {
++        const char* e = std::getenv("BASALT_PROMPT_ATTN");
++        return e != nullptr && std::strcmp(e, "fp8") == 0 ? 1 : 0;
++    }();
++    if (mode == 1 && attention_prompt_fp8(a, rows, out, stream)) return;
++    attention_prompt_f16(a, rows, out, stream);
++}
++
+ }  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn_prompt_fp8.cu b/src/models/inkling2/kernels/attn_prompt_fp8.cu
+new file mode 100644
+index 00000000..aed57b3e
+--- /dev/null
++++ b/src/models/inkling2/kernels/attn_prompt_fp8.cu
+@@ -0,0 +1,554 @@
++// src/models/inkling2/kernels/attn_prompt_fp8.cu - Inkling 2's prompt attention for full-attention layers on the block-scaled
++// FP8 tensor cores (built for sm_120a).
++//
++// The control flow is attn_prompt_kernel's (a block takes kPos positions of the chunk and one KV head; 4-stage cp.async raw ring
++// for the tiles at least kExtent before the block, then tiles with the relative-bias band); only the tile arithmetic differs:
++//   - Q: each row (of one head) is rounded to E4M3 with its own fp32 scale amax / 448, folded into the score scale;
++//   - K and V: E4M3 with unit scale. An E4M3 cache is copied, an NVFP4 cache is decoded to fp16 (exact) and rounded once to
++//     E4M3. K is stored row-major, V transposed with its keys permuted so that a thread's probabilities are its own A fragment;
++//   - S = Q K^T and O = P V on mma.sync kind::mxf8f6f4 block_scale m16n8k32 with both scales 2^0, fp32 accumulation;
++//   - the relative bias is the same fp16 product and exchange as attn_prompt.cu; the softmax is online, fp32, base 2;
++//   - P = E4M3(256 exp2(s - m)): the 256 keeps small probabilities above the E4M3 subnormal floor. The row sum accumulates the
++//     rounded values, so numerator and denominator see the same P. The epilogue's sink term carries the same 256.
++// Every scale is per row and the tiles are the absolute 32-key tiles, so a row's result does not depend on the chunk it is in.
++// The layout of the operands and the numerics follow the Qwen engine (MIT, (c) 2026 Masahiro Kiyota); no code is linked.
++#include "attn_prompt_fp8.hpp"
++#include "attn_mma.cuh"
++
++#include <cuda_fp16.h>
++#include <cuda_fp8.h>
++#include <cuda_runtime.h>
++
++#include <cmath>
++#include <stdexcept>
++#include <string>
++
++namespace basalt::models::inkling2 {
++namespace {
++
++constexpr int kPos = 64;                  // positions a block
++constexpr int kWarpsPerHead = kPos / 16;  // 16 positions a warp
++constexpr int kWarps = 3 * kWarpsPerHead;
++constexpr int kThreads = kWarps * 32;
++constexpr int kKeys = 32;                 // keys a tile
++constexpr int kK8Ld = kHeadDim + 16;      // pitch of a K row (bytes): ldmatrix without bank conflicts
++constexpr int kV8Ld = kKeys + 16;         // pitch of a transposed V row (bytes)
++constexpr int kBand = 96;                 // band rows: the distances a tile spans for the block (kPos + kKeys - 1)
++constexpr int kBandLd = kRel + 8;         // padded band row (halves)
++constexpr int kGCols = 48;                // distances a warp's rows span against a tile (16 + kKeys - 1), whole n-tiles
++constexpr int kGLd = 55;                  // padded row of the exchanged bias (floats)
++constexpr float kLog2e = 1.4426950408889634f;
++static_assert(kBand >= kPos + kKeys - 1 && kGCols >= 16 + kKeys - 1 && kGCols % 8 == 0 && kGLd >= kGCols, "band sizes");
++
++enum class KvKind { Fp8, Nvfp4 };
++
++template <KvKind K>
++struct RawKvTile {
++    static constexpr int kRowB = K == KvKind::Fp8 ? kHeadDim : kKvNvfp4RowBytes;
++    alignas(16) uint8_t k[kKeys][kRowB];
++    alignas(16) uint8_t v[kKeys][kRowB];
++};
++
++// One tile as the block-scaled MMAs read it: K[key][channel], and V^T[channel][slot] where slot 16 h + 4 t + i holds key
++// 16 h + {2 t, 2 t + 1, 8 + 2 t, 9 + 2 t}[i].
++struct Fp8Tile {
++    alignas(16) uint8_t k[kKeys][kK8Ld];
++    alignas(16) uint8_t v[kHeadDim][kV8Ld];
++};
++
++constexpr int kFarStages = 4;
++template <KvKind K>
++union Smem {
++    struct {
++        RawKvTile<K> raw[kFarStages];
++        Fp8Tile kt[2];
++    } far_q;
++    struct {
++        RawKvTile<K> raw[2];
++        Fp8Tile kt;
++        __half band[kBand][kBandLd];
++        float gx[kWarps][16][kGLd];
++    } near_q;
++};
++
++void check(const char* what) {
++    const cudaError_t e = cudaGetLastError();
++    if (e != cudaSuccess) throw std::runtime_error(std::string("inkling2 ") + what + ": " + cudaGetErrorString(e));
++}
++
++using attn_mma::ldsm_x2;
++using attn_mma::ldsm_x4;
++using attn_mma::mma16816;
++using attn_mma::smem_u32;
++
++__device__ __forceinline__ void cp16(void* dst, const void* src, bool ok) {
++    asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;\n" ::"r"(smem_u32(dst)), "l"(src), "r"(ok ? 16 : 0));
++}
++__device__ __forceinline__ unsigned pack_h2(float lo, float hi) {
++    const __half2 h = __floats2half2_rn(lo, hi);
++    return *reinterpret_cast<const unsigned*>(&h);
++}
++__device__ __forceinline__ float quad_max(float v) {
++    v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 1));
++    return fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 2));
++}
++__device__ __forceinline__ float quad_sum(float v) {
++    v += __shfl_xor_sync(0xffffffffu, v, 1);
++    return v + __shfl_xor_sync(0xffffffffu, v, 2);
++}
++
++// m16n8k32 E4M3 x E4M3 -> fp32, block scaled with both scales 0x7f (2^0), as prefill/fp8_gemm.cu
++__device__ __forceinline__ void mma_e4m3(float (&c)[4], unsigned a0, unsigned a1, unsigned a2, unsigned a3, unsigned b0, unsigned b1) {
++    constexpr unsigned short z = 0;
++    asm volatile("mma.sync.aligned.kind::mxf8f6f4.block_scale.scale_vec::1X.m16n8k32.row.col.f32.e4m3.e4m3.f32.ue8m0 "
++                 "{%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3}, {%10}, {%11,%12}, {%13}, {%14,%15};\n"
++                 : "+f"(c[0]), "+f"(c[1]), "+f"(c[2]), "+f"(c[3])
++                 : "r"(a0), "r"(a1), "r"(a2), "r"(a3), "r"(b0), "r"(b1), "r"(0x7Fu), "h"(z), "h"(z), "r"(0x7Fu), "h"(z), "h"(z));
++}
++
++// four floats to four E4M3 bytes (f0 in the lowest byte), round to nearest even, saturating
++__device__ __forceinline__ uint32_t pack_e4m3x4(float f0, float f1, float f2, float f3) {
++    uint32_t r;
++    asm("{\n.reg .b16 lo, hi;\ncvt.rn.satfinite.e4m3x2.f32 lo, %2, %1;\ncvt.rn.satfinite.e4m3x2.f32 hi, %4, %3;\nmov.b32 %0, {lo, hi};\n}\n"
++        : "=r"(r)
++        : "f"(f0), "f"(f1), "f"(f2), "f"(f3));
++    return r;
++}
++// two fp16 pairs to four E4M3 bytes (lo.x in the lowest byte), round to nearest even, saturating
++__device__ __forceinline__ uint32_t pack_e4m3x4_h2(uint32_t lo, uint32_t hi) {
++    uint32_t r;
++    asm("{\n.reg .b16 l, h;\ncvt.rn.satfinite.e4m3x2.f16x2 l, %1;\ncvt.rn.satfinite.e4m3x2.f16x2 h, %2;\nmov.b32 %0, {l, h};\n}\n"
++        : "=r"(r)
++        : "r"(lo), "r"(hi));
++    return r;
++}
++__device__ __forceinline__ float2 e4m3x2_to_f2(uint32_t u16) {
++    const __half2_raw h = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) u16, __NV_E4M3);
++    return __half22float2(__half2(h));
++}
++// the sum of four E4M3 bytes
++__device__ __forceinline__ float sum_e4m3x4(uint32_t w) {
++    const float2 x = e4m3x2_to_f2(w & 0xFFFFu), y = e4m3x2_to_f2(w >> 16);
++    return (x.x + x.y) + (y.x + y.y);
++}
++
++__device__ __forceinline__ int64_t wrap_key(int64_t key, int64_t cap, bool pow2) {
++    if (key < cap) return key;
++    return pow2 ? (key & (cap - 1)) : (key % cap);
++}
++
++__device__ __forceinline__ uint32_t tile_slot0(int64_t k0, int64_t cap, bool pow2) {
++    if (k0 < cap) return (uint32_t) k0;
++    if (pow2) return (uint32_t) (k0 & (cap - 1));
++    return (uint32_t) ((uint64_t) k0 % (uint32_t) cap);
++}
++
++template <KvKind K>
++__device__ __forceinline__ void load_raw_tile(const AttnPromptArgs& a, RawKvTile<K>& rt, int kvh, int64_t k0, int64_t lo,
++                                              int64_t hi, int tid, bool cap_pow2, bool chunk_pow2) {
++    constexpr int kRowB = RawKvTile<K>::kRowB;
++    constexpr int kVecs = kRowB / 16;
++    constexpr int kPieces = kKeys * kVecs;
++    if (k0 >= lo && k0 + kKeys - 1 <= hi && (k0 + kKeys <= a.pos0 || k0 >= a.pos0)) {
++        const bool fresh = k0 >= a.pos0;
++        const int64_t cap = fresh ? a.chunk_cap : a.cap;
++        const uint32_t cap32 = (uint32_t) cap;
++        const uint32_t s0 = tile_slot0(k0, cap, fresh ? chunk_pow2 : cap_pow2);
++        const uint8_t* kc = static_cast<const uint8_t*>(fresh ? a.k_chunk : a.k_cache) + (size_t) kvh * kRowB;
++        const uint8_t* vc = static_cast<const uint8_t*>(fresh ? a.v_chunk : a.v_cache) + (size_t) kvh * kRowB;
++        if (s0 + kKeys <= cap32) {
++#pragma unroll
++            for (int c = tid; c < 2 * kPieces; c += kThreads) {
++                const bool isv = c >= kPieces;
++                const int rem = isv ? c - kPieces : c;
++                const int j = rem / kVecs, col = (rem - j * kVecs) * 16;
++                const size_t off = (size_t) (s0 + (uint32_t) j) * (kKvHeads * kRowB) + col;
++                cp16(isv ? &rt.v[j][col] : &rt.k[j][col], (isv ? vc : kc) + off, true);
++            }
++        } else {
++#pragma unroll
++            for (int c = tid; c < 2 * kPieces; c += kThreads) {
++                const bool isv = c >= kPieces;
++                const int rem = isv ? c - kPieces : c;
++                const int j = rem / kVecs, col = (rem - j * kVecs) * 16;
++                uint32_t sl = s0 + (uint32_t) j;
++                if (sl >= cap32) sl -= cap32;
++                const size_t off = (size_t) sl * (kKvHeads * kRowB) + col;
++                cp16(isv ? &rt.v[j][col] : &rt.k[j][col], (isv ? vc : kc) + off, true);
++            }
++        }
++        return;
++    }
++    for (int c = tid; c < 2 * kPieces; c += kThreads) {
++        const bool isv = c >= kPieces;
++        const int rem = isv ? c - kPieces : c;
++        const int j = rem / kVecs, col = (rem - j * kVecs) * 16;
++        const int64_t key = k0 + j;
++        const bool ok = key >= lo && key <= hi;
++        const bool fresh = key >= a.pos0;
++        const int64_t cap = fresh ? a.chunk_cap : a.cap;
++        const int64_t slot = ok ? wrap_key(key, cap, fresh ? chunk_pow2 : cap_pow2) : 0;
++        const uint8_t* base = static_cast<const uint8_t*>(fresh ? (isv ? a.v_chunk : a.k_chunk) : (isv ? a.v_cache : a.k_cache));
++        const uint8_t* src = base + ((size_t) slot * kKvHeads + kvh) * kRowB + col;
++        cp16(isv ? &rt.v[j][col] : &rt.k[j][col], src, ok);
++    }
++}
++
++// Channels 4 dg .. 4 dg + 3 of a raw row as four E4M3 bytes (channel 4 dg in the lowest byte). The NVFP4 decode is
++// attn_prompt.cu's (E2M1 x E4M3 scale, exact in fp16), followed by one rounding to E4M3.
++template <KvKind K>
++__device__ __forceinline__ uint32_t row4_e4m3(const uint8_t* rptr, int dg) {
++    if constexpr (K == KvKind::Fp8) {
++        return *reinterpret_cast<const uint32_t*>(rptr + 4 * dg);
++    } else {
++        const uint32_t c2 = *reinterpret_cast<const uint16_t*>(rptr + 2 * dg);
++        const __half2_raw sh = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) rptr[kHeadDim / 2 + dg / 4], __NV_E4M3);
++        const unsigned sc_u = __byte_perm(*reinterpret_cast<const unsigned*>(&sh), *reinterpret_cast<const unsigned*>(&sh), 0x1010u);
++        const __half2 k16384 = __half2half2(__ushort_as_half(0x7400u));
++        const __half2 sc = *reinterpret_cast<const __half2*>(&sc_u);
++        auto dec = [&](uint32_t b) {
++            const uint32_t h14 = ((b & 0x08u) << 12) | ((b & 0x07u) << 9) | ((b & 0x80u) << 24) | ((b & 0x70u) << 21);
++            const __half2 v = __hmul2(__hmul2(*reinterpret_cast<const __half2*>(&h14), k16384), sc);
++            return *reinterpret_cast<const uint32_t*>(&v);
++        };
++        return pack_e4m3x4_h2(dec(c2 & 0xffu), dec(c2 >> 8));
++    }
++}
++
++// The raw tile into the layout the MMAs read: K row-major (256 items of 16 channels), V transposed with the permuted keys
++// (256 items of four keys by four channels, a 4x4 byte transpose).
++template <KvKind K>
++__device__ __forceinline__ void convert_raw_tile(const RawKvTile<K>& rt, Fp8Tile& t, int tid) {
++#pragma unroll
++    for (int c = tid; c < 512; c += kThreads) {
++        if (c < 256) {
++            const int j = c >> 3, d0 = (c & 7) * 4;
++            const uint8_t* rp = rt.k[j];
++            *reinterpret_cast<uint4*>(&t.k[j][d0 * 4]) =
++                make_uint4(row4_e4m3<K>(rp, d0), row4_e4m3<K>(rp, d0 + 1), row4_e4m3<K>(rp, d0 + 2), row4_e4m3<K>(rp, d0 + 3));
++        } else {
++            const int cv = c - 256, dg = cv & 31, h = cv >> 7, tq = (cv >> 5) & 3;
++            const int j0 = 16 * h + 2 * tq;
++            const uint32_t r0 = row4_e4m3<K>(rt.v[j0], dg), r1 = row4_e4m3<K>(rt.v[j0 + 1], dg);
++            const uint32_t r2 = row4_e4m3<K>(rt.v[j0 + 8], dg), r3 = row4_e4m3<K>(rt.v[j0 + 9], dg);
++            const uint32_t t0 = __byte_perm(r0, r1, 0x5140u), t1 = __byte_perm(r0, r1, 0x7362u);
++            const uint32_t t2 = __byte_perm(r2, r3, 0x5140u), t3 = __byte_perm(r2, r3, 0x7362u);
++            const int p0 = 16 * h + 4 * tq;
++            *reinterpret_cast<uint32_t*>(&t.v[4 * dg][p0]) = __byte_perm(t0, t2, 0x5410u);
++            *reinterpret_cast<uint32_t*>(&t.v[4 * dg + 1][p0]) = __byte_perm(t0, t2, 0x7632u);
++            *reinterpret_cast<uint32_t*>(&t.v[4 * dg + 2][p0]) = __byte_perm(t1, t3, 0x5410u);
++            *reinterpret_cast<uint32_t*>(&t.v[4 * dg + 3][p0]) = __byte_perm(t1, t3, 0x7632u);
++        }
++    }
++}
++
++struct Fp8State {
++    uint32_t qf[kHeadDim / 32][4];
++    float o[kHeadDim / 8][4];
++    float m_a, m_b, l_a, l_b;
++};
++
++// One tile of 32 keys for a warp's 16 rows. kFar: the tile lies kExtent or more before every row (no bias, no mask).
++template <bool kFar>
++__device__ __forceinline__ void fp8_tile(Fp8State& st, const Fp8Tile& t, const int lane, const float sc_a, const float sc_b,
++                                         const bool bias, const bool whole, const uint32_t* rf, const __half (*band)[kBandLd],
++                                         float (*gx)[kGLd], const int jw, const int64_t k0, const int64_t pw) {
++    const int g = lane >> 2, tq = lane & 3;
++    float s[kKeys / 8][4];
++#pragma unroll
++    for (int n = 0; n < kKeys / 8; ++n) s[n][0] = s[n][1] = s[n][2] = s[n][3] = 0.f;
++#pragma unroll
++    for (int kk = 0; kk < kHeadDim / 32; ++kk) {
++#pragma unroll
++        for (int n = 0; n < kKeys / 8; n += 2) {
++            unsigned b0, b1, b2, b3;
++            ldsm_x4(b0, b1, b2, b3, &t.k[(n + (lane >> 4)) * 8 + (lane & 7)][kk * 32 + ((lane >> 3) & 1) * 16]);
++            mma_e4m3(s[n], st.qf[kk][0], st.qf[kk][1], st.qf[kk][2], st.qf[kk][3], b0, b1);
++            mma_e4m3(s[n + 1], st.qf[kk][0], st.qf[kk][1], st.qf[kk][2], st.qf[kk][3], b2, b3);
++        }
++    }
++    if constexpr (kFar) {
++#pragma unroll
++        for (int n = 0; n < kKeys / 8; ++n) {
++            s[n][0] *= sc_a; s[n][1] *= sc_a; s[n][2] *= sc_b; s[n][3] *= sc_b;
++        }
++    } else {
++        if (bias) {
++            float ga[kGCols / 8][4];
++#pragma unroll
++            for (int nt = 0; nt < kGCols / 8; ++nt) {
++                ga[nt][0] = ga[nt][1] = ga[nt][2] = ga[nt][3] = 0.f;
++                unsigned b0, b1;
++                ldsm_x2(b0, b1, &band[jw + nt * 8 + (lane & 7)][((lane >> 3) & 1) * 8]);
++                mma16816(ga[nt], rf[0], rf[1], rf[2], rf[3], b0, b1);
++            }
++#pragma unroll
++            for (int nt = 0; nt < kGCols / 8; ++nt) {
++                gx[g][nt * 8 + 2 * tq] = ga[nt][0];
++                gx[g][nt * 8 + 2 * tq + 1] = ga[nt][1];
++                gx[g + 8][nt * 8 + 2 * tq] = ga[nt][2];
++                gx[g + 8][nt * 8 + 2 * tq + 1] = ga[nt][3];
++            }
++            __syncwarp();
++#pragma unroll
++            for (int n = 0; n < kKeys / 8; ++n)
++#pragma unroll
++                for (int e = 0; e < 4; ++e) {
++                    const int j = g + (e >> 1) * 8, kk = n * 8 + 2 * tq + (e & 1);
++                    s[n][e] = fmaf(s[n][e], (e >> 1) ? sc_b : sc_a, gx[j][j - kk + kKeys - 1] * kLog2e);
++                }
++            __syncwarp();
++        } else {
++#pragma unroll
++            for (int n = 0; n < kKeys / 8; ++n) {
++                s[n][0] *= sc_a; s[n][1] *= sc_a; s[n][2] *= sc_b; s[n][3] *= sc_b;
++            }
++        }
++        if (!whole) {
++#pragma unroll
++            for (int n = 0; n < kKeys / 8; ++n)
++#pragma unroll
++                for (int e = 0; e < 4; ++e) {
++                    const int64_t key = k0 + n * 8 + 2 * tq + (e & 1), p = pw + g + (e >> 1) * 8;
++                    if (key > p) s[n][e] = -INFINITY;
++                }
++        }
++    }
++    float mx_a = st.m_a, mx_b = st.m_b;
++#pragma unroll
++    for (int n = 0; n < kKeys / 8; ++n) {
++        mx_a = fmaxf(mx_a, fmaxf(s[n][0], s[n][1]));
++        mx_b = fmaxf(mx_b, fmaxf(s[n][2], s[n][3]));
++    }
++    mx_a = quad_max(mx_a);
++    mx_b = quad_max(mx_b);
++    float ca, cb;
++    if (kFar || whole) {
++        ca = exp2f(st.m_a - mx_a);
++        cb = exp2f(st.m_b - mx_b);
++        st.m_a = mx_a;
++        st.m_b = mx_b;
++#pragma unroll
++        for (int n = 0; n < kKeys / 8; ++n) {
++            s[n][0] = exp2f(s[n][0] - st.m_a + 8.f);
++            s[n][1] = exp2f(s[n][1] - st.m_a + 8.f);
++            s[n][2] = exp2f(s[n][2] - st.m_b + 8.f);
++            s[n][3] = exp2f(s[n][3] - st.m_b + 8.f);
++        }
++    } else {
++        ca = mx_a == -INFINITY ? 1.f : exp2f(st.m_a - mx_a);
++        cb = mx_b == -INFINITY ? 1.f : exp2f(st.m_b - mx_b);
++        st.m_a = mx_a;
++        st.m_b = mx_b;
++#pragma unroll
++        for (int n = 0; n < kKeys / 8; ++n) {
++            s[n][0] = s[n][0] == -INFINITY ? 0.f : exp2f(s[n][0] - st.m_a + 8.f);
++            s[n][1] = s[n][1] == -INFINITY ? 0.f : exp2f(s[n][1] - st.m_a + 8.f);
++            s[n][2] = s[n][2] == -INFINITY ? 0.f : exp2f(s[n][2] - st.m_b + 8.f);
++            s[n][3] = s[n][3] == -INFINITY ? 0.f : exp2f(s[n][3] - st.m_b + 8.f);
++        }
++    }
++    // P as the A operand: a thread's keys {2 tq, 2 tq + 1, 8 + 2 tq, 9 + 2 tq} (+16) are its k slots 4 tq .. 4 tq + 3 (+16)
++    const uint32_t p0 = pack_e4m3x4(s[0][0], s[0][1], s[1][0], s[1][1]);
++    const uint32_t p1 = pack_e4m3x4(s[0][2], s[0][3], s[1][2], s[1][3]);
++    const uint32_t p2 = pack_e4m3x4(s[2][0], s[2][1], s[3][0], s[3][1]);
++    const uint32_t p3 = pack_e4m3x4(s[2][2], s[2][3], s[3][2], s[3][3]);
++    st.l_a = st.l_a * ca + (sum_e4m3x4(p0) + sum_e4m3x4(p2));
++    st.l_b = st.l_b * cb + (sum_e4m3x4(p1) + sum_e4m3x4(p3));
++#pragma unroll
++    for (int n = 0; n < kHeadDim / 8; ++n) {
++        st.o[n][0] *= ca; st.o[n][1] *= ca; st.o[n][2] *= cb; st.o[n][3] *= cb;
++    }
++#pragma unroll
++    for (int n = 0; n < kHeadDim / 8; n += 2) {
++        unsigned b0, b1, b2, b3;
++        ldsm_x4(b0, b1, b2, b3, &t.v[(n + (lane >> 4)) * 8 + (lane & 7)][((lane >> 3) & 1) * 16]);
++        mma_e4m3(st.o[n], p0, p1, p2, p3, b0, b1);
++        mma_e4m3(st.o[n + 1], p0, p1, p2, p3, b2, b3);
++    }
++}
++
++template <KvKind K>
++__global__ void __launch_bounds__(kThreads, 1) attn_prompt_fp8_kernel(const AttnPromptArgs a, const int rows, float* __restrict__ out) {
++    extern __shared__ __align__(16) unsigned char smem_raw[];
++    Smem<K>& sm = *reinterpret_cast<Smem<K>*>(smem_raw);
++    const int tid = threadIdx.x, lane = tid & 31, w = tid >> 5;
++    const int g = lane >> 2, tq = lane & 3;
++    const int n_pos_blk = (int) gridDim.x;
++    const int cta = (int) blockIdx.y * n_pos_blk + (int) blockIdx.x;
++    const int64_t kv_span = a.pos0 + rows;
++    const int kv_grp = (kv_span <= 16384) ? kKvHeads : (kv_span <= 49152 ? 2 : 1);
++    const int super = cta / (n_pos_blk * kv_grp);
++    const int rem_cta = cta - super * (n_pos_blk * kv_grp);
++    const int pos_blk = rem_cta / kv_grp;
++    const int kvh = super * kv_grp + (rem_cta % kv_grp);
++    const int i0 = (n_pos_blk - 1 - pos_blk) * kPos;
++    const int64_t q0 = a.pos0 + i0;
++    const int head = kvh * 3 + w / kWarpsPerHead;
++    const int jw = (w % kWarpsPerHead) * 16;
++    const int64_t pw = q0 + jw;
++    const int ia = i0 + jw + g, ib = ia + 8;
++    const bool va = ia < rows, vb = ib < rows;
++    const int64_t hi = a.pos0 + min(rows, i0 + kPos) - 1;
++    const int64_t lo = 0;
++
++    Fp8State st;
++    float sc_a, sc_b;
++    {
++        // Q rows g and g + 8: k slots 4 tq .. 4 tq + 3 and +16 of each 32-channel step
++        const float* qa = a.q + ((size_t) (va ? ia : 0) * kHeads + head) * kHeadDim + 4 * tq;
++        const float* qb = a.q + ((size_t) (vb ? ib : 0) * kHeads + head) * kHeadDim + 4 * tq;
++        float4 xa[kHeadDim / 16], xb[kHeadDim / 16];
++        float amax_a = 0.f, amax_b = 0.f;
++#pragma unroll
++        for (int i = 0; i < kHeadDim / 16; ++i) {
++            xa[i] = *reinterpret_cast<const float4*>(qa + 32 * (i >> 1) + 16 * (i & 1));
++            xb[i] = *reinterpret_cast<const float4*>(qb + 32 * (i >> 1) + 16 * (i & 1));
++            amax_a = fmaxf(amax_a, fmaxf(fmaxf(fabsf(xa[i].x), fabsf(xa[i].y)), fmaxf(fabsf(xa[i].z), fabsf(xa[i].w))));
++            amax_b = fmaxf(amax_b, fmaxf(fmaxf(fabsf(xb[i].x), fabsf(xb[i].y)), fmaxf(fabsf(xb[i].z), fabsf(xb[i].w))));
++        }
++        amax_a = quad_max(amax_a);
++        amax_b = quad_max(amax_b);
++        const float inv_a = amax_a > 0.f ? 448.f / amax_a : 0.f, inv_b = amax_b > 0.f ? 448.f / amax_b : 0.f;
++#pragma unroll
++        for (int kk = 0; kk < kHeadDim / 32; ++kk) {
++            st.qf[kk][0] = pack_e4m3x4(xa[2 * kk].x * inv_a, xa[2 * kk].y * inv_a, xa[2 * kk].z * inv_a, xa[2 * kk].w * inv_a);
++            st.qf[kk][1] = pack_e4m3x4(xb[2 * kk].x * inv_b, xb[2 * kk].y * inv_b, xb[2 * kk].z * inv_b, xb[2 * kk].w * inv_b);
++            st.qf[kk][2] = pack_e4m3x4(xa[2 * kk + 1].x * inv_a, xa[2 * kk + 1].y * inv_a, xa[2 * kk + 1].z * inv_a, xa[2 * kk + 1].w * inv_a);
++            st.qf[kk][3] = pack_e4m3x4(xb[2 * kk + 1].x * inv_b, xb[2 * kk + 1].y * inv_b, xb[2 * kk + 1].z * inv_b, xb[2 * kk + 1].w * inv_b);
++        }
++        const float scale2 = a.scale * kLog2e;
++        sc_a = scale2 * (amax_a / 448.f);
++        sc_b = scale2 * (amax_b / 448.f);
++    }
++
++#pragma unroll
++    for (int n = 0; n < kHeadDim / 8; ++n) st.o[n][0] = st.o[n][1] = st.o[n][2] = st.o[n][3] = 0.f;
++    st.m_a = st.m_b = -INFINITY;
++    st.l_a = st.l_b = 0.f;
++    const bool cap_pow2 = a.cap > 0 && (a.cap & (a.cap - 1)) == 0;
++    const bool chunk_pow2 = a.chunk_cap > 0 && (a.chunk_cap & (a.chunk_cap - 1)) == 0;
++
++    int64_t k_first = 0;
++    {
++        const int64_t k_fast_end = min(a.pos0 - kKeys, q0 - kExtent - (kKeys - 1));
++        const int n_fast = (k_fast_end >= k_first) ? (int) ((k_fast_end - k_first) / kKeys + 1) : 0;
++        if (n_fast >= kFarStages) {
++#pragma unroll
++            for (int s = 0; s < kFarStages - 1; ++s) {
++                load_raw_tile<K>(a, sm.far_q.raw[s], kvh, k_first + (int64_t) s * kKeys, lo, hi, tid, cap_pow2, chunk_pow2);
++                asm volatile("cp.async.commit_group;\n" ::: "memory");
++            }
++            asm volatile("cp.async.wait_group 2;\n" ::: "memory");
++            __syncthreads();
++            convert_raw_tile<K>(sm.far_q.raw[0], sm.far_q.kt[0], tid);
++            load_raw_tile<K>(a, sm.far_q.raw[3], kvh, k_first + 3 * kKeys, lo, hi, tid, cap_pow2, chunk_pow2);
++            asm volatile("cp.async.commit_group;\n" ::: "memory");
++            for (int ti = 0; ti < n_fast; ++ti) {
++                if (ti + 1 < n_fast) {
++                    const int last_issued = min(n_fast - 1, ti + 3);
++                    const int rem_after = last_issued - (ti + 1);
++                    if (rem_after == 2) asm volatile("cp.async.wait_group 2;\n" ::: "memory");
++                    else if (rem_after == 1) asm volatile("cp.async.wait_group 1;\n" ::: "memory");
++                    else asm volatile("cp.async.wait_group 0;\n" ::: "memory");
++                }
++                __syncthreads();
++                if (ti + 4 < n_fast) {
++                    load_raw_tile<K>(a, sm.far_q.raw[ti & 3], kvh, k_first + (int64_t) (ti + 4) * kKeys, lo, hi, tid, cap_pow2, chunk_pow2);
++                    asm volatile("cp.async.commit_group;\n" ::: "memory");
++                }
++                if (ti + 1 < n_fast) convert_raw_tile<K>(sm.far_q.raw[(ti + 1) & 3], sm.far_q.kt[(ti + 1) & 1], tid);
++                fp8_tile<true>(st, sm.far_q.kt[ti & 1], lane, sc_a, sc_b, false, true, nullptr, nullptr, nullptr, jw, 0, 0);
++            }
++            __syncthreads();
++            k_first += (int64_t) n_fast * kKeys;
++        }
++    }
++
++    uint32_t rf[4];
++    {
++        const float* ra = a.r + ((size_t) (va ? ia : 0) * kHeads + head) * kRel + 2 * tq;
++        const float* rb = a.r + ((size_t) (vb ? ib : 0) * kHeads + head) * kRel + 2 * tq;
++        rf[0] = pack_h2(ra[0], ra[1]);
++        rf[1] = pack_h2(rb[0], rb[1]);
++        rf[2] = pack_h2(ra[8], ra[9]);
++        rf[3] = pack_h2(rb[8], rb[9]);
++    }
++    const int bt = tid / 24, bb = (tid % 24) * 4;
++    static_assert(kThreads == kRel * 24 && kBand == 24 * 4, "band tile thread map");
++    const auto far = [&](int64_t k0) { return q0 - k0 - (kKeys - 1) >= kExtent; };
++
++    __half (*band)[kBandLd] = sm.near_q.band;
++    float (*gx)[kGLd] = sm.near_q.gx[w];
++
++    int cur = 0;
++    if (k_first <= hi) {
++        load_raw_tile<K>(a, sm.near_q.raw[0], kvh, k_first, lo, hi, tid, cap_pow2, chunk_pow2);
++        asm volatile("cp.async.commit_group;\n" ::: "memory");
++    }
++    for (int64_t k0 = k_first; k0 <= hi; k0 += kKeys) {
++        const bool has_next = k0 + kKeys <= hi;
++        if (has_next) {
++            load_raw_tile<K>(a, sm.near_q.raw[cur ^ 1], kvh, k0 + kKeys, lo, hi, tid, cap_pow2, chunk_pow2);
++            asm volatile("cp.async.commit_group;\n" ::: "memory");
++        }
++        if (!far(k0)) {
++            const int64_t d0 = q0 - k0 - (kKeys - 1) + bb;
++            const float* row = a.rel_table + (size_t) bt * kExtent;
++#pragma unroll
++            for (int u = 0; u < 4; ++u) {
++                const int64_t d = d0 + u;
++                band[bb + u][bt] = __float2half_rn(d >= 0 && d < kExtent ? row[d] : 0.f);
++            }
++        }
++        if (has_next) asm volatile("cp.async.wait_group 1;\n" ::: "memory");
++        else asm volatile("cp.async.wait_group 0;\n" ::: "memory");
++        __syncthreads();
++        convert_raw_tile<K>(sm.near_q.raw[cur], sm.near_q.kt, tid);
++        __syncthreads();
++
++        const int64_t p_first = pw, p_last = pw + 15;
++        if (!(k0 > p_last)) {
++            const bool whole = k0 + kKeys - 1 <= p_first;
++            const bool bias = p_first - (k0 + kKeys - 1) < kExtent;
++            fp8_tile<false>(st, sm.near_q.kt, lane, sc_a, sc_b, bias, whole, rf, band, gx, jw, k0, pw);
++        }
++        __syncthreads();
++        cur ^= 1;
++    }
++
++    // l and o carry the 256 of P: out = o fa / (l fa + 256 exp2(sink - m))
++    const float l_a = quad_sum(st.l_a), l_b = quad_sum(st.l_b);
++    const float sa = va ? a.sink[(size_t) ia * kHeads + head] * kLog2e : 0.f;
++    const float sb = vb ? a.sink[(size_t) ib * kHeads + head] * kLog2e : 0.f;
++    const float ma = fmaxf(st.m_a, sa), mb = fmaxf(st.m_b, sb);
++    const float fa = exp2f(st.m_a - ma), fb = exp2f(st.m_b - mb);
++    const float inv_a = fa / (l_a * fa + 256.f * exp2f(sa - ma)), inv_b = fb / (l_b * fb + 256.f * exp2f(sb - mb));
++#pragma unroll
++    for (int n = 0; n < kHeadDim / 8; ++n) {
++        const int col = n * 8 + 2 * tq;
++        if (va) *reinterpret_cast<float2*>(out + ((size_t) ia * kHeads + head) * kHeadDim + col) = make_float2(st.o[n][0] * inv_a, st.o[n][1] * inv_a);
++        if (vb) *reinterpret_cast<float2*>(out + ((size_t) ib * kHeads + head) * kHeadDim + col) = make_float2(st.o[n][2] * inv_b, st.o[n][3] * inv_b);
++    }
++}
++
++}  // namespace
++
++bool attention_prompt_fp8(const AttnPromptArgs& a, int rows, float* out, void* stream) {
++    if (a.window != 0 || a.int8 || !(a.nvfp4 || a.fp8)) return false;
++    if (rows <= 0) return true;
++    const dim3 grid((unsigned) ((rows + kPos - 1) / kPos), kKvHeads);
++    cudaStream_t s = (cudaStream_t) stream;
++    static bool sized[kOptInDevices] = {};
++    if (bool& z = sized[opt_in_device()]; !z) {
++        cudaFuncSetAttribute(attn_prompt_fp8_kernel<KvKind::Fp8>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::Fp8>));
++        cudaFuncSetAttribute(attn_prompt_fp8_kernel<KvKind::Nvfp4>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::Nvfp4>));
++        z = true;
++    }
++    if (a.nvfp4) attn_prompt_fp8_kernel<KvKind::Nvfp4><<<grid, kThreads, sizeof(Smem<KvKind::Nvfp4>), s>>>(a, rows, out);
++    else attn_prompt_fp8_kernel<KvKind::Fp8><<<grid, kThreads, sizeof(Smem<KvKind::Fp8>), s>>>(a, rows, out);
++    check("attention_prompt_fp8");
++    return true;
++}
++
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn_prompt_fp8.hpp b/src/models/inkling2/kernels/attn_prompt_fp8.hpp
+new file mode 100644
+index 00000000..93674ef3
+--- /dev/null
++++ b/src/models/inkling2/kernels/attn_prompt_fp8.hpp
+@@ -0,0 +1,10 @@
++// src/models/inkling2/kernels/attn_prompt_fp8.hpp - the prompt attention of full-attention layers with block-scaled FP8 tensor
++// cores (sm_120a translation unit).
++#pragma once
++#include "basalt/models/inkling2/prompt_kernels.hpp"
++namespace basalt::models::inkling2 {
++/// attention_prompt for a full-attention layer (a.window == 0) whose cache is NVFP4 or unit-scale E4M3: S = Q K^T and O = P V
++/// on mma kind::mxf8f6f4 (E4M3 x E4M3, unit UE8M0 scales, fp32 accumulation), the relative bias on the fp16 tensor cores and
++/// the softmax in fp32. Returns false and launches nothing for any other input (a sliding window, an fp16 or INT8 cache).
++bool attention_prompt_fp8(const AttnPromptArgs& a, int rows, float* out, void* stream);
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/prompt_parity.cpp b/src/models/inkling2/kernels/prompt_parity.cpp
+index 2be5417b..ec57d8fa 100644
+--- a/src/models/inkling2/kernels/prompt_parity.cpp
++++ b/src/models/inkling2/kernels/prompt_parity.cpp
+@@ -18,6 +18,7 @@
+ #include "basalt/kernels/window_gemm.hpp"
+ #include "basalt/prefill/moe_mmq.hpp"
+ #include "basalt/prefill/q8_gemm.hpp"
++#include "attn_prompt_fp8.hpp"
+ 
+ #include <cuda_fp16.h>
+ #include <cuda_fp8.h>
+@@ -564,6 +565,208 @@ void test_attention_prompt() {
+         }
+ }
+ 
++// ---- the block-scaled FP8 prompt attention (attn_prompt_fp8.cu) ---------------------------------------------------------
++double e4r(double x) { return e42d(f2e4((float) x)); }
++double rel_l2(const std::vector<float>& got, const std::vector<double>& ref) {
++    double num = 0, den = 0;
++    for (size_t i = 0; i < got.size(); ++i) {
++        num += (got[i] - ref[i]) * (got[i] - ref[i]);
++        den += ref[i] * ref[i];
++    }
++    return std::sqrt(num / std::max(den, 1e-300));
++}
++// Fails when the relative L2 error exceeds `tol`.
++void report_l2(const char* what, const std::vector<float>& got, const std::vector<double>& ref, double tol) {
++    const double rel = rel_l2(got, ref);
++    const bool ok = rel <= tol && std::isfinite(rel);
++    std::printf("%-44s rel L2 %.3e (limit %.0e)  %s\n", what, rel, tol, ok ? "ok" : "FAIL");
++    failures += !ok;
++}
++// Full-layer chunks with E4M3 and NVFP4 caches: (a) attention_prompt_fp8 against a CPU reference of its own numerics (Q rounded
++// per row and head to E4M3 with scale amax / 448, K and V rounded to E4M3, the 32-key tile sequence with the running maximum,
++// P = E4M3(256 exp2(s - m)) summed as rounded, the sink with the same 256; relative L2 <= 2e-3 [est: the limit is the one
++// tools/prefill-attention's report names, not a measurement of this kernel]), (b) against attention_prompt_f16 on the same cache
++// (reported, not gated: the synthetic bounds of tools/prefill-attention are rel L2 0.067 for E4M3 and 0.269 for NVFP4 caches,
++// and the real accuracy is the quality gates of docs/prefill-attention-run-plan.md), (c) rows 37.. / 137.. as a chunk of their
++// own bitwise, (d) a window, an INT8 cache and an fp16 cache return false.
++void test_attention_prompt_fp8() {
++    struct Shape { int R; int64_t pos0, cap; };
++    for (const Kv kv : {kE4M3, kNvfp4})
++        for (const Shape sh : {Shape{300, 3000, 4096}, Shape{2048, 32768, 40960}}) {
++            const int R = sh.R, sub = sh.R == 300 ? 37 : 137;
++            const int64_t pos0 = sh.pos0, cap = sh.cap, n = pos0 + R;
++            KeyBank kb;
++            kb.make(kv, n);
++            const std::vector<float> q = randn((size_t) R * kHeads * kHeadDim, 0.8f), rs = randn((size_t) R * kHeads * kRel, 1.0f);
++            const std::vector<float> sink = randn((size_t) R * kHeads, 2.0f), table = randn((size_t) kRel * kExtent, 0.3f);
++            const std::vector<uint8_t> kc = kb.cache(true, cap, 0, n), vc = kb.cache(false, cap, 0, n);
++            uint8_t *dkc = dev(kc), *dvc = dev(vc);
++            float *dq = dev(q), *drs = dev(rs), *dsink = dev(sink), *dt = dev(table);
++            float* out_f = zeros<float>((size_t) R * kHeads * kHeadDim);
++            float* out_8 = zeros<float>((size_t) R * kHeads * kHeadDim);
++            AttnPromptArgs a;
++            a.q = dq;
++            a.r = drs;
++            a.sink = dsink;
++            a.rel_table = dt;
++            a.pos0 = pos0;
++            a.k_cache = dkc;
++            a.v_cache = dvc;
++            a.cap = cap;
++            a.k_chunk = dkc;
++            a.v_chunk = dvc;
++            a.chunk_cap = cap;
++            a.fp8 = kv == kE4M3;
++            a.nvfp4 = kv == kNvfp4;
++            attention_prompt_f16(a, R, out_f, S);
++            const bool ran = attention_prompt_fp8(a, R, out_8, S);
++            if (!ran) std::printf("  attention_prompt_fp8 declined a full layer with a %s cache  FAIL\n", kv_name(kv));
++            failures += !ran;
++            cudaDeviceSynchronize();
++            const std::vector<float> got = host(out_8, (size_t) R * kHeads * kHeadDim);
++            const std::vector<float> f16 = host(out_f, (size_t) R * kHeads * kHeadDim);
++            // E4M3 K and V as the kernel feeds them to the MMAs, [kv head][position][channel]
++            std::vector<float> kq((size_t) kKvHeads * n * kHeadDim), vq(kq.size());
++            for (size_t i = 0; i < kq.size(); ++i) {
++                kq[i] = (float) e4r(kb.kd[i]);
++                vq[i] = (float) e4r(kb.vd[i]);
++            }
++            std::vector<float> th(table.size());
++            for (size_t i = 0; i < th.size(); ++i) th[i] = (float) h2d(f2h(table[i]));
++            std::vector<float> gsub;
++            std::vector<double> ref;
++            const int step = R == 300 ? 23 : 683;
++            for (int r = 0; r < R; r += step)
++                for (int h = 0; h < kHeads; ++h) {
++                    const int g = h / 3;
++                    const int64_t p = pos0 + r;
++                    const float* qr = &q[((size_t) r * kHeads + h) * kHeadDim];
++                    float amax = 0.f;
++                    for (int i = 0; i < kHeadDim; ++i) amax = std::max(amax, std::fabs(qr[i]));
++                    const float inv = amax > 0.f ? 448.f / amax : 0.f;
++                    const double sq = amax / 448.f;
++                    double qq[kHeadDim], rh[kRel];
++                    for (int i = 0; i < kHeadDim; ++i) qq[i] = e42d(f2e4(qr[i] * inv));
++                    for (int i = 0; i < kRel; ++i) rh[i] = h2d(f2h(rs[((size_t) r * kHeads + h) * kRel + i]));
++                    // scores in base 2, then the kernel's tile sequence: the running maximum moves per 32-key tile
++                    std::vector<double> s2((size_t) (p + 1));
++                    for (int64_t key = 0; key <= p; ++key) {
++                        const float* kr = &kq[((size_t) g * n + key) * kHeadDim];
++                        double d = 0;
++                        for (int i = 0; i < kHeadDim; ++i) d += qq[i] * kr[i];
++                        d *= sq * a.scale;
++                        const int64_t dist = p - key;
++                        if (dist < kExtent)
++                            for (int i = 0; i < kRel; ++i) d += rh[i] * th[(size_t) i * kExtent + dist];
++                        s2[(size_t) key] = d * 1.4426950408889634;
++                    }
++                    double m = -INFINITY, l = 0, o[kHeadDim] = {};
++                    for (int64_t k0 = 0; k0 <= p; k0 += 32) {
++                        const int64_t k1 = std::min<int64_t>(k0 + 31, p);
++                        double mx = m;
++                        for (int64_t key = k0; key <= k1; ++key) mx = std::max(mx, s2[(size_t) key]);
++                        const double ca = std::exp2(m - mx);
++                        m = mx;
++                        l *= ca;
++                        for (int i = 0; i < kHeadDim; ++i) o[i] *= ca;
++                        for (int64_t key = k0; key <= k1; ++key) {
++                            const double pr = e4r(std::exp2(s2[(size_t) key] - m + 8.0));
++                            l += pr;
++                            const float* vr = &vq[((size_t) g * n + key) * kHeadDim];
++                            for (int i = 0; i < kHeadDim; ++i) o[i] += pr * vr[i];
++                        }
++                    }
++                    const double sa = sink[(size_t) r * kHeads + h] * 1.4426950408889634, ma = std::max(m, sa);
++                    const double fa = std::exp2(m - ma), inv_l = fa / (l * fa + 256.0 * std::exp2(sa - ma));
++                    for (int i = 0; i < kHeadDim; ++i) {
++                        ref.push_back(o[i] * inv_l);
++                        gsub.push_back(got[((size_t) r * kHeads + h) * kHeadDim + i]);
++                    }
++                }
++            char name[112];
++            std::snprintf(name, sizeof name, "attention_prompt_fp8 %s R=%d pos0=%lld vs CPU", kv_name(kv), R, (long long) pos0);
++            report_l2(name, gsub, ref, 2e-3);
++            {   // reporting only
++                std::vector<double> f(f16.begin(), f16.end());
++                std::printf("  vs attention_prompt_f16 (all %d rows): rel L2 %.3e (reported; synthetic bound %.3f)\n", R, rel_l2(got, f),
++                            kv == kE4M3 ? 0.067 : 0.269);
++            }
++            {
++                AttnPromptArgs b = a;
++                b.pos0 = pos0 + sub;
++                b.q = dq + (size_t) sub * kHeads * kHeadDim;
++                b.r = drs + (size_t) sub * kHeads * kRel;
++                b.sink = dsink + (size_t) sub * kHeads;
++                float* out2 = zeros<float>((size_t) (R - sub) * kHeads * kHeadDim);
++                attention_prompt_fp8(b, R - sub, out2, S);
++                const std::vector<float> g2 = host(out2, (size_t) (R - sub) * kHeads * kHeadDim);
++                std::snprintf(name, sizeof name, "  rows %d.. as a chunk of their own", sub);
++                same_bits(name, g2.data(), &got[(size_t) sub * kHeads * kHeadDim], g2.size() * 4);
++                cudaFree(out2);
++            }
++            if (R == 300) {   // (d) inputs the kernel does not take: false, nothing launched
++                AttnPromptArgs w = a;
++                w.window = kExtent;
++                AttnPromptArgs i8 = a;
++                i8.fp8 = i8.nvfp4 = false;
++                i8.int8 = true;
++                AttnPromptArgs h16 = a;
++                h16.fp8 = h16.nvfp4 = false;
++                const bool ok = !attention_prompt_fp8(w, R, out_8, S) && !attention_prompt_fp8(i8, R, out_8, S) &&
++                                !attention_prompt_fp8(h16, R, out_8, S);
++                std::printf("  window / INT8 / fp16 inputs return false          %s\n", ok ? "ok" : "FAIL");
++                failures += !ok;
++            }
++            cudaFree(dkc);
++            cudaFree(dvc);
++            cudaFree(dq);
++            cudaFree(drs);
++            cudaFree(dsink);
++            cudaFree(dt);
++            cudaFree(out_f);
++            cudaFree(out_8);
++        }
++    if (g_no_bench) return;
++    // timing: a 2,048-row chunk of a full layer after 32K, 128K and 256K positions, the fp16 kernel and the FP8 kernel in one process
++    for (const Kv kv : {kE4M3, kNvfp4})
++        for (const int64_t ctx : {(int64_t) 32768, (int64_t) 131072, (int64_t) 262144}) {
++            const int R = 2048;
++            const int64_t cap = ctx + R;
++            uint8_t* kc = zeros<uint8_t>((size_t) kKvHeads * cap * kv_bytes(kv));
++            uint8_t* vc = zeros<uint8_t>((size_t) kKvHeads * cap * kv_bytes(kv));
++            const std::vector<float> q = randn((size_t) R * kHeads * kHeadDim, 0.8f), rs = randn((size_t) R * kHeads * kRel, 1.0f);
++            float *dq = dev(q), *drs = dev(rs), *dsink = zeros<float>((size_t) R * kHeads), *dt = dev(randn((size_t) kRel * kExtent, 0.3f));
++            float* out = zeros<float>((size_t) R * kHeads * kHeadDim);
++            AttnPromptArgs a;
++            a.q = dq;
++            a.r = drs;
++            a.sink = dsink;
++            a.rel_table = dt;
++            a.pos0 = ctx;
++            a.k_cache = kc;
++            a.v_cache = vc;
++            a.cap = cap;
++            a.k_chunk = kc;
++            a.v_chunk = vc;
++            a.chunk_cap = cap;
++            a.fp8 = kv == kE4M3;
++            a.nvfp4 = kv == kNvfp4;
++            const double us_f = time_us([&] { attention_prompt_f16(a, R, out, S); }, 10);
++            const double us_8 = time_us([&] { attention_prompt_fp8(a, R, out, S); }, 10);
++            double pairs = 0;   // (query, key) pairs
++            for (int r = 0; r < R; ++r) pairs += (double) (ctx + r + 1);
++            const double flop = pairs * kHeads * kHeadDim * 4;
++            std::printf("  attention_prompt full at %lldK %s, 2048 rows: f16 %.0f us (%.1f TFLOP/s), fp8 %.0f us (%.1f TFLOP/s of QK and PV), %.2fx\n",
++                        (long long) (ctx / 1024), kv_name(kv), us_f, flop / us_f / 1e6, us_8, flop / us_8 / 1e6, us_f / us_8);
++            cudaFree(kc);
++            cudaFree(vc);
++            cudaFree(dq);
++            cudaFree(drs);
++            cudaFree(dsink);
++            cudaFree(dt);
++            cudaFree(out);
++        }
++}
+ // A chunk's staged rows into the window ring (stage_to_ring): the last `keep` positions of the chunk, cell for cell, in each
+ // format, past the ring's wrap; the ring's other cells untouched.
+ void test_stage_to_ring() {
+@@ -1494,11 +1697,13 @@ int main(int argc, char** argv) {
+     cudaStreamCreate(&S);
+     if (attn_only) {
+         test_attention_prompt();
++        test_attention_prompt_fp8();
+         std::printf("inkling2_prompt_parity (attention): %d failures\n", failures);
+         return failures ? 1 : 0;
+     }
+     test_dense();
+     test_attention_prompt();
++    test_attention_prompt_fp8();
+     test_stage_to_ring();
+     test_router();
+     test_sort();
+-- 
+2.56.1
+
