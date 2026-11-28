@@ -1,0 +1,123 @@
+{
+ "schema": 1,
+ "run": {
+  "argv": [
+   "/home/celes/sources/celesrenata/inkling-2-mini-rtx-5090/tools/inkling2-quality/inkling2-quality",
+   "run",
+   "--kv",
+   "nvfp4",
+   "--profile",
+   "full",
+   "--tests",
+   "kld",
+   "--context",
+   "32K,128K,256K",
+   "--engine-bin",
+   "/nix/store/3fdxm08zaa0qvxqazqsjhyrws4g6kv79-basalt-inkling2-nvfp4kv-writer-0.5.7/bin/basalt",
+   "--model",
+   "/home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt",
+   "--basalt-root",
+   "/nix/store/3fdxm08zaa0qvxqazqsjhyrws4g6kv79-basalt-inkling2-nvfp4kv-writer-0.5.7",
+   "--python",
+   "/nix/store/df7svziz5wd7ivzg1rn0zb3rka09w4j9-python3-3.14.10-env/bin/python",
+   "--max-context",
+   "267264",
+   "--seed",
+   "1234",
+   "--out",
+   "/home/celes/inkling-evidence/nvfp4-accuracy/run/tf-mse"
+  ],
+  "time_utc": "2026-11-28T10:52:05Z",
+  "harness_git_rev": "a649da0b8a2f9e3e5cf3392c4b03cab2a3d7bcac",
+  "kv": "nvfp4",
+  "profile": "full",
+  "context": [
+   32768,
+   131072,
+   262144
+  ],
+  "max_context": 267264,
+  "seed": 1234,
+  "engine_bin": "/nix/store/3fdxm08zaa0qvxqazqsjhyrws4g6kv79-basalt-inkling2-nvfp4kv-writer-0.5.7/bin/basalt",
+  "build_store_path": "/nix/store/3fdxm08zaa0qvxqazqsjhyrws4g6kv79-basalt-inkling2-nvfp4kv-writer-0.5.7",
+  "model": "/home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt",
+  "engine_args": [],
+  "engine_cmdline_serve": [
+   "/nix/store/3fdxm08zaa0qvxqazqsjhyrws4g6kv79-basalt-inkling2-nvfp4kv-writer-0.5.7/bin/basalt",
+   "--serve",
+   "--model",
+   "/home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt",
+   "--gpu",
+   "0",
+   "--max-context",
+   "267264",
+   "--kv",
+   "nvfp4"
+  ],
+  "env": {
+   "BASALT_NVFP4_READER": "d1"
+  },
+  "basalt_root": "/nix/store/3fdxm08zaa0qvxqazqsjhyrws4g6kv79-basalt-inkling2-nvfp4kv-writer-0.5.7",
+  "python": "/nix/store/df7svziz5wd7ivzg1rn0zb3rka09w4j9-python3-3.14.10-env/bin/python",
+  "tokens": {
+   "approx": false,
+   "chars_per_token": null,
+   "reason": ""
+  },
+  "host": {
+   "node": "esnixi",
+   "system": "Linux-7.3.3-x86_64-with-glibc2.44",
+   "python": "3.14.10",
+   "gpu": "NVIDIA GeForce RTX 5090, 620.70.06, 32607 MiB"
+  },
+  "prompt_hashes": {
+   "kld": {
+    "32768": "built at run time from the exact tokenizer",
+    "131072": "built at run time from the exact tokenizer",
+    "262144": "built at run time from the exact tokenizer"
+   }
+  },
+  "effort": "low",
+  "plan": {
+   "kld": {
+    "32768": 1,
+    "131072": 1,
+    "262144": 1
+   }
+  },
+  "signature": "8104796097d92cebac1e84e577152a59ee81f8f43f9c3427a5b1e915b6b56096"
+ },
+ "items": [],
+ "capacity_refused": [],
+ "kld": {
+  "32768": {
+   "status": "ok",
+   "rows_path": "/home/celes/inkling-evidence/nvfp4-accuracy/run/tf-mse/kld/rows-32768.txt",
+   "ids_path": "/home/celes/inkling-evidence/nvfp4-accuracy/run/tf-mse/kld/ids-32768.json",
+   "first": 29695,
+   "n_rows": 3072,
+   "ids_sha256": "5008d624679edda62eb7753828bdcc89eb4f8e531c0e653d37182b04e2b2fe2e",
+   "copy_rows": 1536
+  },
+  "131072": {
+   "status": "ok",
+   "rows_path": "/home/celes/inkling-evidence/nvfp4-accuracy/run/tf-mse/kld/rows-131072.txt",
+   "ids_path": "/home/celes/inkling-evidence/nvfp4-accuracy/run/tf-mse/kld/ids-131072.json",
+   "first": 127999,
+   "n_rows": 3072,
+   "ids_sha256": "85f01b4d142b63f0664d375f7f13c666984e8b08eb377263f8c4a0a036aaa815",
+   "copy_rows": 1536
+  },
+  "262144": {
+   "status": "ok",
+   "rows_path": "/home/celes/inkling-evidence/nvfp4-accuracy/run/tf-mse/kld/rows-262144.txt",
+   "ids_path": "/home/celes/inkling-evidence/nvfp4-accuracy/run/tf-mse/kld/ids-262144.json",
+   "first": 259071,
+   "n_rows": 3072,
+   "ids_sha256": "0b58392409a31ade38a0131cd2dd5ff3c83b3d5496be6c8f5e05168e618654fa",
+   "copy_rows": 1536
+  }
+ },
+ "complete": true,
+ "seconds": 121.37903785705566
+}

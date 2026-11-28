@@ -1,0 +1,6 @@
+inkling2-quality run plan: profile=full kv=fp8 seed=1234 max-context=267264
+token counter: exact
+  kld            32K x1, 128K x1, 256K x1  (raw engine, one stream per context)
+estimated wall time: 73 s (ESTIMATE from documented speeds, not a measurement)
+kld: engine KV pool 267264 positions (10249 MiB), one slot reaches 267264; streams longer than that are refused by the engine
+done in 123 s; results in /home/celes/inkling-evidence/nvfp4-accuracy/run/tf-fp8/results.json

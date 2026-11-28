@@ -1,0 +1,109 @@
+{
+ "profile": "full",
+ "capacity_refused": [],
+ "a_kv": "fp8",
+ "b_kv": "nvfp4",
+ "tests": {},
+ "gates": {
+  "G1": {
+   "n_items": 0,
+   "n_clusters": 0,
+   "delta_pp": NaN,
+   "lower": NaN,
+   "upper": NaN,
+   "reps": 10000,
+   "discordance": {
+    "n": 0,
+    "worse": 0,
+    "better": 0,
+    "discordant_frac": NaN
+   },
+   "binomial": {
+    "discordant": 0,
+    "worse": 0,
+    "better": 0,
+    "p_loss": 1.0,
+    "p_two_sided": 1.0
+   },
+   "gate": "n/a"
+  },
+  "G2": {},
+  "G3": {
+   "gate": "n/a"
+  },
+  "G4": {
+   "gate": "pass",
+   "contexts": {
+    "32768": {
+     "mean_kld": 0.006225714695299964,
+     "top1": 0.98828125,
+     "dnll": 0.004806695963541666,
+     "missing_ids": 271652,
+     "regions": {
+      "copy": {
+       "mean_kld": 0.0010669679048637434,
+       "top1": 0.9986979166666666
+      },
+      "unseen": {
+       "mean_kld": 0.011384461485736186,
+       "top1": 0.9778645833333334
+      }
+     }
+    },
+    "131072": {
+     "mean_kld": 0.005275304436081724,
+     "top1": 0.9899088541666666,
+     "dnll": 0.004421128906249999,
+     "missing_ids": 262298,
+     "regions": {
+      "copy": {
+       "mean_kld": 0.0010111993584218555,
+       "top1": 0.9973958333333334
+      },
+      "unseen": {
+       "mean_kld": 0.009539409513741593,
+       "top1": 0.982421875
+      }
+     }
+    },
+    "262144": {
+     "mean_kld": 0.009558564136092323,
+     "top1": 0.9908854166666666,
+     "dnll": 0.007750259440104165,
+     "missing_ids": 282818,
+     "regions": {
+      "copy": {
+       "mean_kld": 0.0054448111869274665,
+       "top1": 0.9973958333333334
+      },
+      "unseen": {
+       "mean_kld": 0.01367231708525718,
+       "top1": 0.984375
+      }
+     }
+    }
+   },
+   "growth": 1.5353360383360417
+  }
+ },
+ "truncation": {
+  "a": {
+   "total": 0,
+   "by_test": {}
+  },
+  "b": {
+   "total": 0,
+   "by_test": {}
+  },
+  "tests": {}
+ },
+ "validity": {
+  "items_in_G1": 0,
+  "min_items": 300,
+  "fp8_scores": {},
+  "noise_floor_reported": false,
+  "fp8_below_70pct": [],
+  "ok": false
+ },
+ "verdict": "INCONCLUSIVE"
+}

@@ -82,3 +82,19 @@ Not implemented. It requantizes the MXFP8 experts of layers 20 to 23 to NVFP4 (p
 - A GPU window: stopping and restarting `qwen27b.service` and holding `/run/arcane-gpu/5090.lock`.
 - Gates for the quality comparison (`quality.md`) and the 1M-context request.
 - A loader for the WhiskyAKM pure-NVFP4 GGUF, if that option is wanted.
+
+## GPU result, 2026-11-28 (`results/2026-11-28-ultra/`)
+Build `basalt-iq` / `-tests`. Parity: `inkling2_experts_iq_parity`, `inkling2_experts_parity`, `inkling2_kernels_parity`, `inkling2_kv_nvfp4_parity` all exit 0.
+
+Capacity at `--max-context 1048576`, IQ3_S pack: 28.37 GiB free at start, experts 8.88 GiB and dense 1.14 GiB on the GPU, KV pool 16,842 MiB, **1,048,576 positions with fp8 and with nvfp4 KV, all experts resident**. The pool reports the requested maximum for both, so the true ceiling is higher (about 1.07M fp8 and about 1.5M nvfp4 by the measured pool densities; estimate). No 1M request was run.
+
+| | official pack, nvfp4 KV | IQ3_S pack, nvfp4 KV |
+|---|---:|---:|
+| conv / struct / prose tok/s | 306 / 744 / 267 | 180 / 176 / 182 |
+| draft acceptance | 54.7 / 85.1 / 43.4% | none (no drafter in the pack) |
+| prefill 16K / 64K / 128K tok/s | 20,469 / 16,305 / 11,508 | 12,876 / 11,054 / 8,664 |
+| wikitext KLD mean vs BF16 base | 0.00665 | **0.04237** |
+| top-1 agreement | 96.43% | **91.45%** |
+| PPL | 7.0803 | 7.2849 (+3.1% vs base 7.0633) |
+
+Reading: IQ3_S reaches 1M with all experts on the card, but its KLD is 6.4x the native pack's and top-1 drops 5 pp. Our measured divergence is much larger than ISTA's published 99.2% benchmark retention suggests; the two measure different things, and this one measures the distribution change directly. Decode is slower mainly because the pack has no DSpark drafter (plain decode) and prefill is slower from the IQ dequant path. Not a default profile. If used at all, only for massive-context jobs, after the long-context quality suite and with a drafter added.

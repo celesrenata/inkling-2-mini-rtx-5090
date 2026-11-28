@@ -1,0 +1,249 @@
+decode IQ2_XXS  K=2304: 0 pairs differ  bitwise
+decode IQ2_XS   K=2304: 0 pairs differ  bitwise
+decode IQ3_XXS  K=2304: 0 pairs differ  bitwise
+decode IQ1_S    K=2304: 0 pairs differ  bitwise
+decode IQ3_S    K=2304: 0 pairs differ  bitwise
+decode IQ2_S    K=2304: 0 pairs differ  bitwise
+decode IQ4_NL   K=1152: 0 pairs differ  bitwise
+decode Q2_0     K=1152: 0 pairs differ  bitwise
+experts IQ1_S/Q2_0:  1 rows vs CPU               max abs 9.954e-05  max rel 7.387e-05  ok
+experts IQ1_S/Q2_0:  2 rows vs CPU               max abs 9.954e-05  max rel 7.387e-05  ok
+experts IQ1_S/Q2_0:  3 rows vs CPU               max abs 9.954e-05  max rel 6.636e-05  ok
+experts IQ1_S/Q2_0:  4 rows vs CPU               max abs 9.954e-05  max rel 6.074e-05  ok
+experts IQ1_S/Q2_0:  5 rows vs CPU               max abs 9.954e-05  max rel 6.074e-05  ok
+experts IQ1_S/Q2_0:  6 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0:  7 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0:  8 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0:  9 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0: 10 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0: 11 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0: 12 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0: 13 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0: 14 rows vs CPU               max abs 1.874e-04  max rel 1.143e-04  ok
+experts IQ1_S/Q2_0: 15 rows vs CPU               max abs 1.874e-04  max rel 1.112e-04  ok
+experts IQ1_S/Q2_0: 16 rows vs CPU               max abs 1.874e-04  max rel 1.112e-04  ok
+experts IQ1_S/Q2_0: 40 rows vs CPU               max abs 1.874e-04  max rel 9.476e-05  ok
+experts IQ1_S/Q2_0: rows 1..16 = the 40-row call bitwise
+experts IQ1_S/Q2_0: fin in the down = down + finish bitwise
+experts IQ1_S/Q2_0: vs native_expert_grouped (q8_1), reported only: max abs 2.029e-02 rel 1.242e-02
+experts IQ1_S/IQ4_NL:  1 rows vs CPU             max abs 5.274e-05  max rel 3.872e-05  ok
+experts IQ1_S/IQ4_NL:  2 rows vs CPU             max abs 5.274e-05  max rel 3.318e-05  ok
+experts IQ1_S/IQ4_NL:  3 rows vs CPU             max abs 5.274e-05  max rel 3.318e-05  ok
+experts IQ1_S/IQ4_NL:  4 rows vs CPU             max abs 5.274e-05  max rel 3.318e-05  ok
+experts IQ1_S/IQ4_NL:  5 rows vs CPU             max abs 5.823e-05  max rel 3.663e-05  ok
+experts IQ1_S/IQ4_NL:  6 rows vs CPU             max abs 5.823e-05  max rel 3.663e-05  ok
+experts IQ1_S/IQ4_NL:  7 rows vs CPU             max abs 5.823e-05  max rel 3.663e-05  ok
+experts IQ1_S/IQ4_NL:  8 rows vs CPU             max abs 5.823e-05  max rel 3.663e-05  ok
+experts IQ1_S/IQ4_NL:  9 rows vs CPU             max abs 1.124e-04  max rel 7.071e-05  ok
+experts IQ1_S/IQ4_NL: 10 rows vs CPU             max abs 1.124e-04  max rel 7.071e-05  ok
+experts IQ1_S/IQ4_NL: 11 rows vs CPU             max abs 1.124e-04  max rel 7.071e-05  ok
+experts IQ1_S/IQ4_NL: 12 rows vs CPU             max abs 1.124e-04  max rel 7.071e-05  ok
+experts IQ1_S/IQ4_NL: 13 rows vs CPU             max abs 1.288e-04  max rel 8.105e-05  ok
+experts IQ1_S/IQ4_NL: 14 rows vs CPU             max abs 1.288e-04  max rel 8.105e-05  ok
+experts IQ1_S/IQ4_NL: 15 rows vs CPU             max abs 1.288e-04  max rel 8.105e-05  ok
+experts IQ1_S/IQ4_NL: 16 rows vs CPU             max abs 1.288e-04  max rel 8.105e-05  ok
+experts IQ1_S/IQ4_NL: 40 rows vs CPU             max abs 1.288e-04  max rel 7.516e-05  ok
+experts IQ1_S/IQ4_NL: rows 1..16 = the 40-row call bitwise
+experts IQ1_S/IQ4_NL: fin in the down = down + finish bitwise
+experts IQ1_S/IQ4_NL: vs native_expert_grouped (q8_1), reported only: max abs 1.893e-02 rel 1.187e-02
+experts IQ2_XXS/Q2_0:  1 rows vs CPU             max abs 1.423e-05  max rel 9.840e-06  ok
+experts IQ2_XXS/Q2_0:  2 rows vs CPU             max abs 1.556e-05  max rel 1.054e-05  ok
+experts IQ2_XXS/Q2_0:  3 rows vs CPU             max abs 1.556e-05  max rel 1.054e-05  ok
+experts IQ2_XXS/Q2_0:  4 rows vs CPU             max abs 2.321e-05  max rel 1.571e-05  ok
+experts IQ2_XXS/Q2_0:  5 rows vs CPU             max abs 9.199e-05  max rel 5.631e-05  ok
+experts IQ2_XXS/Q2_0:  6 rows vs CPU             max abs 9.199e-05  max rel 5.631e-05  ok
+experts IQ2_XXS/Q2_0:  7 rows vs CPU             max abs 9.199e-05  max rel 5.496e-05  ok
+experts IQ2_XXS/Q2_0:  8 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0:  9 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 10 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 11 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 12 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 13 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 14 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 15 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 16 rows vs CPU             max abs 9.199e-05  max rel 5.450e-05  ok
+experts IQ2_XXS/Q2_0: 40 rows vs CPU             max abs 9.380e-05  max rel 5.557e-05  ok
+experts IQ2_XXS/Q2_0: rows 1..16 = the 40-row call bitwise
+experts IQ2_XXS/Q2_0: fin in the down = down + finish bitwise
+experts IQ2_XXS/Q2_0: vs native_expert_grouped (q8_1), reported only: max abs 2.125e-02 rel 1.440e-02
+experts IQ2_XXS/IQ4_NL:  1 rows vs CPU           max abs 2.179e-05  max rel 1.466e-05  ok
+experts IQ2_XXS/IQ4_NL:  2 rows vs CPU           max abs 3.298e-05  max rel 2.190e-05  ok
+experts IQ2_XXS/IQ4_NL:  3 rows vs CPU           max abs 5.453e-05  max rel 3.621e-05  ok
+experts IQ2_XXS/IQ4_NL:  4 rows vs CPU           max abs 5.453e-05  max rel 3.621e-05  ok
+experts IQ2_XXS/IQ4_NL:  5 rows vs CPU           max abs 5.453e-05  max rel 3.621e-05  ok
+experts IQ2_XXS/IQ4_NL:  6 rows vs CPU           max abs 5.453e-05  max rel 3.307e-05  ok
+experts IQ2_XXS/IQ4_NL:  7 rows vs CPU           max abs 5.453e-05  max rel 3.307e-05  ok
+experts IQ2_XXS/IQ4_NL:  8 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL:  9 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 10 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 11 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 12 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 13 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 14 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 15 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 16 rows vs CPU           max abs 1.046e-04  max rel 6.344e-05  ok
+experts IQ2_XXS/IQ4_NL: 40 rows vs CPU           max abs 1.438e-04  max rel 8.331e-05  ok
+experts IQ2_XXS/IQ4_NL: rows 1..16 = the 40-row call bitwise
+experts IQ2_XXS/IQ4_NL: fin in the down = down + finish bitwise
+experts IQ2_XXS/IQ4_NL: vs native_expert_grouped (q8_1), reported only: max abs 1.822e-02 rel 1.219e-02
+experts IQ2_S/IQ4_NL:  1 rows vs CPU             max abs 9.290e-05  max rel 6.109e-05  ok
+experts IQ2_S/IQ4_NL:  2 rows vs CPU             max abs 1.566e-04  max rel 1.030e-04  ok
+experts IQ2_S/IQ4_NL:  3 rows vs CPU             max abs 1.566e-04  max rel 1.030e-04  ok
+experts IQ2_S/IQ4_NL:  4 rows vs CPU             max abs 1.566e-04  max rel 1.030e-04  ok
+experts IQ2_S/IQ4_NL:  5 rows vs CPU             max abs 1.566e-04  max rel 1.030e-04  ok
+experts IQ2_S/IQ4_NL:  6 rows vs CPU             max abs 1.566e-04  max rel 9.032e-05  ok
+experts IQ2_S/IQ4_NL:  7 rows vs CPU             max abs 1.566e-04  max rel 9.032e-05  ok
+experts IQ2_S/IQ4_NL:  8 rows vs CPU             max abs 1.566e-04  max rel 9.032e-05  ok
+experts IQ2_S/IQ4_NL:  9 rows vs CPU             max abs 1.566e-04  max rel 8.802e-05  ok
+experts IQ2_S/IQ4_NL: 10 rows vs CPU             max abs 1.566e-04  max rel 8.802e-05  ok
+experts IQ2_S/IQ4_NL: 11 rows vs CPU             max abs 1.566e-04  max rel 8.802e-05  ok
+experts IQ2_S/IQ4_NL: 12 rows vs CPU             max abs 1.566e-04  max rel 8.802e-05  ok
+experts IQ2_S/IQ4_NL: 13 rows vs CPU             max abs 1.566e-04  max rel 8.802e-05  ok
+experts IQ2_S/IQ4_NL: 14 rows vs CPU             max abs 1.566e-04  max rel 8.127e-05  ok
+experts IQ2_S/IQ4_NL: 15 rows vs CPU             max abs 1.566e-04  max rel 8.127e-05  ok
+experts IQ2_S/IQ4_NL: 16 rows vs CPU             max abs 1.566e-04  max rel 8.127e-05  ok
+experts IQ2_S/IQ4_NL: 40 rows vs CPU             max abs 1.566e-04  max rel 8.127e-05  ok
+experts IQ2_S/IQ4_NL: rows 1..16 = the 40-row call bitwise
+experts IQ2_S/IQ4_NL: fin in the down = down + finish bitwise
+experts IQ2_S/IQ4_NL: vs native_expert_grouped (q8_1), reported only: max abs 1.964e-02 rel 1.287e-02
+experts IQ3_XXS/IQ4_NL:  1 rows vs CPU           max abs 2.821e-05  max rel 2.098e-05  ok
+experts IQ3_XXS/IQ4_NL:  2 rows vs CPU           max abs 5.527e-05  max rel 4.111e-05  ok
+experts IQ3_XXS/IQ4_NL:  3 rows vs CPU           max abs 6.438e-05  max rel 3.745e-05  ok
+experts IQ3_XXS/IQ4_NL:  4 rows vs CPU           max abs 6.438e-05  max rel 3.745e-05  ok
+experts IQ3_XXS/IQ4_NL:  5 rows vs CPU           max abs 7.406e-05  max rel 4.308e-05  ok
+experts IQ3_XXS/IQ4_NL:  6 rows vs CPU           max abs 7.406e-05  max rel 4.308e-05  ok
+experts IQ3_XXS/IQ4_NL:  7 rows vs CPU           max abs 7.406e-05  max rel 4.308e-05  ok
+experts IQ3_XXS/IQ4_NL:  8 rows vs CPU           max abs 7.406e-05  max rel 4.308e-05  ok
+experts IQ3_XXS/IQ4_NL:  9 rows vs CPU           max abs 1.071e-04  max rel 6.231e-05  ok
+experts IQ3_XXS/IQ4_NL: 10 rows vs CPU           max abs 1.071e-04  max rel 6.231e-05  ok
+experts IQ3_XXS/IQ4_NL: 11 rows vs CPU           max abs 1.071e-04  max rel 6.231e-05  ok
+experts IQ3_XXS/IQ4_NL: 12 rows vs CPU           max abs 1.140e-04  max rel 6.633e-05  ok
+experts IQ3_XXS/IQ4_NL: 13 rows vs CPU           max abs 1.140e-04  max rel 6.633e-05  ok
+experts IQ3_XXS/IQ4_NL: 14 rows vs CPU           max abs 1.140e-04  max rel 6.633e-05  ok
+experts IQ3_XXS/IQ4_NL: 15 rows vs CPU           max abs 1.140e-04  max rel 6.633e-05  ok
+experts IQ3_XXS/IQ4_NL: 16 rows vs CPU           max abs 1.140e-04  max rel 6.633e-05  ok
+experts IQ3_XXS/IQ4_NL: 40 rows vs CPU           max abs 1.140e-04  max rel 6.633e-05  ok
+experts IQ3_XXS/IQ4_NL: rows 1..16 = the 40-row call bitwise
+experts IQ3_XXS/IQ4_NL: fin in the down = down + finish bitwise
+experts IQ3_XXS/IQ4_NL: vs native_expert_grouped (q8_1), reported only: max abs 1.739e-02 rel 1.012e-02
+experts IQ3_S/IQ4_NL:  1 rows vs CPU             max abs 5.315e-05  max rel 3.348e-05  ok
+experts IQ3_S/IQ4_NL:  2 rows vs CPU             max abs 7.147e-05  max rel 4.502e-05  ok
+experts IQ3_S/IQ4_NL:  3 rows vs CPU             max abs 1.581e-04  max rel 9.960e-05  ok
+experts IQ3_S/IQ4_NL:  4 rows vs CPU             max abs 1.581e-04  max rel 9.960e-05  ok
+experts IQ3_S/IQ4_NL:  5 rows vs CPU             max abs 1.581e-04  max rel 9.960e-05  ok
+experts IQ3_S/IQ4_NL:  6 rows vs CPU             max abs 1.581e-04  max rel 9.960e-05  ok
+experts IQ3_S/IQ4_NL:  7 rows vs CPU             max abs 1.581e-04  max rel 9.960e-05  ok
+experts IQ3_S/IQ4_NL:  8 rows vs CPU             max abs 1.581e-04  max rel 9.960e-05  ok
+experts IQ3_S/IQ4_NL:  9 rows vs CPU             max abs 1.581e-04  max rel 9.960e-05  ok
+experts IQ3_S/IQ4_NL: 10 rows vs CPU             max abs 1.581e-04  max rel 9.928e-05  ok
+experts IQ3_S/IQ4_NL: 11 rows vs CPU             max abs 1.581e-04  max rel 9.928e-05  ok
+experts IQ3_S/IQ4_NL: 12 rows vs CPU             max abs 1.581e-04  max rel 9.458e-05  ok
+experts IQ3_S/IQ4_NL: 13 rows vs CPU             max abs 1.581e-04  max rel 9.458e-05  ok
+experts IQ3_S/IQ4_NL: 14 rows vs CPU             max abs 1.581e-04  max rel 9.458e-05  ok
+experts IQ3_S/IQ4_NL: 15 rows vs CPU             max abs 1.581e-04  max rel 9.458e-05  ok
+experts IQ3_S/IQ4_NL: 16 rows vs CPU             max abs 1.581e-04  max rel 9.458e-05  ok
+experts IQ3_S/IQ4_NL: 40 rows vs CPU             max abs 1.581e-04  max rel 9.095e-05  ok
+experts IQ3_S/IQ4_NL: rows 1..16 = the 40-row call bitwise
+experts IQ3_S/IQ4_NL: fin in the down = down + finish bitwise
+experts IQ3_S/IQ4_NL: vs native_expert_grouped (q8_1), reported only: max abs 1.830e-02 rel 1.149e-02
+experts IQ2_XS/IQ4_NL:  1 rows vs CPU            max abs 2.685e-05  max rel 1.926e-05  ok
+experts IQ2_XS/IQ4_NL:  2 rows vs CPU            max abs 2.685e-05  max rel 1.926e-05  ok
+experts IQ2_XS/IQ4_NL:  3 rows vs CPU            max abs 2.685e-05  max rel 1.880e-05  ok
+experts IQ2_XS/IQ4_NL:  4 rows vs CPU            max abs 2.685e-05  max rel 1.880e-05  ok
+experts IQ2_XS/IQ4_NL:  5 rows vs CPU            max abs 1.065e-04  max rel 5.691e-05  ok
+experts IQ2_XS/IQ4_NL:  6 rows vs CPU            max abs 1.065e-04  max rel 5.691e-05  ok
+experts IQ2_XS/IQ4_NL:  7 rows vs CPU            max abs 1.065e-04  max rel 5.691e-05  ok
+experts IQ2_XS/IQ4_NL:  8 rows vs CPU            max abs 1.065e-04  max rel 5.691e-05  ok
+experts IQ2_XS/IQ4_NL:  9 rows vs CPU            max abs 1.065e-04  max rel 5.691e-05  ok
+experts IQ2_XS/IQ4_NL: 10 rows vs CPU            max abs 1.065e-04  max rel 5.691e-05  ok
+experts IQ2_XS/IQ4_NL: 11 rows vs CPU            max abs 2.889e-04  max rel 1.545e-04  ok
+experts IQ2_XS/IQ4_NL: 12 rows vs CPU            max abs 2.889e-04  max rel 1.545e-04  ok
+experts IQ2_XS/IQ4_NL: 13 rows vs CPU            max abs 2.889e-04  max rel 1.545e-04  ok
+experts IQ2_XS/IQ4_NL: 14 rows vs CPU            max abs 2.889e-04  max rel 1.545e-04  ok
+experts IQ2_XS/IQ4_NL: 15 rows vs CPU            max abs 2.889e-04  max rel 1.545e-04  ok
+experts IQ2_XS/IQ4_NL: 16 rows vs CPU            max abs 2.889e-04  max rel 1.545e-04  ok
+experts IQ2_XS/IQ4_NL: 40 rows vs CPU            max abs 2.889e-04  max rel 1.545e-04  ok
+experts IQ2_XS/IQ4_NL: rows 1..16 = the 40-row call bitwise
+experts IQ2_XS/IQ4_NL: fin in the down = down + finish bitwise
+experts IQ2_XS/IQ4_NL: vs native_expert_grouped (q8_1), reported only: max abs 1.985e-02 rel 1.384e-02
+experts IQ2_XS/Q2_0:  1 rows vs CPU              max abs 9.691e-05  max rel 7.020e-05  ok
+experts IQ2_XS/Q2_0:  2 rows vs CPU              max abs 9.691e-05  max rel 7.020e-05  ok
+experts IQ2_XS/Q2_0:  3 rows vs CPU              max abs 1.020e-04  max rel 7.386e-05  ok
+experts IQ2_XS/Q2_0:  4 rows vs CPU              max abs 1.020e-04  max rel 7.386e-05  ok
+experts IQ2_XS/Q2_0:  5 rows vs CPU              max abs 1.020e-04  max rel 6.240e-05  ok
+experts IQ2_XS/Q2_0:  6 rows vs CPU              max abs 1.031e-04  max rel 6.307e-05  ok
+experts IQ2_XS/Q2_0:  7 rows vs CPU              max abs 1.031e-04  max rel 6.307e-05  ok
+experts IQ2_XS/Q2_0:  8 rows vs CPU              max abs 1.031e-04  max rel 6.307e-05  ok
+experts IQ2_XS/Q2_0:  9 rows vs CPU              max abs 1.031e-04  max rel 6.307e-05  ok
+experts IQ2_XS/Q2_0: 10 rows vs CPU              max abs 1.031e-04  max rel 6.307e-05  ok
+experts IQ2_XS/Q2_0: 11 rows vs CPU              max abs 1.031e-04  max rel 6.307e-05  ok
+experts IQ2_XS/Q2_0: 12 rows vs CPU              max abs 1.031e-04  max rel 5.696e-05  ok
+experts IQ2_XS/Q2_0: 13 rows vs CPU              max abs 1.031e-04  max rel 5.696e-05  ok
+experts IQ2_XS/Q2_0: 14 rows vs CPU              max abs 1.031e-04  max rel 5.696e-05  ok
+experts IQ2_XS/Q2_0: 15 rows vs CPU              max abs 1.031e-04  max rel 5.696e-05  ok
+experts IQ2_XS/Q2_0: 16 rows vs CPU              max abs 1.031e-04  max rel 5.696e-05  ok
+experts IQ2_XS/Q2_0: 40 rows vs CPU              max abs 1.031e-04  max rel 5.696e-05  ok
+experts IQ2_XS/Q2_0: rows 1..16 = the 40-row call bitwise
+experts IQ2_XS/Q2_0: fin in the down = down + finish bitwise
+experts IQ2_XS/Q2_0: vs native_expert_grouped (q8_1), reported only: max abs 1.750e-02 rel 1.266e-02
+experts IQ3_XXS/Q2_0:  1 rows vs CPU             max abs 5.031e-05  max rel 3.633e-05  ok
+experts IQ3_XXS/Q2_0:  2 rows vs CPU             max abs 9.655e-05  max rel 6.972e-05  ok
+experts IQ3_XXS/Q2_0:  3 rows vs CPU             max abs 9.655e-05  max rel 6.972e-05  ok
+experts IQ3_XXS/Q2_0:  4 rows vs CPU             max abs 9.655e-05  max rel 6.972e-05  ok
+experts IQ3_XXS/Q2_0:  5 rows vs CPU             max abs 9.655e-05  max rel 6.972e-05  ok
+experts IQ3_XXS/Q2_0:  6 rows vs CPU             max abs 9.655e-05  max rel 6.856e-05  ok
+experts IQ3_XXS/Q2_0:  7 rows vs CPU             max abs 9.655e-05  max rel 6.856e-05  ok
+experts IQ3_XXS/Q2_0:  8 rows vs CPU             max abs 9.655e-05  max rel 6.714e-05  ok
+experts IQ3_XXS/Q2_0:  9 rows vs CPU             max abs 9.655e-05  max rel 6.714e-05  ok
+experts IQ3_XXS/Q2_0: 10 rows vs CPU             max abs 9.655e-05  max rel 6.714e-05  ok
+experts IQ3_XXS/Q2_0: 11 rows vs CPU             max abs 9.655e-05  max rel 6.714e-05  ok
+experts IQ3_XXS/Q2_0: 12 rows vs CPU             max abs 9.655e-05  max rel 6.524e-05  ok
+experts IQ3_XXS/Q2_0: 13 rows vs CPU             max abs 9.655e-05  max rel 6.305e-05  ok
+experts IQ3_XXS/Q2_0: 14 rows vs CPU             max abs 9.655e-05  max rel 6.305e-05  ok
+experts IQ3_XXS/Q2_0: 15 rows vs CPU             max abs 9.655e-05  max rel 6.305e-05  ok
+experts IQ3_XXS/Q2_0: 16 rows vs CPU             max abs 9.655e-05  max rel 6.305e-05  ok
+experts IQ3_XXS/Q2_0: 40 rows vs CPU             max abs 1.122e-04  max rel 6.371e-05  ok
+experts IQ3_XXS/Q2_0: rows 1..16 = the 40-row call bitwise
+experts IQ3_XXS/Q2_0: fin in the down = down + finish bitwise
+experts IQ3_XXS/Q2_0: vs native_expert_grouped (q8_1), reported only: max abs 1.818e-02 rel 1.317e-02
+experts IQ3_S/Q2_0:  1 rows vs CPU               max abs 3.009e-05  max rel 2.440e-05  ok
+experts IQ3_S/Q2_0:  2 rows vs CPU               max abs 5.614e-05  max rel 4.159e-05  ok
+experts IQ3_S/Q2_0:  3 rows vs CPU               max abs 5.614e-05  max rel 3.983e-05  ok
+experts IQ3_S/Q2_0:  4 rows vs CPU               max abs 5.614e-05  max rel 3.983e-05  ok
+experts IQ3_S/Q2_0:  5 rows vs CPU               max abs 5.614e-05  max rel 3.983e-05  ok
+experts IQ3_S/Q2_0:  6 rows vs CPU               max abs 5.614e-05  max rel 3.983e-05  ok
+experts IQ3_S/Q2_0:  7 rows vs CPU               max abs 5.614e-05  max rel 3.983e-05  ok
+experts IQ3_S/Q2_0:  8 rows vs CPU               max abs 1.080e-04  max rel 7.660e-05  ok
+experts IQ3_S/Q2_0:  9 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 10 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 11 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 12 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 13 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 14 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 15 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 16 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: 40 rows vs CPU               max abs 1.080e-04  max rel 6.261e-05  ok
+experts IQ3_S/Q2_0: rows 1..16 = the 40-row call bitwise
+experts IQ3_S/Q2_0: fin in the down = down + finish bitwise
+experts IQ3_S/Q2_0: vs native_expert_grouped (q8_1), reported only: max abs 1.725e-02 rel 1.225e-02
+experts IQ2_S/Q2_0:  1 rows vs CPU               max abs 3.980e-05  max rel 3.024e-05  ok
+experts IQ2_S/Q2_0:  2 rows vs CPU               max abs 3.980e-05  max rel 3.024e-05  ok
+experts IQ2_S/Q2_0:  3 rows vs CPU               max abs 3.980e-05  max rel 2.604e-05  ok
+experts IQ2_S/Q2_0:  4 rows vs CPU               max abs 5.790e-05  max rel 3.788e-05  ok
+experts IQ2_S/Q2_0:  5 rows vs CPU               max abs 5.790e-05  max rel 3.788e-05  ok
+experts IQ2_S/Q2_0:  6 rows vs CPU               max abs 6.764e-05  max rel 4.426e-05  ok
+experts IQ2_S/Q2_0:  7 rows vs CPU               max abs 6.764e-05  max rel 4.426e-05  ok
+experts IQ2_S/Q2_0:  8 rows vs CPU               max abs 9.709e-05  max rel 6.353e-05  ok
+experts IQ2_S/Q2_0:  9 rows vs CPU               max abs 9.709e-05  max rel 6.353e-05  ok
+experts IQ2_S/Q2_0: 10 rows vs CPU               max abs 9.709e-05  max rel 6.353e-05  ok
+experts IQ2_S/Q2_0: 11 rows vs CPU               max abs 9.709e-05  max rel 6.353e-05  ok
+experts IQ2_S/Q2_0: 12 rows vs CPU               max abs 9.709e-05  max rel 6.353e-05  ok
+experts IQ2_S/Q2_0: 13 rows vs CPU               max abs 9.709e-05  max rel 5.835e-05  ok
+experts IQ2_S/Q2_0: 14 rows vs CPU               max abs 9.709e-05  max rel 5.835e-05  ok
+experts IQ2_S/Q2_0: 15 rows vs CPU               max abs 9.709e-05  max rel 5.835e-05  ok
+experts IQ2_S/Q2_0: 16 rows vs CPU               max abs 9.709e-05  max rel 5.835e-05  ok
+experts IQ2_S/Q2_0: 40 rows vs CPU               max abs 9.709e-05  max rel 5.818e-05  ok
+experts IQ2_S/Q2_0: rows 1..16 = the 40-row call bitwise
+experts IQ2_S/Q2_0: fin in the down = down + finish bitwise
+experts IQ2_S/Q2_0: vs native_expert_grouped (q8_1), reported only: max abs 1.754e-02 rel 1.149e-02
+PASSED (0 failures)

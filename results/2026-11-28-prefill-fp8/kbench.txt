@@ -1,0 +1,110 @@
+basalt inkling2: attention slices 63 (SMs 170, resident 2/3)
+basalt inkling2: INT8 MMA CUDA0 singleton/all plan=direct stages=0 shared=29888B resident=3 CTAs/SM slots=510
+basalt inkling2: INT8 MMA CUDA0 narrow/L2 plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 narrow/streaming plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 one-slab/L2 plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 one-slab/streaming plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 two-slab/L2 plan=ring stages=2 shared=41728B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 two-slab/streaming plan=ring stages=2 shared=41728B resident=2 CTAs/SM slots=340
+attention_prompt window fp16 vs CPU          max abs 6.556e-04  max rel 1.094e-03  ok
+  output hash dd00078ebba5e2f8
+  vs attention_decode (all 300 rows)         max abs 1.080e-03  max rel 5.817e-04  ok
+  attention_decode output hash 30110fffb530fea3
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt full fp16 vs CPU            max abs 3.906e-04  max rel 7.284e-04  ok
+  output hash 05bc21cde4150ade
+  vs attention_decode (all 300 rows)         max abs 8.624e-04  max rel 1.009e-03  ok
+  attention_decode output hash 2bb77ecbedd3befe
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt window e4m3 vs CPU          max abs 9.444e-04  max rel 1.045e-03  ok
+  output hash 140366a8ac1fd8b4
+  vs attention_decode (all 300 rows)         max abs 9.876e-04  max rel 5.131e-04  ok
+  attention_decode output hash acdd89573903f67b
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt full e4m3 vs CPU            max abs 8.415e-04  max rel 1.601e-03  ok
+  output hash d7cd4520b651a905
+  vs attention_decode (all 300 rows)         max abs 8.569e-04  max rel 1.155e-03  ok
+  attention_decode output hash 81e5eabc90c8de32
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt window int8 vs CPU          max abs 7.335e-04  max rel 9.357e-04  ok
+  output hash 7189513f86a3ceeb
+  vs attention_decode (all 300 rows)         max abs 1.280e-03  max rel 6.432e-04  ok
+  attention_decode output hash 3f3159f2089b3b01
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt full int8 vs CPU            max abs 5.575e-04  max rel 8.220e-04  ok
+  output hash 62fe336adb7acf2f
+  vs attention_decode (all 300 rows)         max abs 7.519e-04  max rel 1.094e-03  ok
+  attention_decode output hash 671a208c16b87611
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt window nvfp4 vs CPU         max abs 9.819e-04  max rel 1.522e-03  ok
+  output hash 0665238b2ad700b2
+  vs attention_decode (all 300 rows)         max abs 9.824e-04  max rel 1.226e-03  ok
+  attention_decode output hash 301d19be91eedfac
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt full nvfp4 vs CPU           max abs 3.842e-04  max rel 9.959e-04  ok
+  output hash 438e0bd2c1eba21c
+  vs attention_decode (all 300 rows)         max abs 6.446e-04  max rel 5.467e-04  ok
+  attention_decode output hash b86bb5f0b54bbd54
+  rows 37.. as a chunk of their own          bitwise
+attention_prompt 2048-row window fp16 (pos0=8192) vs CPU max abs 2.863e-04  max rel 6.076e-04  ok
+  vs attention_decode (all 2048 rows)        max abs 1.183e-03  max rel 6.551e-04  ok
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt 2048-row full fp16 (pos0=16384) vs CPU max abs 9.970e-05  max rel 1.071e-03  ok
+  vs attention_decode (all 2048 rows)        max abs 1.023e-03  max rel 1.620e-03  ok
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt 2048-row window e4m3 (pos0=8192) vs CPU max abs 5.601e-04  max rel 9.817e-04  ok
+  vs attention_decode (all 2048 rows)        max abs 1.285e-03  max rel 8.596e-04  ok
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt 2048-row full e4m3 (pos0=16384) vs CPU max abs 7.002e-05  max rel 5.844e-04  ok
+  vs attention_decode (all 2048 rows)        max abs 7.397e-04  max rel 1.297e-03  ok
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt 2048-row window int8 (pos0=8192) vs CPU max abs 5.205e-04  max rel 8.831e-04  ok
+  vs attention_decode (all 2048 rows)        max abs 1.299e-03  max rel 6.753e-04  ok
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt 2048-row full int8 (pos0=16384) vs CPU max abs 4.428e-05  max rel 7.189e-04  ok
+  vs attention_decode (all 2048 rows)        max abs 7.771e-04  max rel 9.644e-04  ok
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt 2048-row window nvfp4 (pos0=8192) vs CPU max abs 3.686e-04  max rel 6.941e-04  ok
+  vs attention_decode (all 2048 rows)        max abs 1.267e-03  max rel 6.683e-04  ok
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt 2048-row full nvfp4 (pos0=16384) vs CPU max abs 6.450e-05  max rel 5.793e-04  ok
+  vs attention_decode (all 2048 rows)        max abs 1.001e-03  max rel 1.432e-03  ok
+  rows 137.. as a chunk of their own         bitwise
+  attention_prompt window fp16, 2048 rows: 275 us (93.6 TFLOP/s of QK and PV)
+  attention_prompt full at 8K fp16, 2048 rows: 1546 us (150.0 TFLOP/s of QK and PV)
+  attention_prompt full at 32K fp16, 2048 rows: 5664 us (150.1 TFLOP/s of QK and PV)
+  attention_prompt full at 128K fp16, 2048 rows: 21701 us (153.2 TFLOP/s of QK and PV)
+  attention_prompt window e4m3, 2048 rows: 255 us (101.0 TFLOP/s of QK and PV)
+  attention_prompt full at 8K e4m3, 2048 rows: 1572 us (147.5 TFLOP/s of QK and PV)
+  attention_prompt full at 32K e4m3, 2048 rows: 5727 us (148.5 TFLOP/s of QK and PV)
+  attention_prompt full at 128K e4m3, 2048 rows: 22050 us (150.8 TFLOP/s of QK and PV)
+  attention_prompt window int8, 2048 rows: 254 us (101.3 TFLOP/s of QK and PV)
+  attention_prompt full at 8K int8, 2048 rows: 1622 us (143.0 TFLOP/s of QK and PV)
+  attention_prompt full at 32K int8, 2048 rows: 5923 us (143.6 TFLOP/s of QK and PV)
+  attention_prompt full at 128K int8, 2048 rows: 22627 us (146.9 TFLOP/s of QK and PV)
+  attention_prompt window nvfp4, 2048 rows: 287 us (89.9 TFLOP/s of QK and PV)
+  attention_prompt full at 8K nvfp4, 2048 rows: 1591 us (145.8 TFLOP/s of QK and PV)
+  attention_prompt full at 32K nvfp4, 2048 rows: 5913 us (143.8 TFLOP/s of QK and PV)
+  attention_prompt full at 128K nvfp4, 2048 rows: 22940 us (144.9 TFLOP/s of QK and PV)
+attention_prompt_fp8 e4m3 R=300 pos0=3000 vs CPU rel L2 2.672e-05 (limit 2e-03)  ok
+  vs attention_prompt_f16 (all 300 rows): rel L2 2.400e-02 (reported; synthetic bound 0.067)
+  rows 37.. as a chunk of their own          bitwise
+  window / INT8 / fp16 inputs return false          ok
+attention_prompt_fp8 e4m3 R=2048 pos0=32768 vs CPU rel L2 4.740e-05 (limit 2e-03)  ok
+  vs attention_prompt_f16 (all 2048 rows): rel L2 2.523e-02 (reported; synthetic bound 0.067)
+  rows 137.. as a chunk of their own         bitwise
+attention_prompt_fp8 nvfp4 R=300 pos0=3000 vs CPU rel L2 6.338e-05 (limit 2e-03)  ok
+  vs attention_prompt_f16 (all 300 rows): rel L2 3.360e-02 (reported; synthetic bound 0.269)
+  rows 37.. as a chunk of their own          bitwise
+  window / INT8 / fp16 inputs return false          ok
+attention_prompt_fp8 nvfp4 R=2048 pos0=32768 vs CPU rel L2 8.257e-05 (limit 2e-03)  ok
+  vs attention_prompt_f16 (all 2048 rows): rel L2 3.559e-02 (reported; synthetic bound 0.269)
+  rows 137.. as a chunk of their own         bitwise
+  attention_prompt full at 32K e4m3, 2048 rows: f16 5669 us (150.0 TFLOP/s), fp8 2677 us (317.7 TFLOP/s of QK and PV), 2.12x
+  attention_prompt full at 128K e4m3, 2048 rows: f16 21893 us (151.8 TFLOP/s), fp8 10179 us (326.6 TFLOP/s of QK and PV), 2.15x
+  attention_prompt full at 256K e4m3, 2048 rows: f16 43467 us (152.4 TFLOP/s), fp8 20253 us (327.0 TFLOP/s of QK and PV), 2.15x
+  attention_prompt full at 32K nvfp4, 2048 rows: f16 5986 us (142.1 TFLOP/s), fp8 2872 us (296.1 TFLOP/s of QK and PV), 2.08x
+  attention_prompt full at 128K nvfp4, 2048 rows: f16 22897 us (145.2 TFLOP/s), fp8 10956 us (303.4 TFLOP/s of QK and PV), 2.09x
+  attention_prompt full at 256K nvfp4, 2048 rows: f16 45505 us (145.5 TFLOP/s), fp8 21584 us (306.8 TFLOP/s of QK and PV), 2.11x
+inkling2_prompt_parity (attention): 0 failures
+exit=0

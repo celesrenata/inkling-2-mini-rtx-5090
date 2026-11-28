@@ -1,0 +1,109 @@
+{
+ "profile": "full",
+ "capacity_refused": [],
+ "a_kv": "fp8",
+ "b_kv": "nvfp4",
+ "tests": {},
+ "gates": {
+  "G1": {
+   "n_items": 0,
+   "n_clusters": 0,
+   "delta_pp": NaN,
+   "lower": NaN,
+   "upper": NaN,
+   "reps": 10000,
+   "discordance": {
+    "n": 0,
+    "worse": 0,
+    "better": 0,
+    "discordant_frac": NaN
+   },
+   "binomial": {
+    "discordant": 0,
+    "worse": 0,
+    "better": 0,
+    "p_loss": 1.0,
+    "p_two_sided": 1.0
+   },
+   "gate": "n/a"
+  },
+  "G2": {},
+  "G3": {
+   "gate": "n/a"
+  },
+  "G4": {
+   "gate": "FAIL",
+   "contexts": {
+    "32768": {
+     "mean_kld": 0.006359167778523131,
+     "top1": 0.98828125,
+     "dnll": 0.004029737955729165,
+     "missing_ids": 264514,
+     "regions": {
+      "copy": {
+       "mean_kld": 0.0007570137462708146,
+       "top1": 0.9986979166666666
+      },
+      "unseen": {
+       "mean_kld": 0.011961321810775449,
+       "top1": 0.9778645833333334
+      }
+     }
+    },
+    "131072": {
+     "mean_kld": 0.005086238271663132,
+     "top1": 0.9873046875,
+     "dnll": 0.004585116536458332,
+     "missing_ids": 254726,
+     "regions": {
+      "copy": {
+       "mean_kld": 0.0012851039478191976,
+       "top1": 0.9973958333333334
+      },
+      "unseen": {
+       "mean_kld": 0.008887372595507067,
+       "top1": 0.9772135416666666
+      }
+     }
+    },
+    "262144": {
+     "mean_kld": 0.010018089313666432,
+     "top1": 0.9886067708333334,
+     "dnll": 0.010429595377604168,
+     "missing_ids": 283018,
+     "regions": {
+      "copy": {
+       "mean_kld": 0.005731762001704273,
+       "top1": 0.9967447916666666
+      },
+      "unseen": {
+       "mean_kld": 0.014304416625628591,
+       "top1": 0.98046875
+      }
+     }
+    }
+   },
+   "growth": 1.5753774177024558
+  }
+ },
+ "truncation": {
+  "a": {
+   "total": 0,
+   "by_test": {}
+  },
+  "b": {
+   "total": 0,
+   "by_test": {}
+  },
+  "tests": {}
+ },
+ "validity": {
+  "items_in_G1": 0,
+  "min_items": 300,
+  "fp8_scores": {},
+  "noise_floor_reported": false,
+  "fp8_below_70pct": [],
+  "ok": false
+ },
+ "verdict": "FAIL"
+}

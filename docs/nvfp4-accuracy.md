@@ -149,3 +149,25 @@ Not decided here.
 4. **Thresholds.** Are the proposals in `What the offline tool decides` (5 % / 10 % / 50 %) acceptable?
 
 The GPU steps that produce the numbers are in `nvfp4-accuracy-run-plan.md`. **Nothing ran on a GPU** for patches 0010 and 0011 or this file.
+
+## GPU result, 2026-11-28 (`results/2026-11-28-nvfp4-writer/`)
+Build `basalt-nvfp4kv-writer` / `-tests` and `-kvdump`, `BASALT_NVFP4_READER=d1`. Parity: `--all-writers --extended` exit 0, all `mismatches=0`; default run hash-equal to d1. Dump: 32,769-token coding prompt, 1,078,186,205 bytes in `/home/celes/inkling-evidence/nvfp4-accuracy/dump32k` (host only; not in git). The offline CPU evaluation is still running on the host.
+
+Wikitext KLD (100 x 512) and teacher-forced KLD of NVFP4 against fp8 at depth:
+
+| Writer | wiki KLD | wiki top-1 | TF KLD 32K | 128K | 256K | G4 |
+|---|---:|---:|---:|---:|---:|---|
+| legacy (shipped) | 0.00665 | 96.43% | 0.00636 | 0.00509 | 0.01002 | fail by 0.00002 |
+| f6 | 0.00643 | 96.46% | 0.00623 | 0.00528 | 0.00956 | pass |
+| mse | 0.00640 | 96.47% | 0.00663 | 0.00546 | 0.01022 | fail |
+| mse+r16 | 0.20619 | 82.63% | 0.569 | 0.710 | 0.561 | fail |
+| mse+r0 | 0.24040 | 81.34% | | | | |
+| legacy+r0 | 0.24101 | 81.11% | | | | |
+| f6+r16 | 0.20900 | 82.48% | | | | |
+| fp8 reference | 0.00431 | 97.05% | 0 | 0 | 0 | |
+
+Findings:
+1. The 128-point Hadamard rotation of K is essential. Without it (r0) or with 16-point blocks (r16), KLD rises 30x to 0.2 and top-1 falls to 81 to 83%. Inkling's keys have outlier channels that one 16-value scale cannot cover.
+2. Scale selection gives only small gains. `f6` lowers wikitext KLD by 3% and 256K teacher-forced KLD by 5% (0.01002 to 0.00956), enough to pass G4. `mse` helps short context and hurts long context.
+3. Neither closes the gap to fp8 (0.00431). The remaining error needs either more bits where they matter (the offline report will rank k8v4, sidecar and fp16-scale formats on the real dump) or a rotation of V as well.
+Recommendation pending the offline report: make `f6` the NVFP4 writer default (it is free in bytes and speed and passes G4).
