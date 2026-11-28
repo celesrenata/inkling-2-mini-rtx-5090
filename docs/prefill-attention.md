@@ -105,7 +105,7 @@ Key counts 4,096, 32,768 and 262,144 were all run (none skipped).
 | nvfp4 | 262144 | 6 | fp4qk | 4.135488e-01 | 9.098992e+00 | 3.732759e+00 | 7.442124e-01 | 1.374228e+01 | 1.353335e+01 |
 
 ### Reading
-- **Default vs the same-cache reference (a):** `rel_l2` is 0.033 to 0.067 for the fp8 cache and 0.067 to 0.269 for the nvfp4 cache. `max_row_rel` reaches 0.47 (fp8) and 2.35 (nvfp4) on single (row, head) vectors whose output is near zero. The stop rule of the task (default above 5% on any synthetic case) **is exceeded**; see "Stop rule".
+- **Default vs the same-cache reference (a):** `rel_l2` is 0.033 to 0.067 for the fp8 cache and 0.067 to 0.269 for the nvfp4 cache. `max_row_rel` reaches 0.47 (fp8) and 2.35 (nvfp4) on single (row, head) vectors whose output is near zero. The stop rule of the task (default above 5% on any synthetic case) **was exceeded**; see "Stop rule".
 - **Default vs unquantized fp16 (b) against the cache format alone:** the ratio `rel_l2_b(default) / rel_l2_b(kv_format_only)` is 1.00 to 1.11 for fp8 and 0.99 to 1.09 for nvfp4. On this data the FP8 attention arithmetic adds at most about 11% to the error the KV format already causes.
 - **`l` rounded vs unrounded:** `rel_l2_a` of `l_unrounded` is 0.986 to 1.003 times the default (fp8) and 0.997 to 1.001 (nvfp4). Far below the 20% needed to switch.
 - **Q scale:** `q_ue8m0x32` is 1.06 to 1.47 times worse than the per-row fp32 scale on the fp8 cache and 0.98 to 1.14 on nvfp4. Per-row stays.
@@ -127,6 +127,133 @@ Chunk invariance stays bitwise (`same_bits`), as for the f16 kernel; the emulati
 
 ### Selftest coverage
 `--selftest` checks: E4M3 value table, saturation, subnormal step and ties to even; E2M1 thresholds and ties; NVFP4 round trip of representable rows and zero rows; Hadamard involution; emulation equals fp64 to 1e-6 for E4M3 inputs with P rounding off (8.8e-8 measured); bit-identical output across chunk splits and row orders; the dump loader on a tiny generated dump; and the fragment-layout emulator, which pushes random E4M3 tiles through the `m16n8k32` A/B/C register layout of Qwen `mma.cuh:39-41` with V^T keys permuted `{2tq, 2tq+1, 8+2tq, 9+2tq, +16}` and requires PV to equal `P @ V` bit for bit in fp32 (it prints `layout: pv permutation ok`, and fails if the permutation is dropped).
+
+### Extra synthetic profiles (nonzero-mean V, sink-heavy)
+Added after the stop-rule answer. Command: `proto.py --sweep-extra --out results/2026-11-28-prefill-fp8-proto-extra` (about 80 s; 4,096 and 32,768 keys only, 262,144 not run). Profile `vmean`: V gets a per-channel mean of about 2 sigma. Profile `sink`: sink logit raised by 3 std. Same metrics as above; variant names carry the profile prefix. Still synthetic.
+
+Default variant, `rel_l2_a` range over the 6 cases per cache:
+
+| profile | cache | rel_l2_a | cases above 5% | max_row_rel_a | rel_l2_b / kv_format_only |
+|---|---|---|---|---|---|
+| vmean | fp8 | 0.0002 to 0.0161 | 0 of 6 | 0.097 | 1.02 to 1.07 |
+| vmean | nvfp4 | 0.0017 to 0.0537 | 2 of 6 | 0.336 | 1.01 to 1.13 |
+| sink | fp8 | 0.0355 to 0.0624 | 2 of 6 | 1.128 | 1.02 to 1.05 |
+| sink | nvfp4 | 0.0666 to 0.1726 | 6 of 6 | 10.950 | 1.03 to 1.33 |
+
+With nonzero-mean V the fp8 error falls by 1 to 2 orders, which supports the zero-mean cancellation explanation. The sink-heavy profile does not shrink the error: the sink shrinks the output norm, so relative error stays high, and the nvfp4 cache has single vectors with a relative error above 1. Real data decides; the gate for the kernel is parity with the emulator (see run plan), not these levels.
+
+Full rows:
+
+| cache | keys | std | variant | rel_l2 a | maxabs/rms a | max_row_rel a | rel_l2 b | maxabs/rms b | max_row_rel b |
+|---|---|---|---|---|---|---|---|---|---|
+| fp8 | 4096 | 1 | vmean/kv_format_only | - | - | - | 1.917642e-03 | 6.745576e-02 | 2.948753e-02 |
+| fp8 | 4096 | 1 | vmean/default | 7.131466e-04 | 3.975824e-02 | 1.482787e-02 | 2.020179e-03 | 7.122284e-02 | 3.108894e-02 |
+| fp8 | 4096 | 1 | vmean/q_ue8m0x32 | 8.183827e-04 | 3.429744e-02 | 1.255557e-02 | 2.141913e-03 | 8.503233e-02 | 3.554771e-02 |
+| fp8 | 4096 | 1 | vmean/l_unrounded | 1.188633e-03 | 4.096514e-02 | 1.473060e-02 | 2.434850e-03 | 7.182129e-02 | 3.115193e-02 |
+| fp8 | 4096 | 3 | vmean/kv_format_only | - | - | - | 1.976209e-02 | 7.649649e-01 | 1.408307e-01 |
+| fp8 | 4096 | 3 | vmean/default | 5.975739e-03 | 1.137799e-01 | 3.351539e-02 | 2.046206e-02 | 7.493083e-01 | 1.456681e-01 |
+| fp8 | 4096 | 3 | vmean/q_ue8m0x32 | 6.942805e-03 | 1.998452e-01 | 3.908145e-02 | 2.058521e-02 | 7.578936e-01 | 1.518572e-01 |
+| fp8 | 4096 | 3 | vmean/l_unrounded | 6.604133e-03 | 1.222338e-01 | 3.430384e-02 | 2.068002e-02 | 7.551771e-01 | 1.456459e-01 |
+| fp8 | 4096 | 6 | vmean/kv_format_only | - | - | - | 4.413893e-02 | 1.169938e+00 | 3.536208e-01 |
+| fp8 | 4096 | 6 | vmean/default | 1.544395e-02 | 3.955779e-01 | 9.427526e-02 | 4.712487e-02 | 1.154808e+00 | 3.582413e-01 |
+| fp8 | 4096 | 6 | vmean/q_ue8m0x32 | 1.584013e-02 | 4.756363e-01 | 9.924174e-02 | 4.675424e-02 | 1.645569e+00 | 3.645413e-01 |
+| fp8 | 4096 | 6 | vmean/l_unrounded | 1.590054e-02 | 3.960777e-01 | 9.427789e-02 | 4.727231e-02 | 1.154173e+00 | 3.582160e-01 |
+| nvfp4 | 4096 | 1 | vmean/kv_format_only | - | - | - | 8.705235e-03 | 2.053736e-01 | 6.819011e-02 |
+| nvfp4 | 4096 | 1 | vmean/default | 2.800839e-03 | 1.283251e-01 | 3.347033e-02 | 9.642819e-03 | 2.231289e-01 | 7.197508e-02 |
+| nvfp4 | 4096 | 1 | vmean/q_ue8m0x32 | 2.806264e-03 | 9.470276e-02 | 2.658936e-02 | 9.671675e-03 | 2.572017e-01 | 8.068315e-02 |
+| nvfp4 | 4096 | 1 | vmean/l_unrounded | 3.271035e-03 | 1.340540e-01 | 3.352088e-02 | 1.012966e-02 | 2.225560e-01 | 7.193848e-02 |
+| nvfp4 | 4096 | 1 | vmean/fp4qk | 5.188326e-03 | 3.408170e-01 | 1.146144e-01 | 1.087471e-02 | 4.635893e-01 | 1.604279e-01 |
+| nvfp4 | 4096 | 3 | vmean/kv_format_only | - | - | - | 5.134130e-02 | 1.147066e+00 | 3.059126e-01 |
+| nvfp4 | 4096 | 3 | vmean/default | 1.749080e-02 | 6.619217e-01 | 1.814310e-01 | 5.421735e-02 | 1.303564e+00 | 3.673112e-01 |
+| nvfp4 | 4096 | 3 | vmean/q_ue8m0x32 | 1.736907e-02 | 3.795459e-01 | 1.372368e-01 | 5.393204e-02 | 1.239508e+00 | 3.734366e-01 |
+| nvfp4 | 4096 | 3 | vmean/l_unrounded | 1.774165e-02 | 6.540485e-01 | 1.806497e-01 | 5.432543e-02 | 1.299430e+00 | 3.672361e-01 |
+| nvfp4 | 4096 | 3 | vmean/fp4qk | 4.144406e-02 | 1.614185e+00 | 4.537067e-01 | 6.622026e-02 | 1.790805e+00 | 5.144672e-01 |
+| nvfp4 | 4096 | 6 | vmean/kv_format_only | - | - | - | 1.604865e-01 | 3.592592e+00 | 5.757637e-01 |
+| nvfp4 | 4096 | 6 | vmean/default | 5.099434e-02 | 1.632411e+00 | 3.359945e-01 | 1.645207e-01 | 3.378984e+00 | 5.715888e-01 |
+| nvfp4 | 4096 | 6 | vmean/q_ue8m0x32 | 5.031149e-02 | 1.702939e+00 | 3.463510e-01 | 1.643007e-01 | 3.485068e+00 | 5.759856e-01 |
+| nvfp4 | 4096 | 6 | vmean/l_unrounded | 5.112276e-02 | 1.633921e+00 | 3.361818e-01 | 1.645450e-01 | 3.377654e+00 | 5.717768e-01 |
+| nvfp4 | 4096 | 6 | vmean/fp4qk | 8.473690e-02 | 2.013845e+00 | 6.352839e-01 | 1.730660e-01 | 3.504520e+00 | 1.012232e+00 |
+| fp8 | 32768 | 1 | vmean/kv_format_only | - | - | - | 9.294191e-04 | 2.353168e-02 | 2.417294e-02 |
+| fp8 | 32768 | 1 | vmean/default | 2.080428e-04 | 1.274101e-02 | 2.823592e-03 | 9.482627e-04 | 2.263584e-02 | 2.403531e-02 |
+| fp8 | 32768 | 1 | vmean/q_ue8m0x32 | 2.610936e-04 | 1.322209e-02 | 1.510472e-02 | 9.908524e-04 | 3.534060e-02 | 3.912177e-02 |
+| fp8 | 32768 | 1 | vmean/l_unrounded | 8.008184e-04 | 1.363641e-02 | 3.064866e-03 | 1.596200e-03 | 2.617130e-02 | 2.412913e-02 |
+| fp8 | 32768 | 3 | vmean/kv_format_only | - | - | - | 2.388859e-02 | 9.917415e-01 | 1.879441e-01 |
+| fp8 | 32768 | 3 | vmean/default | 5.381510e-03 | 1.738530e-01 | 3.350333e-02 | 2.470789e-02 | 1.014399e+00 | 1.922095e-01 |
+| fp8 | 32768 | 3 | vmean/q_ue8m0x32 | 6.216858e-03 | 2.239630e-01 | 4.221653e-02 | 2.489246e-02 | 1.013804e+00 | 1.923352e-01 |
+| fp8 | 32768 | 3 | vmean/l_unrounded | 5.880250e-03 | 1.764822e-01 | 3.514531e-02 | 2.480530e-02 | 1.025019e+00 | 1.914612e-01 |
+| fp8 | 32768 | 6 | vmean/kv_format_only | - | - | - | 5.283044e-02 | 1.588161e+00 | 3.216719e-01 |
+| fp8 | 32768 | 6 | vmean/default | 1.614732e-02 | 5.605489e-01 | 9.701174e-02 | 5.551388e-02 | 1.395222e+00 | 3.245652e-01 |
+| fp8 | 32768 | 6 | vmean/q_ue8m0x32 | 1.776360e-02 | 5.869529e-01 | 1.092110e-01 | 5.683654e-02 | 1.591199e+00 | 3.236523e-01 |
+| fp8 | 32768 | 6 | vmean/l_unrounded | 1.659369e-02 | 5.473620e-01 | 9.668793e-02 | 5.563498e-02 | 1.395804e+00 | 3.245654e-01 |
+| nvfp4 | 32768 | 1 | vmean/kv_format_only | - | - | - | 7.013603e-03 | 6.500870e-02 | 1.808611e-02 |
+| nvfp4 | 32768 | 1 | vmean/default | 1.740404e-03 | 2.435751e-02 | 6.182647e-03 | 7.928014e-03 | 6.238024e-02 | 1.842558e-02 |
+| nvfp4 | 32768 | 1 | vmean/q_ue8m0x32 | 1.742108e-03 | 2.088900e-02 | 6.575704e-03 | 7.929469e-03 | 6.334770e-02 | 2.356682e-02 |
+| nvfp4 | 32768 | 1 | vmean/l_unrounded | 2.290735e-03 | 2.803801e-02 | 6.900585e-03 | 8.529618e-03 | 6.314153e-02 | 1.950732e-02 |
+| nvfp4 | 32768 | 1 | vmean/fp4qk | 1.882322e-03 | 3.080010e-02 | 1.923681e-02 | 7.965054e-03 | 6.519317e-02 | 3.385243e-02 |
+| nvfp4 | 32768 | 3 | vmean/kv_format_only | - | - | - | 6.365546e-02 | 1.975007e+00 | 4.245785e-01 |
+| nvfp4 | 32768 | 3 | vmean/default | 2.031088e-02 | 6.117080e-01 | 1.895703e-01 | 6.631974e-02 | 1.982580e+00 | 4.321782e-01 |
+| nvfp4 | 32768 | 3 | vmean/q_ue8m0x32 | 2.055761e-02 | 6.597227e-01 | 1.883321e-01 | 6.648314e-02 | 1.985244e+00 | 4.227495e-01 |
+| nvfp4 | 32768 | 3 | vmean/l_unrounded | 2.052419e-02 | 6.172076e-01 | 1.894649e-01 | 6.637487e-02 | 1.982480e+00 | 4.320204e-01 |
+| nvfp4 | 32768 | 3 | vmean/fp4qk | 4.258849e-02 | 1.745540e+00 | 4.419661e-01 | 7.432640e-02 | 2.625302e+00 | 4.920578e-01 |
+| nvfp4 | 32768 | 6 | vmean/kv_format_only | - | - | - | 1.786121e-01 | 4.300534e+00 | 6.296478e-01 |
+| nvfp4 | 32768 | 6 | vmean/default | 5.365160e-02 | 1.599655e+00 | 2.210522e-01 | 1.804902e-01 | 4.292910e+00 | 6.591305e-01 |
+| nvfp4 | 32768 | 6 | vmean/q_ue8m0x32 | 5.595055e-02 | 1.768222e+00 | 2.440042e-01 | 1.793645e-01 | 4.291541e+00 | 6.595089e-01 |
+| nvfp4 | 32768 | 6 | vmean/l_unrounded | 5.374621e-02 | 1.601203e+00 | 2.213323e-01 | 1.804871e-01 | 4.292919e+00 | 6.591456e-01 |
+| nvfp4 | 32768 | 6 | vmean/fp4qk | 1.061878e-01 | 3.177399e+00 | 4.875190e-01 | 1.940820e-01 | 4.672403e+00 | 6.158834e-01 |
+| fp8 | 4096 | 1 | sink/kv_format_only | - | - | - | 1.238360e-01 | 7.646544e+00 | 3.093725e-01 |
+| fp8 | 4096 | 1 | sink/default | 3.554516e-02 | 1.897133e+00 | 1.412022e-01 | 1.271874e-01 | 7.914368e+00 | 3.012509e-01 |
+| fp8 | 4096 | 1 | sink/q_ue8m0x32 | 5.072112e-02 | 1.914139e+00 | 1.682415e-01 | 1.339402e-01 | 7.898852e+00 | 3.687647e-01 |
+| fp8 | 4096 | 1 | sink/l_unrounded | 3.585540e-02 | 1.908050e+00 | 1.420122e-01 | 1.267733e-01 | 7.834592e+00 | 2.988095e-01 |
+| fp8 | 4096 | 3 | sink/kv_format_only | - | - | - | 1.597388e-01 | 4.704369e+00 | 7.755337e-01 |
+| fp8 | 4096 | 3 | sink/default | 4.320231e-02 | 1.319114e+00 | 3.047590e-01 | 1.642586e-01 | 5.014391e+00 | 8.392516e-01 |
+| fp8 | 4096 | 3 | sink/q_ue8m0x32 | 5.317864e-02 | 1.609388e+00 | 2.891358e-01 | 1.669643e-01 | 4.533603e+00 | 7.332463e-01 |
+| fp8 | 4096 | 3 | sink/l_unrounded | 4.314637e-02 | 1.332590e+00 | 3.035027e-01 | 1.643056e-01 | 5.016766e+00 | 8.395594e-01 |
+| fp8 | 4096 | 6 | sink/kv_format_only | - | - | - | 1.687379e-01 | 4.287082e+00 | 1.220336e+00 |
+| fp8 | 4096 | 6 | sink/default | 5.999511e-02 | 1.517142e+00 | 1.127733e+00 | 1.769092e-01 | 4.324316e+00 | 1.764605e+00 |
+| fp8 | 4096 | 6 | sink/q_ue8m0x32 | 6.677844e-02 | 1.798961e+00 | 1.179913e+00 | 1.818970e-01 | 4.283872e+00 | 1.480617e+00 |
+| fp8 | 4096 | 6 | sink/l_unrounded | 5.991706e-02 | 1.498679e+00 | 1.127733e+00 | 1.768479e-01 | 4.307906e+00 | 1.764604e+00 |
+| nvfp4 | 4096 | 1 | sink/kv_format_only | - | - | - | 1.850104e-01 | 6.180326e+00 | 7.947808e-01 |
+| nvfp4 | 4096 | 1 | sink/default | 6.656244e-02 | 2.681131e+00 | 1.737463e-01 | 1.979620e-01 | 6.999348e+00 | 9.097980e-01 |
+| nvfp4 | 4096 | 1 | sink/q_ue8m0x32 | 6.893053e-02 | 2.886125e+00 | 1.776732e-01 | 1.949515e-01 | 5.383888e+00 | 8.504801e-01 |
+| nvfp4 | 4096 | 1 | sink/l_unrounded | 6.646756e-02 | 2.692819e+00 | 1.728907e-01 | 1.977049e-01 | 6.959731e+00 | 9.091256e-01 |
+| nvfp4 | 4096 | 1 | sink/fp4qk | 1.417239e-01 | 5.162840e+00 | 5.969469e-01 | 2.350443e-01 | 8.294329e+00 | 8.691061e-01 |
+| nvfp4 | 4096 | 3 | sink/kv_format_only | - | - | - | 4.242544e-01 | 1.214574e+01 | 6.801220e+00 |
+| nvfp4 | 4096 | 3 | sink/default | 1.271684e-01 | 4.853918e+00 | 7.852342e-01 | 4.380187e-01 | 1.397468e+01 | 5.512955e+00 |
+| nvfp4 | 4096 | 3 | sink/q_ue8m0x32 | 1.304551e-01 | 5.634821e+00 | 9.973944e-01 | 4.332719e-01 | 1.388086e+01 | 5.846799e+00 |
+| nvfp4 | 4096 | 3 | sink/l_unrounded | 1.273387e-01 | 4.855276e+00 | 7.834657e-01 | 4.378172e-01 | 1.397010e+01 | 5.511782e+00 |
+| nvfp4 | 4096 | 3 | sink/fp4qk | 2.219736e-01 | 1.024907e+01 | 3.175686e+00 | 4.591690e-01 | 1.108560e+01 | 6.625107e+00 |
+| nvfp4 | 4096 | 6 | sink/kv_format_only | - | - | - | 4.532644e-01 | 1.157789e+01 | 3.819308e+03 |
+| nvfp4 | 4096 | 6 | sink/default | 1.574360e-01 | 5.001573e+00 | 1.095001e+01 | 4.675754e-01 | 1.140192e+01 | 1.178662e+04 |
+| nvfp4 | 4096 | 6 | sink/q_ue8m0x32 | 1.600814e-01 | 4.418833e+00 | 2.377268e+00 | 4.685877e-01 | 1.150400e+01 | 5.859237e+02 |
+| nvfp4 | 4096 | 6 | sink/l_unrounded | 1.574359e-01 | 4.989820e+00 | 1.095000e+01 | 4.673747e-01 | 1.140187e+01 | 1.178661e+04 |
+| nvfp4 | 4096 | 6 | sink/fp4qk | 4.064766e-01 | 1.023864e+01 | 4.742833e+03 | 5.931293e-01 | 1.397836e+01 | 1.552281e+04 |
+| fp8 | 32768 | 1 | sink/kv_format_only | - | - | - | 1.985508e-01 | 1.696653e+01 | 3.737954e-01 |
+| fp8 | 32768 | 1 | sink/default | 4.930560e-02 | 3.375465e+00 | 2.063925e-01 | 2.084839e-01 | 1.575084e+01 | 4.489874e-01 |
+| fp8 | 32768 | 1 | sink/q_ue8m0x32 | 8.310577e-02 | 6.706217e+00 | 1.903224e-01 | 1.908326e-01 | 1.640709e+01 | 4.543126e-01 |
+| fp8 | 32768 | 1 | sink/l_unrounded | 4.921345e-02 | 3.366589e+00 | 2.058452e-01 | 2.083638e-01 | 1.575412e+01 | 4.483572e-01 |
+| fp8 | 32768 | 3 | sink/kv_format_only | - | - | - | 2.709673e-01 | 1.319014e+01 | 8.528190e-01 |
+| fp8 | 32768 | 3 | sink/default | 4.714549e-02 | 1.427426e+00 | 2.663498e-01 | 2.775872e-01 | 1.313019e+01 | 8.390587e-01 |
+| fp8 | 32768 | 3 | sink/q_ue8m0x32 | 6.028237e-02 | 1.621810e+00 | 3.423874e-01 | 2.757808e-01 | 1.317653e+01 | 8.400400e-01 |
+| fp8 | 32768 | 3 | sink/l_unrounded | 4.738015e-02 | 1.404756e+00 | 2.676041e-01 | 2.772335e-01 | 1.314620e+01 | 8.400727e-01 |
+| fp8 | 32768 | 6 | sink/kv_format_only | - | - | - | 2.269552e-01 | 6.692040e+00 | 1.162765e+00 |
+| fp8 | 32768 | 6 | sink/default | 6.238899e-02 | 1.077498e+00 | 7.179767e-01 | 2.369817e-01 | 6.943741e+00 | 1.909715e+00 |
+| fp8 | 32768 | 6 | sink/q_ue8m0x32 | 7.224179e-02 | 2.172337e+00 | 1.228595e+00 | 2.359937e-01 | 6.234806e+00 | 2.101270e+00 |
+| fp8 | 32768 | 6 | sink/l_unrounded | 6.233934e-02 | 1.078329e+00 | 7.179549e-01 | 2.371358e-01 | 6.946104e+00 | 1.909523e+00 |
+| nvfp4 | 32768 | 1 | sink/kv_format_only | - | - | - | 4.465014e-01 | 4.788624e+01 | 4.767949e+00 |
+| nvfp4 | 32768 | 1 | sink/default | 1.725811e-01 | 1.719997e+01 | 6.144040e-01 | 5.938265e-01 | 6.737083e+01 | 3.969318e+00 |
+| nvfp4 | 32768 | 1 | sink/q_ue8m0x32 | 2.120478e-01 | 2.267053e+01 | 4.778812e-01 | 6.384399e-01 | 7.356803e+01 | 4.361996e+00 |
+| nvfp4 | 32768 | 1 | sink/l_unrounded | 1.723134e-01 | 1.716363e+01 | 6.136450e-01 | 5.934393e-01 | 6.732967e+01 | 3.966861e+00 |
+| nvfp4 | 32768 | 1 | sink/fp4qk | 1.978420e-01 | 1.156944e+01 | 1.988114e+00 | 5.743206e-01 | 6.092621e+01 | 8.126930e+00 |
+| nvfp4 | 32768 | 3 | sink/kv_format_only | - | - | - | 4.209238e-01 | 9.097782e+00 | 2.246332e+01 |
+| nvfp4 | 32768 | 3 | sink/default | 1.612865e-01 | 4.007483e+00 | 1.986372e+00 | 4.544619e-01 | 9.369206e+00 | 2.893939e+01 |
+| nvfp4 | 32768 | 3 | sink/q_ue8m0x32 | 1.625843e-01 | 4.302468e+00 | 1.958981e+00 | 4.470810e-01 | 9.334781e+00 | 2.445134e+01 |
+| nvfp4 | 32768 | 3 | sink/l_unrounded | 1.609205e-01 | 4.010047e+00 | 1.977629e+00 | 4.538254e-01 | 9.319954e+00 | 2.892762e+01 |
+| nvfp4 | 32768 | 3 | sink/fp4qk | 2.437171e-01 | 6.351907e+00 | 4.077603e+00 | 4.776840e-01 | 7.914393e+00 | 2.203185e+01 |
+| nvfp4 | 32768 | 6 | sink/kv_format_only | - | - | - | 4.959706e-01 | 1.409219e+01 | 4.434836e+01 |
+| nvfp4 | 32768 | 6 | sink/default | 1.556049e-01 | 3.965791e+00 | 1.085907e+00 | 5.129715e-01 | 1.416660e+01 | 4.440410e+01 |
+| nvfp4 | 32768 | 6 | sink/q_ue8m0x32 | 1.572675e-01 | 3.611971e+00 | 3.200145e+00 | 5.108744e-01 | 1.416554e+01 | 1.871565e+02 |
+| nvfp4 | 32768 | 6 | sink/l_unrounded | 1.556052e-01 | 3.950566e+00 | 1.088183e+00 | 5.129133e-01 | 1.417522e+01 | 4.440371e+01 |
+| nvfp4 | 32768 | 6 | sink/fp4qk | 3.505010e-01 | 7.192972e+00 | 7.734905e+00 | 5.845330e-01 | 1.478294e+01 | 2.426034e+02 |
 
 ### Stop rule
 The task says: if the default variant's error against the same-cache reference exceeds 5% on any synthetic case, stop and ask before the CUDA work. It does (table above). The CUDA stage was not started before the owner decided.

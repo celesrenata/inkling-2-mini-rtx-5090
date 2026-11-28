@@ -6,6 +6,7 @@ variant with an NVFP4 QK, and measures the error against an fp64 reference.  Dat
 
   proto.py --selftest
   proto.py --sweep --out DIR [--max-keys N] [--heads N]
+  proto.py --sweep-extra --out DIR
   proto.py --table RESULTS_DIR
   proto.py --dump DIR [--visits 0,1] [--out DIR]      (dump format of tools/nvfp4-accuracy/nvfp4_eval.py on branch nvfp4-accuracy)
 
@@ -38,6 +39,7 @@ SCALE = F32(0.08838834764831845)  # 1/sqrt(128)
 SCALE_FLOOR = F32(6.0 * 2.0 ** -9)
 E2M1_VALUES = np.array([0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0], dtype=F64)
 SEED = 20261201
+PROFILES = ["base", "vmean", "sink"]
 
 
 # ---------------------------------------------------------------- number formats
@@ -235,13 +237,15 @@ def attn_fp8_emulated(q, pos, r, table, sink, cache, n_keys, q_mode="row", l_mod
 
 
 # ---------------------------------------------------------------- synthetic data
-def synth_head(rng, n_keys, hscale):
+def synth_head(rng, n_keys, hscale, vmean=False):
     """One KV head: heavy-tailed channels (lognormal channel scale plus a few outlier channels), head scale spread."""
     ch = np.exp(rng.normal(0.0, 0.8, HEAD_DIM))
     ch[rng.choice(HEAD_DIM, 3, replace=False)] *= 8.0
     k = (rng.standard_normal((n_keys, HEAD_DIM)) * ch * hscale).astype(F32)
     cv = np.exp(rng.normal(0.0, 0.3, HEAD_DIM))
     v = (rng.standard_normal((n_keys, HEAD_DIM)) * cv * hscale).astype(F32)
+    if vmean:   # profile 'vmean': a per-channel mean of about 2 sigma, so near-uniform attention does not average V to zero
+        v += (rng.normal(2.0, 1.0, HEAD_DIM) * cv * hscale).astype(F32)
     return f16_round(k), f16_round(v)
 
 
@@ -251,10 +255,10 @@ def synth_queries(rng, n_rows):
     return (rng.standard_normal((n_rows, HEADS, HEAD_DIM)) * ch).astype(F32)
 
 
-def synth_case(n_keys, n_rows, std, seed=SEED):
+def synth_case(n_keys, n_rows, std, seed=SEED, profile="base"):
     """Deterministic synthetic inputs. Q is scaled per head so the logit std (q.k/sqrt(128)) over a key sample equals `std`.
     Returns a dict with q [R,24,128], pos [R], r [R,24,16], table [16,1024], sink [24], and a K/V generator per KV head."""
-    rng = np.random.default_rng([seed, n_keys, int(std * 10)])
+    rng = np.random.default_rng([seed, n_keys, int(std * 10)] if profile == "base" else [seed, n_keys, int(std * 10), 1 + PROFILES.index(profile)])
     n_rows = min(n_rows, n_keys)
     pos = np.arange(n_keys - n_rows, n_keys)
     q = synth_queries(rng, n_rows)
@@ -263,9 +267,11 @@ def synth_case(n_keys, n_rows, std, seed=SEED):
     table = (rng.normal(0.0, 0.5, (REL, 1)) * np.exp(-d / 256.0)[None, :] * np.cos(d[None, :] * rng.uniform(0.01, 0.2, (REL, 1)))).astype(F32)
     r = (rng.normal(0.0, 0.2, (n_rows, HEADS, REL))).astype(F32)
     sink = (rng.normal(0.0, 1.0, HEADS) * std).astype(F32)
+    if profile == "sink":   # sink logit about 3 std above the typical key logit: the sink takes a large share of the softmax
+        sink = (sink + 3.0 * std).astype(F32)
     head_seeds = [int(x) for x in rng.integers(0, 2 ** 31, KV_HEADS)]
     case = dict(n_keys=n_keys, n_rows=n_rows, std=std, q=q, pos=pos, r=r, table=table, sink=sink,
-                hscales=hscales, head_seeds=head_seeds)
+                hscales=hscales, head_seeds=head_seeds, vmean=profile == "vmean")
     # normalise Q so the logit std is `std` for every head, measured on a fixed key sample
     for g in range(KV_HEADS):
         k, _ = synth_kv(case, g)
@@ -279,7 +285,7 @@ def synth_case(n_keys, n_rows, std, seed=SEED):
 
 def synth_kv(case, g):
     rng = np.random.default_rng(case["head_seeds"][g])
-    return synth_head(rng, case["n_keys"], case["hscales"][g])
+    return synth_head(rng, case["n_keys"], case["hscales"][g], case.get("vmean", False))
 
 
 def case_inputs(case, g, rot):
@@ -335,9 +341,9 @@ VARIANTS = [
 ]
 
 
-def run_case(kind, n_keys, std, n_rows=64, heads=KV_HEADS, cache_mode=None):
+def run_case(kind, n_keys, std, n_rows=64, heads=KV_HEADS, profile="base"):
     """All variants on one (cache, keys, std) case. Returns rows (dicts) for the CSV."""
-    case = synth_case(n_keys, n_rows, std)
+    case = synth_case(n_keys, n_rows, std, profile=profile)
     R = case["n_rows"]
     shape = (R, heads * GROUP, HEAD_DIM)
     outs = {name: np.zeros(shape, dtype=F32) for name, _ in VARIANTS}
@@ -361,6 +367,8 @@ def run_case(kind, n_keys, std, n_rows=64, heads=KV_HEADS, cache_mode=None):
     entries = [("kv_format_only", ref_a)] + [(n, outs[n]) for n, o in VARIANTS if not (o["qk"] == "fp4qk" and kind != "nvfp4")]
     for name, out in entries:
         row = dict(cache=kind, n_keys=n_keys, std=std, rows=R, variant=name)
+        if profile != "base":
+            row["variant"] = "%s/%s" % (profile, name)
         if name != "kv_format_only":
             for tag, ref in (("a", ref_a), ("b", ref_b)):
                 mt = metrics(out[:, sel], ref[:, sel])
@@ -420,6 +428,20 @@ def markdown_table(directory):
     out = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     out += ["| " + " | ".join(r[c] if r[c] else "-" for c in cols) + " |" for r in rows]
     return "\n".join(out)
+
+
+def sweep_extra(out, heads, key_counts=(4096, 32768), stds=(1, 3, 6)):
+    """Profiles 'vmean' (nonzero-mean V) and 'sink' (sink-heavy) next to the base data; variant names get a profile/ prefix."""
+    rows = []
+    for prof in PROFILES[1:]:
+        for n in key_counts:
+            for kind in ("fp8", "nvfp4"):
+                for std in stds:
+                    rows += run_case(kind, n, std, heads=heads, profile=prof)
+                    print("done profile=%s cache=%s keys=%d std=%g" % (prof, kind, n, std), file=sys.stderr, flush=True)
+    write_results(rows, out, dict(profiles=PROFILES[1:], kv_heads_simulated=heads, sampled_rows=64,
+                                  not_run_key_counts=[262144], metrics="as the base sweep"))
+    return rows
 
 
 def dump_run(path, visits, out, quiet=False):
@@ -620,6 +642,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--sweep", action="store_true")
+    ap.add_argument("--sweep-extra", action="store_true", help="vmean and sink profiles (4096 and 32768 keys) into --out")
     ap.add_argument("--dump", metavar="DIR")
     ap.add_argument("--table", metavar="DIR", help="print the summary.csv in DIR as a markdown table")
     ap.add_argument("--visits", default="0")
@@ -638,6 +661,10 @@ def main():
         if not a.out:
             ap.error("--sweep needs --out")
         sweep(a.out, a.max_keys, a.heads)
+    elif a.sweep_extra:
+        if not a.out:
+            ap.error("--sweep-extra needs --out")
+        sweep_extra(a.out, a.heads)
     elif a.table:
         print(markdown_table(a.table))
     elif a.dump:
