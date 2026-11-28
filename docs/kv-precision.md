@@ -72,3 +72,21 @@ Kernel-alone time, one full-attention layer, 8 rows, nvfp4, microseconds (3 runs
 | fp8 reference | | 665 / 664 / 689 |
 
 Reading: patch B with 2 stages is 17% faster than the PR #702 reader and about 11% faster than fp8 at 262K. The decode change alone (A) is within noise. Three stages is much slower (one block per SM). C does not beat B2 here. The goal of about 300 us per layer (int8-class efficiency) is not reached: b2 is at 590 us, about 570 GB/s. The remaining cost is not explained; the host has no `ncu` or `nsys`. The bench's deepest NVFP4 depth is 262,144, so nothing here covers 524K.
+
+## Nsight Compute profile of the NVFP4 reader at depth 262,144 (`results/2026-11-27-ncu/`)
+Tool: nsight_compute 2026.3.1.2 from nixpkgs (store path `06y381q4...`). Profile of `inkling2_kv_nvfp4_parity --bench`, kernel launch ordinal 2029+ (the 262,144-depth, 8-row launch), `--set full`. ncu locks clocks, so durations are higher than in the unprofiled bench (795 us legacy, 662 us b2 vs 713 and 590).
+
+| | legacy `<0,32,64,1,0>` | b2 `<0,32,64,1,2>` |
+|---|---:|---:|
+| Duration under ncu | 795 us | 662 us |
+| DRAM throughput | 26.9% | 32.5% (574 GB/s) |
+| Registers per thread | 143 | 180 |
+| Dynamic shared per block | 0 | 18.4 KB |
+| Block limit by registers | 3 | 2 |
+| Theoretical / achieved occupancy | 16.7% / 16.0% | 16.7% / 16.6% |
+| Issued warp per scheduler | 0.29 | 0.29 |
+| Executed IPC (active) | 1.14 | 1.14 |
+| Warp cycles per issued instruction | 6.7 | 6.9 |
+| L2 hit rate | 19% | 39% |
+
+The reader is not bandwidth-bound and not latency-bound on one stall alone. For b2, about 31% of stall cycles are fixed-latency ALU dependencies and about 30% are MIO scoreboard waits (shared-memory / `ldmatrix` traffic); the rest is spread. The grid is 512 blocks of 128 threads and only 2 blocks fit per SM, so 8 warps per SM are active: too few to hide latency, and DRAM stays at one third of peak. Patch B lowered time by raising L2 hits and hiding some load latency but raised registers from 143 to 180, which keeps residency at 2 blocks per SM. The path to int8-class throughput is lower register use and more resident warps (or more independent work per warp), plus fewer ALU instructions per byte, not deeper staging.
