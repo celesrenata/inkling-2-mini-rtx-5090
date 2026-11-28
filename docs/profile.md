@@ -27,3 +27,14 @@ Experts are about 56% of the window. The per-visit glue kernels are short (9 to 
 2. Decode: routed experts (about 56%), then per-visit glue kernels (about 25%), then dense Q8, then attention.
 3. Full-attention decode is no longer the main decode cost after reader d1, even at 262K (about 23% of the window).
 Whether the expert kernels are near the bandwidth limit needs the bytes they read per window (unique experts per layer per window); not measured yet.
+
+## Decode kernels under Nsight Compute (2026-11-28, `results/2026-11-28-ncu-decode/`)
+32K random-token prompt, d1, nvfp4 KV, 6 decode launches each (ncu fixes clocks, so durations are a little longer than in nsys). `dram__bytes_read` is not available on this driver; DRAM throughput is the percent-of-peak counter.
+
+| Kernel | Duration | DRAM % of peak | SM % | Warps active | Regs |
+|---|---:|---:|---:|---:|---:|
+| `gate_up_kernel<40,2304,Cfg<..8,64,3>>`, grid 2,592 | 66 to 82 us | 63 to 66% | 14 to 15% | 34% | 82 |
+| `down_kernel<40,1152,Cfg<..8,64,3>>`, grid 2,592 | 44 us | 58% | 14% | 35% | 83 |
+| `attn_combine_kernel`, grid 768 | 7.3 to 10.5 us | 14 to 36% | 3 to 5% | 12 to 14% | 78 |
+
+Reading: the expert kernels are memory-bound and already at about 60 to 66% of DRAM peak, so a better W4A16 kernel can gain at most about a quarter of expert time (to about 85%), about 1.3 ms of a 9.4 ms window (estimate). W4A4 changes compute, not bytes, and would not help at 8 rows. `attn_combine` is a latency-bound small kernel; its cost is launch and dependency overhead, which fusion removes and a faster combine does not. The 262K combine profile captured nothing (launch-skip beyond the decode launches) and the routing dump failed (`--dump-routing` is not a flag of this CLI), so unique experts per window are still unmeasured.
