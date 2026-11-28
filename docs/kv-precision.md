@@ -54,3 +54,21 @@ Time per call at depth 262,144, in microseconds, runs 1/2/3. GB/s is the bench's
 | nvfp4 | 691 / 689 / 731 | about 470 | 0.34 GB per layer at 262K |
 
 Times at 131,072 are about half. Times scale linearly with depth, so there is no 32K to 131K flatness in the kernel itself. Eight layers at 262K give about 5.4 ms (fp8) and 5.6 ms (nvfp4), which matches the in-engine increase of 4.4 and 4.8 ms. The in-engine cost is kernel time, not hidden overlap. The int8 reader reads more bytes than nvfp4 and finishes in 77% of the time, so the NVFP4 reader is the slow part, not the format. An NVFP4 reader that reached int8's 1100 GB/s would take about 300 us per layer, 2.3x faster than now.
+
+## NVFP4 reader patches A, B, C on the GPU (`results/2026-11-27-nvfp4-reader/`)
+Build: `basalt-nvfp4kv-readerC-tests` (all modes in one binary, selected by `BASALT_NVFP4_READER`), baseline `basalt-nvfp4kv-tests`. Same machine state as the earlier runs (SM clock 2842 MHz, 342 W, 56 C after).
+
+Correctness: parity exit 0 in all five modes. The decode self-test reports 68,157,440 words, 0 mismatches. The `hash=` of every case is identical in `a`, `b2`, `b3` and `c` compared with `legacy`, so the output bits are the same. `finite`, `invariant`, `launch_bound` all 1.
+
+Kernel-alone time, one full-attention layer, 8 rows, nvfp4, microseconds (3 runs each):
+
+| Mode | 131,072 | 262,144 |
+|---|---|---|
+| legacy (PR #702) | 368 / 369 / 346 | 715 / 710 / 714 |
+| a (prmt decode) | 358 / 336 / 378 | 694 / 686 / 708 |
+| b2 (cp.async, 2 stages) | 293 / 291 / 323 | 590 / 590 / 592 |
+| b3 (3 stages) | 516 / 514 / 512 | 990 / 1000 / 1008 |
+| c (KH=32 variant on the half_kv launch) | 331 / 333 / 331 | 599 / 622 / 592 |
+| fp8 reference | | 665 / 664 / 689 |
+
+Reading: patch B with 2 stages is 17% faster than the PR #702 reader and about 11% faster than fp8 at 262K. The decode change alone (A) is within noise. Three stages is much slower (one block per SM). C does not beat B2 here. The goal of about 300 us per layer (int8-class efficiency) is not reached: b2 is at 590 us, about 570 GB/s. The remaining cost is not explained; the host has no `ncu` or `nsys`. The bench's deepest NVFP4 depth is 262,144, so nothing here covers 524K.
