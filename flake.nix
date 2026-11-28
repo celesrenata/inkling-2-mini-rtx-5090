@@ -29,6 +29,9 @@
       # expert-tune block: patches-expert/ (BASALT_XT_TUNE variants of the routed-expert decode kernels) applies on top of patches/0001..0006
       expertSeries = lib.sort (a: b: a < b) (map (n: ./patches-expert + "/${n}")
         (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches-expert))));
+
+      # an explicit subset by 4-digit prefix: patchPick ["0001" "0006" "0010"] is those patches only (0010 and 0011 apply on 0001..0006, not on 0007..0009)
+      patchPick = names: lib.filter (p: lib.elem (builtins.substring 0 4 (baseNameOf p)) names) series;
       basaltPkg = mk { };
       basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
       wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
@@ -72,6 +75,13 @@
         # expert-tune block: 0001..0006 plus patches-expert/ (no GPU run yet; BASALT_XT_TUNE unset runs the original kernels)
         basalt-expert = mk { patches = patchSet "0006" ++ expertSeries; pname = "basalt-inkling2-expert"; };
         basalt-expert-tests = mk { patches = patchSet "0006" ++ expertSeries; withTests = true; pname = "basalt-inkling2-expert-tests"; };
+
+        # patch 0010 on 0001..0006 (reader d1 stays the default): BASALT_KV_DUMP=<dir> dumps pre-quantisation K, V and sampled Q of a prefill; BASALT_KV_DUMP_Q=from=<p>,every=<n>
+        basalt-nvfp4kv-kvdump = mk { patches = patchPick [ "0001" "0002" "0003" "0004" "0005" "0006" "0010" ]; pname = "basalt-inkling2-nvfp4kv-kvdump"; };
+        basalt-nvfp4kv-kvdump-tests = mk { patches = patchPick [ "0001" "0002" "0003" "0004" "0005" "0006" "0010" ]; withTests = true; pname = "basalt-inkling2-nvfp4kv-kvdump-tests"; };
+        # patches 0010 and 0011 on 0001..0006: BASALT_NVFP4_WRITER=legacy|f6|mse[+r128|+r16|+r0] (unset = the shipped writer) and the kv dump
+        basalt-nvfp4kv-writer = mk { patches = patchPick [ "0001" "0002" "0003" "0004" "0005" "0006" "0010" "0011" ]; pname = "basalt-inkling2-nvfp4kv-writer"; };
+        basalt-nvfp4kv-writer-tests = mk { patches = patchPick [ "0001" "0002" "0003" "0004" "0005" "0006" "0010" "0011" ]; withTests = true; pname = "basalt-inkling2-nvfp4kv-writer-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
