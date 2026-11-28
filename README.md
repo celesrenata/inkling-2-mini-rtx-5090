@@ -39,6 +39,7 @@ This repo is on GitHub (`celesrenata/inkling-2-mini-rtx-5090`) and is meant to b
 | `docs/integration.md`, `docs/nix-flakes-refactored-integration.patch` | The flake input and wrapper module for `nix-flakes-refactored`, as a patch to apply by hand |
 | `patches/` | PR #702 (`--kv nvfp4`) rebased onto the pin, with conflict notes. Not GPU-tested |
 | `flake.nix`, `nix/` | Pinned Basalt build, `inkling2-*` wrappers, `services.inkling2-rtx` module skeleton, flake checks |
+| `docs/decode-fusion.md`, `docs/decode-fusion-run-plan.md` | Decode glue-kernel fusion (`BASALT_INK_FUSE`, patch 0201): dependency analysis, bit-exactness argument, estimates, and the GPU A/B plan. Not run on a GPU |
 | `docs/next-steps.md` | What needs GPU access, what needs user authorization, and a first NVFP4 attention KV design sketch |
 
 ## Upstream sources (read-only reviewed)
