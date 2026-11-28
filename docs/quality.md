@@ -101,3 +101,32 @@ Builds: pinned `basalt` (fp8) and `basalt-nvfp4kv` (legacy reader; d1 is bit-ide
 | Noise floor | fp8 rerun KLD 0.00000, top-1 100% at every depth | the engine is deterministic, so every G4 difference is from NVFP4 |
 
 What it says: on these tests NVFP4 shows no loss on contradiction, tool calls, code edits or retention, and no measurable loss on needle retrieval. Crossfile shows a possible small loss (about 2 to 4 pp) that is not significant. Teacher-forced divergence is about 1.5x the short-context wikitext value and lands on the pre-registered 0.0100 limit at 256K. The FAIL comes from the pre-registered bounds and the G4 edge, not from a large measured loss. More items (to tighten G1/G2) would decide it either way; the margins stay as fixed.
+
+## Quality runs, 2026-11-28 (`results/2026-11-28-quality-q3/`)
+Full profile, seed 1234, `--max-context 267264`, 404 gated items, `BASALT_NVFP4_READER=d1`. The engine is deterministic (fp8 rerun floor KLD 0 at every depth), so every difference is caused by the change under test.
+
+### FP8 prompt attention (`BASALT_PROMPT_ATTN=fp8` vs `f16`, same build `basalt-prefill`, `--kv nvfp4`)
+Printed verdict: **FAIL**, from G2 codeedit only.
+
+| Gate | Result |
+|---|---|
+| G1 composite | +2.72 pp, lower bound -0.26: pass |
+| G2 needle / crossfile / contradiction / toolcall | +7.03 / +2.50 / 0 / 0 pp: pass |
+| G2 codeedit | -4.17 pp (1 item worse of 24, 0 better), lower -12.50: FAIL |
+| G3 | pass |
+| G4 teacher-forced KLD vs f16 prompt attention | 0.00875 / 0.00829 / 0.00488 / 0.00776 at 32K / 64K / 128K / 256K; top-1 98.6 to 99.0%; growth 0.89x: pass |
+
+The single codeedit loss is a reply that hit the token cap (excluding truncated replies, codeedit is 100% vs 100%). FP8 also had fewer truncated replies overall (11 vs 20), which is where the needle gain comes from. No measured loss; the FAIL is one truncated reply against a 24-item test.
+
+### NVFP4 KV with writer `f6` vs fp8 KV
+Printed verdict: **FAIL**, on bounds.
+
+| Gate | Result |
+|---|---|
+| G1 composite | -0.74 pp, lower bound -5.54 (need >= -5.0): FAIL by 0.54 pp |
+| G2 needle | 0.00 pp, 9 worse / 9 better, lower -13.28: FAIL on width |
+| G2 crossfile | -2.50 pp, lower -6.67: pass |
+| G2 contradiction / toolcall / codeedit, G3 | identical: pass |
+| G4 | 0.00623 / 0.00797 / 0.00528 / 0.00956; top-1 98.6 to 99.1%: pass |
+
+Compared with the legacy writer (G1 -1.49 pp, bound -7.83; G4 fail at 256K), `f6` moves every number the right way and passes G4. Excluding truncated replies, needle and crossfile are identical to fp8 (99.0% and 98.2%). The remaining FAIL is the width of the bound on 404 items, not a measured loss.
