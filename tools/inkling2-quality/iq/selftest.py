@@ -244,7 +244,7 @@ class CoreTests(unittest.TestCase):
 
 GROUPS = {"core": [CoreTests]}
 # later groups register their test modules here; a missing module means the group is not implemented yet
-OPTIONAL_GROUPS = {"t1-4": "iq.tests.selftest_t14", "t5-7": "iq.tests.selftest_t57", "e2e": "iq.selftest_e2e"}
+OPTIONAL_GROUPS = {"t1-4": "iq.tests.selftest_t14", "t5-7": "iq.tests.selftest_t57", "e2e": "iq.selftest_e2e", "fix": "iq.tests.selftest_fix"}
 
 
 def _suite(name: str) -> unittest.TestSuite:
@@ -262,7 +262,7 @@ def main(only: str | None) -> int:
     suite = unittest.TestSuite()
     for n in names:
         if n not in GROUPS and n not in OPTIONAL_GROUPS:
-            print(f"unknown group {n!r}; groups: core,t1-4,t5-7,e2e", file=sys.stderr)
+            print(f"unknown group {n!r}; groups: core,t1-4,t5-7,e2e,fix", file=sys.stderr)
             return 2
         try:
             suite.addTests(_suite(n))

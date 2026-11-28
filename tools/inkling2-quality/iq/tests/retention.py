@@ -7,7 +7,7 @@ from .. import rng as rngmod
 from .common import corpus, make_case, text_of
 
 NAME = "retention"
-MAX_TOKENS = 2048
+MAX_TOKENS = 6144
 TURNS = 6
 BANNED = ["basically", "actually", "essentially", "literally", "obviously"]
 RULES = ("prefix", "suffix", "banned")

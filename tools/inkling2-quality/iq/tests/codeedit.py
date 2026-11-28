@@ -18,7 +18,7 @@ from .. import rng as rngmod
 from .common import corpus, insert_blocks, make_case, text_of
 
 NAME = "codeedit"
-MAX_TOKENS = 4096
+MAX_TOKENS = 8192
 TIMEOUT = 20
 HERE = Path(__file__).resolve().parent.parent.parent / "codeedit"
 HEADER = "from __future__ import annotations\n\n"

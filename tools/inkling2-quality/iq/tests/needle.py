@@ -6,7 +6,7 @@ from .. import rng as rngmod
 from .common import corpus, insert_blocks, make_case, text_of, word_re
 
 NAME = "needle"
-MAX_TOKENS = 2048
+MAX_TOKENS = 6144
 PAIRS = [("amber", "ambre"), ("basalt", "bazalt"), ("cobalt", "colbat"), ("dune", "dunes"), ("ember", "embir"),
          ("fjord", "fjorde"), ("garnet", "granet"), ("harbor", "harbour"), ("indigo", "indiga"),
          ("juniper", "junipar"), ("krypton", "kripton"), ("lagoon", "lagoom"), ("marble", "marbel"),

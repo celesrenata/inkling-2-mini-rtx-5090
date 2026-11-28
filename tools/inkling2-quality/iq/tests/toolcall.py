@@ -11,7 +11,7 @@ from .. import rng as rngmod
 from .common import corpus, make_case
 
 NAME = "toolcall"
-MAX_TOKENS = 2048
+MAX_TOKENS = 6144
 
 
 def _fn(name, desc, props, required):
