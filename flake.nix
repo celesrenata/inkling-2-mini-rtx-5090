@@ -26,6 +26,9 @@
       # ultra-context block: patches-ultra/ (ISTA GSQ-RCO GGUF loading, PR #750 + #799) applies on top of patches/0001..0006
       ultraSeries = lib.sort (a: b: a < b) (map (n: ./patches-ultra + "/${n}")
         (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches-ultra))));
+      # expert-tune block: patches-expert/ (BASALT_XT_TUNE variants of the routed-expert decode kernels) applies on top of patches/0001..0006
+      expertSeries = lib.sort (a: b: a < b) (map (n: ./patches-expert + "/${n}")
+        (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches-expert))));
       basaltPkg = mk { };
       basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
       wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
@@ -65,6 +68,9 @@
         # ultra-context block: 0001..0006 plus patches-ultra/ (no GPU run yet)
         basalt-ultra = mk { patches = patchSet "0006" ++ ultraSeries; pname = "basalt-inkling2-ultra"; };
         basalt-ultra-tests = mk { patches = patchSet "0006" ++ ultraSeries; withTests = true; pname = "basalt-inkling2-ultra-tests"; };
+        # expert-tune block: 0001..0006 plus patches-expert/ (no GPU run yet; BASALT_XT_TUNE unset runs the original kernels)
+        basalt-expert = mk { patches = patchSet "0006" ++ expertSeries; pname = "basalt-inkling2-expert"; };
+        basalt-expert-tests = mk { patches = patchSet "0006" ++ expertSeries; withTests = true; pname = "basalt-inkling2-expert-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
