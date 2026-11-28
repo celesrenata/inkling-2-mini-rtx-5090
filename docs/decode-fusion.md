@@ -222,3 +222,24 @@ Bit 4 deviations from the plan, recorded by FEAT-002: (1) the tail runs only whe
 `inkling2_decode_fuse_parity` (`kernels/decode_fuse_parity.cu`): attention matrix with masks 1, 4, 5 against 0 including `out == nullptr` window cases (positions 10, 63, 64, 130, 1100, 5000, 40000, T = 1..8, graph replay, row invariance at mask 5) and a T sequence 3, 8, 11, 3, 8 on one scratch; a visit suite with masks 1, 2, 4, 5, 6, 7 against 0 (window positions 10, 64, 1100, 5000, 40000; full depths 63, 64, 1024, 4096, 32768; fp8 and nvfp4; T = 1..8 with messages, T = 8 without; each mask eager inside and outside `PdlScope`; graphs at T = 8 and T = 3 launched 8, 3, 8; a busy-kernel stress for masks 2 and 7 holding sms-2 CTAs for about 200 us, ESTIMATE from 200 x `__nanosleep(1000)`; row invariance at mask 7). Scratch tick memsets were added to `session.cpp`, `kv_nvfp4_parity.cu` (2), `kv_int8_parity.cu` (3) and the parity test, so the existing parity tests run under bits 2 and 4. `ctest -L cpu`: 93 of 93 pass for `basalt-fuse-0202-tests`, `basalt-fuse-0203-tests`; `basalt-fuse-tests` passed 93 of 93 on the second attempt, the first failed 1 of 93 on `pool_native_test` ("603 runs over 9 formats, 2 mismatches"), a CPU expert-pool test that these patches do not touch and that passed in the other builds of the same sources (flaky; the host was running another build).
 ## 18. Statement
 **Nothing in sections 10 to 17 ran on a GPU.** No kernel of bits 2 or 4 was launched, no parity test was run, no profile or generation was made. All results listed are build results on the CPU host (compile, `ctest -L cpu`, `cuobjdump` resource usage and SASS text). The performance figures are ESTIMATEs with their arithmetic (section 13) or quotes with sources (section 10). `loop_passes` = 3 is inferred. Equality of bits 2 and 4 with mode 0 on a device, their speed and the occupancy effect of 167 registers are unknown until `decode-fusion-run-plan.md` is executed.
+
+## GPU result for masks 2, 4, 6 (patches 0202, 0203), 2026-11-28 (`results/2026-11-28-decode-fuse2/`)
+Build `basalt-fuse` (0001..0006 + 0201..0203), `BASALT_NVFP4_READER=d1`, `--kv nvfp4`. Host CPU was partly loaded by an offline CPU sweep at nice 19 during the runs.
+
+Correctness: `inkling2_decode_fuse_parity` ok; `inkling2_kv_nvfp4_parity --extended` and `inkling2_kernels_parity` exit 0 in masks 0, 2, 4, 6. Greedy token streams at 32K and 262K are identical in every mask and identical to the pre-patch `basalt-nvfp4kv-readerD1` build. Wikitext KLD identical (0.00665) in masks 0 and 6.
+
+| Depth | mask | verify ms per window (3 runs) | mean | kernel launches per run |
+|---:|---|---|---:|---:|
+| 32K | pre-patch d1 build | 9.25 (1 run) | | |
+| 32K | 0 | 9.46 / 9.44 / 9.34 | 9.41 | 208,734 |
+| 32K | 2 (controller chain fused) | 9.54 / 9.56 / 9.42 | 9.51 | 185,406 (-11%) |
+| 32K | 4 (ring combine in attention tail) | 11.48 / 11.29 / 11.31 | 11.36 | 199,014 |
+| 32K | 6 (2 + 4) | 11.49 / 11.36 / 11.35 | 11.40 | 175,686 (-16%) |
+| 262K | 0 | 11.95 / 12.00 / 11.90 | 11.95 | 310,970 |
+| 262K | 2 | 12.01 / 12.06 / 11.88 | 11.98 | 286,394 |
+| 262K | 4 | 13.96 / 13.83 / 13.85 | 13.88 | 300,730 |
+| 262K | 6 | 14.00 / 13.91 / 13.96 | 13.96 | 276,154 |
+
+Fixtures (`-t conv,struct,prose --seed 1`): mask 0 304 / 752 / 271 tok/s, mask 6 283 / 705 / 246.
+
+Conclusion: bit 2 removes 11% of launches and saves no time. Bit 4 makes the window 2 ms (20%) slower: putting the combine in the attention kernel's tail lengthens the attention kernel more than it saves. Under CUDA graph replay with PDL, launch count is not the cost; the small glue kernels' time is dependency latency on the critical path, which fusing them into a longer serial kernel does not shorten. Both bits stay off. Decode-glue fusion is closed as a line of work unless a design removes a dependency (not a launch).
