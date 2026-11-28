@@ -41,7 +41,7 @@ NVFP4 gives 1.425x the positions in the same pool. Neither reaches 1,048,576 wit
 `--kv k8v4` and `--kv q4_0` are rejected for Inkling 2 ("the attention caches are fp16, fp8, int8 or nvfp4"), so a K8:V4 split is not available without new code.
 
 ## Not done
-Long-context retrieval and coding quality for NVFP4, drafter KV format, PCIe under load, concurrency, a variance estimate on any timing.
+Long-context retrieval and coding quality for NVFP4, drafter KV format, PCIe under load, concurrency, a variance estimate on any timing. Accuracy work on the NVFP4 writer (scale search, key rotation, near tail): `nvfp4-accuracy.md`, GPU steps in `nvfp4-accuracy-run-plan.md` (not run on a GPU).
 
 ## Kernel-alone read time, 8 verify rows, one full-attention layer (`inkling2_kv_nvfp4_parity --bench`, 3 runs, `bench-kernel-*.txt`)
 Time per call at depth 262,144, in microseconds, runs 1/2/3. GB/s is the bench's own figure (bytes of one row's K and V per time).
