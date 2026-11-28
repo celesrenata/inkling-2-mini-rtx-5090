@@ -54,6 +54,10 @@
         # reader D3: residency rewrite, K decoded into mma fragments, per-warp V panels, 4 blocks per SM where registers allow (patch 0008, default); BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1|d2|d3
         basalt-nvfp4kv-readerD3 = mk { patches = patchSet "0008"; pname = "basalt-inkling2-nvfp4kv-readerD3"; };
         basalt-nvfp4kv-readerD3-tests = mk { patches = patchSet "0008"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerD3-tests"; };
+
+        # reader X1 (EXPERIMENTAL): d3 with Q quantised to NVFP4 and QK on mma.kind::mxf4nvf4; changes numerics, never the default (patch 0009; d3 stays the default); select with BASALT_NVFP4_READER=x1
+        basalt-nvfp4kv-readerX1 = mk { patches = patchSet "0009"; pname = "basalt-inkling2-nvfp4kv-readerX1"; };
+        basalt-nvfp4kv-readerX1-tests = mk { patches = patchSet "0009"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerX1-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };

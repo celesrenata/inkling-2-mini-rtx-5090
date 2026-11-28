@@ -1,0 +1,19 @@
+# NVFP4 reader x1 (EXPERIMENTAL) static record: nothing here ran on a GPU (cuobjdump of a binary that was built, never executed)
+# binary: /nix/store/xrxihmmflm7z7f34vxh29aq25ni1fb6n-basalt-inkling2-nvfp4kv-readerX1-tests-0.5.7/bin/inkling2_kv_nvfp4_parity (host esnixi, cuda 13.3)
+# ptxas -Xptxas=-v (fast loop, sm_120a): kernel<16,4> 127 regs, kernel<24,4> 127, kernel<32,4> 128 (__maxnreg__ 128), 0 bytes stack, 0 spill stores, 0 spill loads
+## cuobjdump --dump-resource-usage | c++filt | grep -A1 attn_nvfp4_d_kernel   (d3 lines are unchanged from d3.txt)
+ attn_nvfp4_d_kernel<16, 3>: REG:127 STACK:0 SHARED:1024
+ attn_nvfp4_d_kernel<24, 3>: REG:168 STACK:0 SHARED:1024
+ attn_nvfp4_d_kernel<32, 3>: REG:168 STACK:0 SHARED:1024
+ attn_nvfp4_d_kernel<16, 4>: REG:127 STACK:0 SHARED:1024 LOCAL:0
+ attn_nvfp4_d_kernel<24, 4>: REG:127 STACK:0 SHARED:1024 LOCAL:0
+ attn_nvfp4_d_kernel<32, 4>: REG:128 STACK:0 SHARED:1024 LOCAL:0
+# SHARED:1024 is the per-block reserve; dynamic blob D3Layout<BM>::kBytes = 19,776 (BM16), 21,984 (BM24), 24,192 B (BM32): all <= 24,576 B.
+# Blocks per SM by registers: 65,536 / (128 threads x 128 regs) = 4 for all three x1 classes (d3 reached 4 only for BM16). By smem: 4.
+## SASS (static, whole kernel, includes prologue and epilogue) of the x1 kernels
+ <16,4>: OMMA.SF.16864 x4 (QK, 2 key tiles x 2 k64 steps), HMMA.16816 x4 (PV only), F2FP.SATFINITE.E2M1 x8 + E4M3 x1 (Q quantisation), LDS.128 x8, LDSM x3, total 2320 lines
+ <24,4>: OMMA x8, HMMA x8, total 2504 lines
+ <32,4>: OMMA x8, HMMA x8, total 2576 lines
+ d3 for comparison: <16,3> HMMA x20 (QK 16 + PV 4), F2FP.F16.E2M1 unpack x40 (K decode); <24,3> HMMA x40, E2M1 unpack x40.
+ x1 has 8 E2M1 unpacks (V decode only): the K decode is gone, QK drops from 16 (BM16) or 32 (BM24, BM32) HMMA.16816 per warp-chunk to 4 or 8 OMMA.16864.
+# Per-chunk dynamic instruction counts were not extracted (est. only; see plan.md); no timing exists for x1.
