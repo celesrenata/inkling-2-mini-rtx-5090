@@ -1,0 +1,60 @@
+diff --git a/esnixi/inkling2-engine.nix b/esnixi/inkling2-engine.nix
+new file mode 100644
+index 0000000..1e1138d
+--- /dev/null
++++ b/esnixi/inkling2-engine.nix
+@@ -0,0 +1,40 @@
++{ config, lib, pkgs, inputs, ... }:
++# inkling2-engine.nix -- Basalt serving Inkling 2 Mini on the 5090, as a thin wrapper around the
++# inkling-2-mini-rtx-5090 flake's module (inputs.inkling2.nixosModules.default). Mirrors qwen3-engine.nix.
++# Default off. No port and no model file are chosen yet: both must be set before enabling.
++let
++  cfg = config.my.engines.inkling2Native;
++in
++{
++  imports = [ inputs.inkling2.nixosModules.default ];
++  options.my.engines.inkling2Native = {
++    enable = lib.mkEnableOption "Basalt serving Inkling 2 Mini on the 5090 (mutually exclusive with qwen3Native)";
++    port = lib.mkOption {
++      type = lib.types.port;
++      default = 0;
++      description = "Loopback port. Not chosen yet (0): the user picks it.";
++    };
++    modelFile = lib.mkOption {
++      type = lib.types.str;
++      default = "";
++      description = "Path of the converted .basalt pack. Not fetched by anything here.";
++    };
++  };
++  config = lib.mkIf cfg.enable {
++    assertions = [{
++      assertion = !config.my.engines.qwen3Native.enable;
++      message = "my.engines.inkling2Native and my.engines.qwen3Native both want the 5090; enable one.";
++    }];
++    services.inkling2-rtx = {
++      enable = true;
++      package = inputs.inkling2.packages."x86_64-linux".inkling2;
++      modelPath = cfg.modelFile;
++      port = cfg.port;
++      host = "127.0.0.1";
++      user = "vllm";
++      group = "vllm";
++      gpuLockFile = "/run/arcane-gpu/5090.lock";
++      gpuLaunch = ./gpu_launch.py;
++    };
++  };
++}
+diff --git a/flake.nix b/flake.nix
+index 3e45d94..ff95c62 100644
+--- a/flake.nix
++++ b/flake.nix
+@@ -41,6 +41,9 @@
+     # installed as the `qwen27b` NixOS service via esnixi/qwen3-engine.nix.
+     qwen27b.url = "github:celesrenata/qwen3-27b-5090";
+     qwen27b.inputs.nixpkgs.follows = "nixpkgs";
++    # Basalt (pinned) serving Inkling 2 Mini on the 5090; default-off wrapper in esnixi/inkling2-engine.nix.
++    inkling2.url = "github:celesrenata/inkling-2-mini-rtx-5090";
++    inkling2.inputs.nixpkgs.follows = "nixpkgs";
+ 
+     # Window managers and desktop environments
+     hyprland.url = "github:hyprwm/Hyprland";                     # Official Hyprland flake (0.56)
