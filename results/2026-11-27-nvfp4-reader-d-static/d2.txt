@@ -1,0 +1,63 @@
+# NVFP4 reader d2 static record: nothing here ran on a GPU (cuobjdump of a binary that was built, never executed)
+# date: 2026-11-27T21:16:58-08:00   host: esnixi   binary: /nix/store/1xl1b8x5qh3kb35ag6cm0avk7iyj7nky-basalt-inkling2-nvfp4kv-readerD2-tests-0.5.7/bin/inkling2_kv_nvfp4_parity
+# cuobjdump: Build cuda_13.3.r13.3/compiler.38244171_0
+
+## cuobjdump --dump-resource-usage | c++filt | grep -A1 attn_nvfp4_d_kernel (and the b2 kernels for comparison)
+ Function void attn_mma_kernel<false, 16, 64, true, 2>:
+  REG:132 STACK:0 SHARED:24128 LOCAL:0 CONSTANT[0]:4392 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function void attn_mma_kernel<false, 32, 64, true, 2>:
+  REG:180 STACK:0 SHARED:29824 LOCAL:0 CONSTANT[0]:4392 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function void attn_nvfp4_d_kernel<16, 1>:
+  REG:173 STACK:0 SHARED:22848 LOCAL:0 CONSTANT[0]:4392 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function void attn_nvfp4_d_kernel<32, 1>:
+  REG:198 STACK:0 SHARED:27264 LOCAL:0 CONSTANT[0]:4392 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function void attn_nvfp4_d_kernel<16, 2>:
+  REG:173 STACK:0 SHARED:22848 LOCAL:0 CONSTANT[0]:4392 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function void attn_nvfp4_d_kernel<32, 2>:
+  REG:198 STACK:0 SHARED:27264 LOCAL:0 CONSTANT[0]:4392 TEXTURE:0 SURFACE:0 SAMPLER:0
+
+## SASS instruction counts, whole function and inside the chunk loop (longest backward branch), static counts.
+## 'chunk loop' of d kernels is straight-line code for one chunk (softmax unrolled, includes the relative-bias path that runs only in a row's last 17 chunks);
+## b2's softmax is a nested loop (8 rows in turn), so its static count is the body once (measured dynamic: 1784 warp instructions per 64-key chunk, ncu6-b2.txt).
+== void attn_mma_kernel<false, 16, 64, true, 2>
+function: total=1520 LDS=48 LDSM=36 STS=31 SHFL=20 MUFU=9 HMMA=24 BAR=8 F2FP=9 PRMT=138 LDG=34 LDGSTS=16 HMUL2=64 FFMA=33 FADD=36 FMNMX=14 F2F=0 IMAD=100 LOP3=125 SEL=18 ISETP=82 FSETP=14
+loop 0x1ad0..0x4ec0
+chunk loop: total=832 LDS=30 LDSM=28 STS=23 SHFL=10 MUFU=4 HMMA=24 BAR=4 F2FP=6 PRMT=137 LDG=32 LDGSTS=8 HMUL2=64 FFMA=33 FADD=12 FMNMX=8 F2F=0 IMAD=22 LOP3=97 SEL=6 ISETP=26 FSETP=8
+== void attn_mma_kernel<false, 32, 64, true, 2>
+function: total=1840 LDS=64 LDSM=56 STS=36 SHFL=20 MUFU=9 HMMA=48 BAR=8 F2FP=12 PRMT=140 LDG=34 LDGSTS=16 HMUL2=64 FFMA=33 FADD=52 FMNMX=14 F2F=0 IMAD=132 LOP3=130 SEL=18 ISETP=105 FSETP=16
+loop 0x22d0..0x5b30
+chunk loop: total=903 LDS=32 LDSM=40 STS=25 SHFL=10 MUFU=4 HMMA=48 BAR=4 F2FP=6 PRMT=137 LDG=32 LDGSTS=8 HMUL2=64 FFMA=33 FADD=12 FMNMX=8 F2F=0 IMAD=27 LOP3=98 SEL=6 ISETP=26 FSETP=8
+== void attn_nvfp4_d_kernel<16, 1>
+function: total=2464 LDS=47 LDSM=44 STS=48 SHFL=6 MUFU=21 HMMA=32 BAR=8 F2FP=13 PRMT=144 LDG=273 LDGSTS=12 HMUL2=64 FFMA=257 FADD=74 FMNMX=20 F2F=0 IMAD=109 LOP3=190 SEL=24 ISETP=167 FSETP=39
+loop 0x2340..0x8fd0
+chunk loop: total=1738 LDS=24 LDSM=36 STS=43 SHFL=4 MUFU=18 HMMA=32 BAR=4 F2FP=12 PRMT=144 LDG=272 LDGSTS=6 HMUL2=64 FFMA=257 FADD=58 FMNMX=19 F2F=0 IMAD=17 LOP3=116 SEL=9 ISETP=109 FSETP=37
+== void attn_nvfp4_d_kernel<32, 1>
+function: total=2848 LDS=63 LDSM=56 STS=60 SHFL=6 MUFU=21 HMMA=64 BAR=8 F2FP=17 PRMT=147 LDG=273 LDGSTS=12 HMUL2=64 FFMA=257 FADD=90 FMNMX=20 F2F=0 IMAD=155 LOP3=201 SEL=24 ISETP=193 FSETP=41
+loop 0x2d50..0x9fb0
+chunk loop: total=1831 LDS=26 LDSM=40 STS=51 SHFL=4 MUFU=18 HMMA=64 BAR=4 F2FP=12 PRMT=144 LDG=272 LDGSTS=6 HMUL2=64 FFMA=257 FADD=58 FMNMX=19 F2F=0 IMAD=25 LOP3=127 SEL=9 ISETP=110 FSETP=37
+== void attn_nvfp4_d_kernel<16, 2>
+function: total=2328 LDS=47 LDSM=44 STS=48 SHFL=6 MUFU=21 HMMA=32 BAR=8 F2FP=77 PRMT=16 LDG=273 LDGSTS=12 HMUL2=64 FFMA=257 FADD=74 FMNMX=20 F2F=0 IMAD=109 LOP3=142 SEL=24 ISETP=167 FSETP=39
+loop 0x2340..0x8780
+chunk loop: total=1605 LDS=24 LDSM=36 STS=43 SHFL=4 MUFU=18 HMMA=32 BAR=4 F2FP=76 PRMT=16 LDG=272 LDGSTS=6 HMUL2=64 FFMA=257 FADD=58 FMNMX=19 F2F=0 IMAD=17 LOP3=68 SEL=9 ISETP=109 FSETP=37
+== void attn_nvfp4_d_kernel<32, 2>
+function: total=2712 LDS=63 LDSM=56 STS=60 SHFL=6 MUFU=21 HMMA=64 BAR=8 F2FP=81 PRMT=19 LDG=273 LDGSTS=12 HMUL2=64 FFMA=257 FADD=90 FMNMX=20 F2F=0 IMAD=155 LOP3=153 SEL=24 ISETP=193 FSETP=41
+loop 0x2d50..0x9770
+chunk loop: total=1699 LDS=26 LDSM=40 STS=51 SHFL=4 MUFU=18 HMMA=64 BAR=4 F2FP=76 PRMT=16 LDG=272 LDGSTS=6 HMUL2=64 FFMA=257 FADD=58 FMNMX=19 F2F=0 IMAD=25 LOP3=79 SEL=9 ISETP=110 FSETP=37
+
+## Same counts with the relative-bias path compiled out (maybe_rel = false in a scratch copy of attn_nvfp4_d.cu, same nvcc flags, sm_120a).
+## This is the path of every chunk except a row's last 17 (p - c0 < kExtent + 64), i.e. what 262,144-key rows execute almost always.
+## Static counts of straight-line code, so they are comparable to a dynamic per-warp count of one chunk; the b2 dynamic count is
+## 1,784 warp instructions per warp per 64-key chunk (ncu6-b2.txt, measured). d-kernel dynamic counts here are NOT measured (est.).
+== void attn_nvfp4_d_kernel<16, 2>
+function: total=1624 LDS=47 LDSM=44 STS=48 SHFL=6 MUFU=21 HMMA=32 BAR=8 F2FP=77 PRMT=16 LDG=1 LDGSTS=12 HMUL2=64 FFMA=1 FADD=58 FMNMX=20 F2F=0 IMAD=106 LOP3=132 SEL=24 ISETP=118 FSETP=44
+loop 0x2310..0x5b80
+chunk loop: total=904 LDS=24 LDSM=36 STS=43 SHFL=4 MUFU=18 HMMA=32 BAR=4 F2FP=76 PRMT=16 LDG=0 LDGSTS=6 HMUL2=64 FFMA=1 FADD=42 FMNMX=19 F2F=0 IMAD=18 LOP3=58 SEL=9 ISETP=60 FSETP=42
+== void attn_nvfp4_d_kernel<32, 2>
+function: total=1976 LDS=63 LDSM=56 STS=60 SHFL=6 MUFU=21 HMMA=64 BAR=8 F2FP=81 PRMT=19 LDG=1 LDGSTS=12 HMUL2=64 FFMA=1 FADD=74 FMNMX=20 F2F=0 IMAD=146 LOP3=137 SEL=24 ISETP=143 FSETP=46
+loop 0x2df0..0x69a0
+chunk loop: total=956 LDS=26 LDSM=40 STS=51 SHFL=4 MUFU=18 HMMA=64 BAR=4 F2FP=76 PRMT=16 LDG=0 LDGSTS=6 HMUL2=64 FFMA=1 FADD=42 FMNMX=19 F2F=0 IMAD=15 LOP3=58 SEL=9 ISETP=60 FSETP=42
+
+## Resource and residency (computed from the lines above; static smem as cuobjdump SHARED includes 1,024 B reserved per block)
+## BM32: 198 regs -> 200 per thread, 25,600 regs per block; shared 26,240 B static + 20,480 B dynamic + 1,024 B reserved = 47,744 B -> 2 blocks per SM (102,400 B per SM). 
+## BM16: 173 regs -> 176; 21,824 B static + 20,480 B dynamic + 1,024 B = 43,328 B -> 2 blocks per SM (launch bound 2). 0 spill stores, 0 spill loads (STACK:0, LOCAL:0).
+
