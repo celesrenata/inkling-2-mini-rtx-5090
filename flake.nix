@@ -35,6 +35,9 @@
       # prefill FP8 attention: patches-prefill/ (BASALT_PROMPT_ATTN=fp8) applies on top of patches/0001..0006
       prefillSeries = lib.sort (a: b: a < b) (map (n: ./patches-prefill + "/${n}")
         (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches-prefill))));
+      # iq-decode block: patches-iq/ (GPU decode for IQ/Q2_0 routed experts) applies on top of the ultra series
+      iqSeries = lib.sort (a: b: a < b) (map (n: ./patches-iq + "/${n}")
+        (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches-iq))));
       basaltPkg = mk { };
       basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
       wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
@@ -88,6 +91,9 @@
         # prefill FP8 attention: 0001..0006 plus patches-prefill/ (BASALT_PROMPT_ATTN=fp8; no GPU run yet)
         basalt-prefill = mk { patches = patchSet "0006" ++ prefillSeries; pname = "basalt-inkling2-prefill"; };
         basalt-prefill-tests = mk { patches = patchSet "0006" ++ prefillSeries; withTests = true; pname = "basalt-inkling2-prefill-tests"; };
+        # iq-decode block: ultra series plus patches-iq/ (no GPU run yet)
+        basalt-iq = mk { patches = patchSet "0006" ++ ultraSeries ++ iqSeries; pname = "basalt-inkling2-iq"; };
+        basalt-iq-tests = mk { patches = patchSet "0006" ++ ultraSeries ++ iqSeries; withTests = true; pname = "basalt-inkling2-iq-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
