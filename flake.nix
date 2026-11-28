@@ -1,0 +1,48 @@
+{
+  description = "Project Inkling: Basalt (pinned) serving Inkling 2 Mini on one RTX 5090";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Pinned upstream: jesdga95/basalt @ 6035661e (MIT). flake.lock records the narHash.
+    basalt = {
+      url = "github:jesdga95/basalt/6035661ec669231b1c94ff07544a9fe76282972c";
+      flake = false;
+    };
+  };
+  outputs = inputs@{ self, nixpkgs, basalt, ... }:
+    let
+      lib = nixpkgs.lib;
+      system = "x86_64-linux";
+      pkgs = import nixpkgs {
+        inherit system;
+        config = { allowUnfree = true; nvidia.acceptLicense = true; };
+      };
+      cuda = pkgs.cudaPackages_13_3;
+      mk = args: pkgs.callPackage ./nix/basalt.nix ({ inherit cuda; src = basalt; } // args);
+      # PR #702 series (AD-1 option "pinned Basalt plus patches"); empty until patches/ holds the series
+      series = lib.sort (a: b: a < b) (map (n: ./patches + "/${n}")
+        (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches))));
+      basaltPkg = mk { };
+      basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
+      wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
+      inkling2 = pkgs.symlinkJoin { name = "inkling2"; paths = [ wrappers basaltPkg ]; };
+    in
+    {
+      packages.${system} = {
+        default = inkling2;
+        inherit inkling2 wrappers;
+        basalt = basaltPkg;
+        basalt-tests = basaltTests;
+        basalt-nvfp4kv = mk { patches = series; pname = "basalt-inkling2-nvfp4kv"; };
+        basalt-nvfp4kv-tests = mk { patches = series; withTests = true; pname = "basalt-inkling2-nvfp4kv-tests"; };
+      };
+      nixosModules = rec {
+        default = import ./nix/module.nix { inherit self; };
+        inkling2-rtx = default;
+      };
+      checks.${system} = {
+        # builds BUILD_TESTING=ON and runs only `ctest -L cpu` inside the sandbox (no GPU device)
+        basalt-cpu-tests = basaltTests;
+        module-eval = import ./nix/checks.nix { inherit self nixpkgs pkgs system; };
+      };
+    };
+}
