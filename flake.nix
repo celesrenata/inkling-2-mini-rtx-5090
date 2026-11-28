@@ -39,6 +39,9 @@
         # reader A: exact byte_perm E2M1 decode (patch 0003); BASALT_NVFP4_READER=legacy|a
         basalt-nvfp4kv-readerA = mk { patches = patchSet "0003"; pname = "basalt-inkling2-nvfp4kv-readerA"; };
         basalt-nvfp4kv-readerA-tests = mk { patches = patchSet "0003"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerA-tests"; };
+        # reader B: cp.async staged raw ring (patch 0004, cumulative on A); BASALT_NVFP4_READER=legacy|a|b2|b3
+        basalt-nvfp4kv-readerB = mk { patches = patchSet "0004"; pname = "basalt-inkling2-nvfp4kv-readerB"; };
+        basalt-nvfp4kv-readerB-tests = mk { patches = patchSet "0004"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerB-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
