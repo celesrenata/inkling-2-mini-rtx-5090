@@ -85,3 +85,19 @@ Decided from the logs, not by a GPU run. Both `engine.log` files show the engine
 Why only 8 to 9 GiB was free on a 32 GB card is not in the logs. Something else held VRAM during the smoke run. Not verified.
 What is not known: the exact `ERR` text. The harness did not save it (the entry had no message field and `engine.log` is stderr only), so "refused because the pool is short" is an inference from the pool line and the batching design doc, not a quoted message. The harness now stores the engine's `ERR` line in the refused entry (`message`), the pool size (`kv_pool_positions`, `n_tokens`) and a `cause` sentence when the stream is longer than the pool, prints the pool line and a warning before scoring, and carries these into the G4 section of `compare`. Next run: free the card before the KLD stage (stop other VRAM users) so the pool can hold the context, and read the stored `message`. Whether `--engine-arg=--no-kv-pool` would fit in the VRAM left is not known (it sizes the pool for every slot at the whole `--max-context`, 267,264 positions here) and was not tried.
 Selftest: `iq/tests/selftest_fix.py` (group `fix`) parses the two real pool lines, and checks that a refused entry gets the message and cause from a fake engine whose log has a pool line.
+
+## Full run, 2026-11-27 (`results/2026-11-27-quality-full/`)
+Builds: pinned `basalt` (fp8) and `basalt-nvfp4kv` (legacy reader; d1 is bit-identical, so these quality results hold for d1). Seed 1234, `--max-context 267264`, contexts 32K to 256K, 404 gated items. Runs took 2,350 s (fp8) and 2,418 s (nvfp4), plus the fp8 rerun. Verdict printed by `compare`: **FAIL**.
+
+| Gate | Result | Reading |
+|---|---|---|
+| G1 composite | delta -1.49 pp, lower bound -7.83 (need >= -5.0) | FAIL: point estimate small, bound too wide to prove non-inferiority |
+| G2 needle | delta -0.78 pp, lower -20.31 | FAIL on width: 17 worse vs 16 better items, p_loss 0.50, i.e. no detectable difference. 16 truncated replies on each side; excluding them both score 99.0% |
+| G2 crossfile | delta -4.17 pp, lower -8.33 | pass. 8 worse vs 3 better (p_loss 0.11); excluding truncated: 98.2% vs 96.5% |
+| G2 contradiction, toolcall, codeedit | identical, 100% both | pass |
+| G3 contradiction recall / false positives | 0 change | pass |
+| retention (not gated) | 97.9% both | |
+| G4 teacher-forced nvfp4 vs fp8 | KLD 0.00636 / 0.00862 / 0.00509 / 0.01002 at 32K / 64K / 128K / 256K; top-1 98.4% to 98.9%; growth 1.58x | FAIL by 0.00002 at 256K on the 0.0100 limit; top-1 and growth pass |
+| Noise floor | fp8 rerun KLD 0.00000, top-1 100% at every depth | the engine is deterministic, so every G4 difference is from NVFP4 |
+
+What it says: on these tests NVFP4 shows no loss on contradiction, tool calls, code edits or retention, and no measurable loss on needle retrieval. Crossfile shows a possible small loss (about 2 to 4 pp) that is not significant. Teacher-forced divergence is about 1.5x the short-context wikitext value and lands on the pre-registered 0.0100 limit at 256K. The FAIL comes from the pre-registered bounds and the G4 edge, not from a large measured loss. More items (to tighten G1/G2) would decide it either way; the margins stay as fixed.

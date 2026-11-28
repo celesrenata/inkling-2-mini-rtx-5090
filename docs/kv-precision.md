@@ -90,3 +90,32 @@ Tool: nsight_compute 2026.3.1.2 from nixpkgs (store path `06y381q4...`). Profile
 | L2 hit rate | 19% | 39% |
 
 The reader is not bandwidth-bound and not latency-bound on one stall alone. For b2, about 31% of stall cycles are fixed-latency ALU dependencies and about 30% are MIO scoreboard waits (shared-memory / `ldmatrix` traffic); the rest is spread. The grid is 512 blocks of 128 threads and only 2 blocks fit per SM, so 8 warps per SM are active: too few to hide latency, and DRAM stays at one third of peak. Patch B lowered time by raising L2 hits and hiding some load latency but raised registers from 143 to 180, which keeps residency at 2 blocks per SM. The path to int8-class throughput is lower register use and more resident warps (or more independent work per warp), plus fewer ALU instructions per byte, not deeper staging.
+
+## NVFP4 reader D (d1, d2, d3) and X1 on the GPU (`results/2026-11-27-nvfp4-reader-d/`, `results/2026-11-27-d1-e2e/`)
+Build `basalt-nvfp4kv-readerX1-tests` (all modes, `BASALT_NVFP4_READER`). Parity and extended parity exit 0 in every mode. `hash=` of d1, d2, d3 equals legacy in every case, so they are bit-identical. x1 (experimental, NVFP4 Q, QK on `mma.kind::mxf4nvf4`) changes numerics as designed: kernel max_rel about 0.05 vs the CPU reference, against about 7e-4 for the exact modes.
+
+Kernel-alone, one full-attention layer, 8 rows, depth 262,144, microseconds, 3 runs (same window; SM 2835 MHz, 385 W, 68 C after):
+
+| Mode | us | vs legacy | vs fp8 (654 / 688 / 674) |
+|---|---|---:|---:|
+| legacy (PR #702) | 692 / 693 / 714 | | |
+| b2 | 606 / 573 / 572 | -16% | |
+| c | 593 / 617 / 616 | -12% | |
+| **d1** | **340 / 342 / 342** | **-51%** | **-49%** |
+| d2 | 335 / 336 / 371 | -50% | |
+| d3 | 339 / 357 / 335 | -50% | |
+| x1 (experimental) | 234 / 251 / 234 | -66% | |
+
+d1, d2 and d3 land within noise of each other, so d1 (the first, simplest change) is the candidate. d1 reaches the int8-class goal set earlier (about 300 to 350 us).
+
+### d1 in the engine (`basalt-nvfp4kv-readerD1`, `--kv nvfp4`, same random-token prompts and method as the first sweep)
+Verify ms per window, single runs; acceptance is meaningless on these prompts, compare verify only.
+
+| Depth | legacy | d1 | fp8 (first sweep) |
+|---:|---:|---:|---:|
+| 32,768 | 9.58 | 9.23 | 9.50 |
+| 131,072 | 9.57 | 8.22 | 9.59 |
+| 262,144 | 14.58 | 11.60 | 13.87 |
+| 524,288 | 18.87 | 13.32 | did not fit |
+
+At 262K, d1 is 20% faster per window than legacy NVFP4 and 16% faster than fp8. At 524K it is 29% faster than legacy. Wikitext KLD (100 chunks) is identical to legacy to every printed digit (KLD mean 0.00665, top-1 96.43%), as expected from bit-identical outputs.
