@@ -235,6 +235,10 @@ def run(a, *, client=None, counter=None, overrides: dict | None = None, argv: li
                 client = server.start()
             _score_chat(client, rs, a, chat_cases, res, a.out, t0)
         if "kld" in rs["plan"]:
+            if server is not None:
+                # the raw KLD engine needs the whole card; the server's engine would hold its VRAM
+                server.stop()
+                server = None
             _score_kld(rs, a, counter, res, a.out, t0)
         res["complete"] = True
         res["seconds"] = time.time() - t0
