@@ -12,6 +12,7 @@ The GPU belongs to `qwen27b.service`, which holds a blocking exclusive `flock` o
 - Run Basalt's `avx_bench` on the 3900X and a spill-depth sweep, with the Qwen service stopped, to get CPU expert throughput and usable RAM.
 - Baseline benchmarks and quality gates from `benchmark-plan.md`.
 - Test NVFP4 KV (the `patches/` series for PR #702, compiled but never run) against fp8, starting with `inkling2_kv_nvfp4_parity`.
+- Long-context quality gate for NVFP4 vs fp8 KV: `tools/inkling2-quality`, design in `quality.md`, host commands in `quality-run-plan.md`. Built and self-tested on CPU only; needs the user to confirm the gates and a GPU window.
 
 ## Needs user authorization
 

@@ -55,6 +55,7 @@ Run each gate for the baseline (fp8 KV, no draft) and each candidate (nvfp4 KV, 
 | Coding-specific evals | none upstream | New work. Candidate is an agent episode set (next section). |
 | Golden outputs | Granite `reference/granite/golden.py` framework | Granite has no real golden outputs yet (`docs/golden.md:1-4`). We would capture our own. |
 
+Long-context fp8 vs NVFP4 KV gate (needle, cross-file, contradiction, tool call, code edit, teacher-forced KLD): `quality.md`, run steps in `quality-run-plan.md`; code in `tools/inkling2-quality/`, not yet run on a GPU.
 NVFP4 KV needs its own gate. Qwen's accuracy claims for its NVFP4 KV and FP8-MMA attention are not evidence for Inkling (`attention.cu:954-956`, no eval seen).
 
 ### 5. Tasks per GPU-hour
