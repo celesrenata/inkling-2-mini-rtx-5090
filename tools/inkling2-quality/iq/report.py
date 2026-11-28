@@ -1,0 +1,263 @@
+"""results.json / summary.md per run, and `compare` with the pre-registered gates G1-G4 (plan.md)."""
+from __future__ import annotations
+
+import json
+import os
+from collections import defaultdict
+
+from . import stats
+from .profiles import MANDATORY_ACC
+
+# Pre-registered thresholds (docs/quality.md must quote these constants)
+G1_MARGIN_PP = 5.0
+G2_MARGIN_PP = 10.0
+G3_RECALL_MARGIN_PP = 10.0
+G3_FP_MARGIN_PP = 10.0
+G4_MAX_KLD = 0.0100
+G4_MIN_TOP1 = 0.95
+G4_DEPTH_GROWTH = 2.0
+G4_CTX_RANGE = (32 * 1024, 256 * 1024)
+VALID_MIN_ITEMS = 300
+VALID_MIN_FP8_SCORE = 0.70
+SMOKE_TEXT = "SMOKE: no verdict"
+
+
+class CompareError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- results files
+def new_results(run: dict) -> dict:
+    return {"schema": 1, "run": run, "items": [], "capacity_refused": [], "kld": {}, "complete": False}
+
+
+def add_item(res: dict, *, test: str, ctx: int, item_id: str, cluster: str, prompt_hash: str, score: float,
+             metrics: dict | None = None) -> None:
+    it = {"test": test, "ctx": ctx, "item_id": item_id, "cluster": cluster, "prompt_hash": prompt_hash,
+          "score": float(score)}
+    if metrics:
+        it["metrics"] = metrics
+    res["items"].append(it)
+
+
+def add_refused(res: dict, *, test: str, ctx: int, item_id: str, prompt_hash: str, note: str = "") -> None:
+    res["capacity_refused"].append({"test": test, "ctx": ctx, "item_id": item_id, "prompt_hash": prompt_hash,
+                                    "note": note})
+
+
+def done_hashes(res: dict) -> set:
+    return {i["prompt_hash"] for i in res["items"]} | {i["prompt_hash"] for i in res["capacity_refused"]}
+
+
+def write_results(res: dict, out_dir: str) -> str:
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "results.json")
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(res, f, indent=1)
+    os.replace(tmp, path)
+    return path
+
+
+def load_results(path: str) -> dict:
+    if os.path.isdir(path):
+        path = os.path.join(path, "results.json")
+    with open(path) as f:
+        return json.load(f)
+
+
+def per_test_means(res: dict) -> dict:
+    acc = defaultdict(list)
+    for i in res["items"]:
+        acc[i["test"]].append(i["score"])
+    return {t: {"n": len(v), "mean": sum(v) / len(v)} for t, v in sorted(acc.items())}
+
+
+def summary_md(res: dict) -> str:
+    run = res["run"]
+    lines = [f"# inkling2-quality run: kv={run.get('kv')} profile={run.get('profile')}", "",
+             f"- seed {run.get('seed')}, max-context {run.get('max_context')}, build {run.get('build_store_path')}",
+             f"- engine args: {' '.join(run.get('engine_args') or []) or '(none)'}",
+             f"- token counts approximate: {run.get('tokens', {}).get('approx')}",
+             f"- complete: {res.get('complete')}", "", "| test | items | mean score |", "|---|---|---|"]
+    for t, s in per_test_means(res).items():
+        lines.append(f"| {t} | {s['n']} | {100 * s['mean']:.1f}% |")
+    if res["capacity_refused"]:
+        lines += ["", f"capacity_refused: {len(res['capacity_refused'])} items (not counted as failures)"]
+    if res.get("kld"):
+        lines += ["", "| ctx | kld entry |", "|---|---|"]
+        for c, v in sorted(res["kld"].items(), key=lambda kv: int(kv[0])):
+            lines.append(f"| {c} | {json.dumps({k: v[k] for k in v if k != 'rows_path'})} |")
+    lines += ["", "Nothing here is a verdict; use `inkling2-quality compare` on an fp8 and an nvfp4 run.", ""]
+    return "\n".join(lines)
+
+
+def write_summary(res: dict, out_dir: str) -> str:
+    path = os.path.join(out_dir, "summary.md")
+    with open(path, "w") as f:
+        f.write(summary_md(res))
+    return path
+
+
+# ---------------------------------------------------------------- compare
+def _index(res: dict) -> dict:
+    return {(i["test"], i["item_id"]): i for i in res["items"]}
+
+
+def _refused_keys(res: dict) -> set:
+    return {(r["test"], r["item_id"]) for r in res["capacity_refused"]}
+
+
+def paired_items(a: dict, b: dict) -> tuple[list, list]:
+    """Pair items of a and b by (test, item_id); refuse on seed/max-context mismatch or differing prompt hashes.
+    Items refused by either build are excluded and listed."""
+    ra, rb = a["run"], b["run"]
+    for k in ("seed", "max_context"):
+        if ra.get(k) != rb.get(k):
+            raise CompareError(f"{k} differs: {ra.get(k)!r} vs {rb.get(k)!r}")
+    ia, ib = _index(a), _index(b)
+    skip = _refused_keys(a) | _refused_keys(b)
+    pairs = []
+    for key in sorted(set(ia) & set(ib)):
+        if key in skip:
+            continue
+        if ia[key]["prompt_hash"] != ib[key]["prompt_hash"]:
+            raise CompareError(f"prompt hash differs for {key}")
+        pairs.append((ia[key], ib[key]))
+    only = (set(ia) ^ set(ib)) - skip
+    if only:
+        raise CompareError(f"{len(only)} items present in only one run, e.g. {sorted(only)[0]}")
+    return pairs, sorted(skip)
+
+
+def _boot(pairs, metric=None) -> dict:
+    trip = []
+    for x, y in pairs:
+        if metric:
+            if metric not in (x.get("metrics") or {}) or metric not in (y.get("metrics") or {}):
+                continue
+            trip.append((x["cluster"], x["metrics"][metric], y["metrics"][metric]))
+        else:
+            trip.append((x["cluster"], x["score"], y["score"]))
+    r = stats.paired_cluster_bootstrap(trip)
+    r["discordance"] = stats.discordance(trip)
+    r["binomial"] = stats.exact_binomial(r["discordance"]["worse"], r["discordance"]["better"])
+    return r
+
+
+def _gate(ok: bool | None) -> str:
+    return "n/a" if ok is None else ("pass" if ok else "FAIL")
+
+
+def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
+    """a = fp8 reference run, b = nvfp4 run, floor = optional fp8 rerun (noise floor). `kld_fn(ctx, a_entry,
+    b_entry)` returns {"mean_kld","top1"} for a context; without it G4 reads b['kld'][ctx]['vs_ref'] if present."""
+    smoke = a["run"].get("profile") == "smoke" or b["run"].get("profile") == "smoke"
+    pairs, refused = paired_items(a, b)
+    by_test = defaultdict(list)
+    for x, y in pairs:
+        by_test[x["test"]].append((x, y))
+    out: dict = {"profile": "smoke" if smoke else "full", "capacity_refused": [list(k) for k in refused],
+                 "a_kv": a["run"].get("kv"), "b_kv": b["run"].get("kv"), "tests": {}, "gates": {}}
+
+    pool = [p for t in MANDATORY_ACC for p in by_test.get(t, [])]
+    g1 = _boot(pool)
+    g1["gate"] = _gate(g1["lower"] >= -G1_MARGIN_PP) if pool else "n/a"
+    out["gates"]["G1"] = g1
+
+    g2 = {}
+    for t in MANDATORY_ACC:
+        if t in by_test:
+            r = _boot(by_test[t])
+            r["gate"] = _gate(r["lower"] >= -G2_MARGIN_PP)
+            r["fp8_mean"] = sum(x["score"] for x, _ in by_test[t]) / len(by_test[t])
+            g2[t] = r
+    out["gates"]["G2"] = g2
+    for t, ps in by_test.items():
+        if t not in g2:
+            r = _boot(ps)
+            r["note"] = "reported, not gated"
+            out["tests"][t] = r
+
+    g3 = {"gate": "n/a"}
+    if "contradiction" in by_test:
+        rec = _boot(by_test["contradiction"], "recall")
+        fp = _boot(by_test["contradiction"], "fp")
+        ok = None
+        if rec["n_items"] and fp["n_items"]:
+            ok = rec["lower"] >= -G3_RECALL_MARGIN_PP and fp["upper"] <= G3_FP_MARGIN_PP
+        g3 = {"recall": rec, "fp": fp, "gate": _gate(ok)}
+    out["gates"]["G3"] = g3
+
+    g4 = {"gate": "n/a", "contexts": {}}
+    ctxs = sorted(int(c) for c in (b.get("kld") or {}) if G4_CTX_RANGE[0] <= int(c) <= G4_CTX_RANGE[1])
+    if ctxs:
+        ok = True
+        for c in ctxs:
+            be = b["kld"][str(c)]
+            ae = (a.get("kld") or {}).get(str(c), {})
+            r = kld_fn(c, ae, be) if kld_fn else be.get("vs_ref")
+            if not r:
+                g4["contexts"][c] = {"missing": True}
+                ok = None if ok is True else ok
+                continue
+            g4["contexts"][c] = dict(r)
+            if r["mean_kld"] > G4_MAX_KLD or r["top1"] < G4_MIN_TOP1:
+                ok = False
+        lo, hi = ctxs[0], ctxs[-1]
+        cl, ch = g4["contexts"].get(lo, {}), g4["contexts"].get(hi, {})
+        if lo != hi and "mean_kld" in cl and "mean_kld" in ch:
+            g4["growth"] = ch["mean_kld"] / cl["mean_kld"] if cl["mean_kld"] > 0 else float("inf")
+            if ch["mean_kld"] > G4_DEPTH_GROWTH * cl["mean_kld"]:
+                ok = False
+        g4["gate"] = _gate(ok)
+    out["gates"]["G4"] = g4
+
+    # validity (full profile only)
+    n_pool = len(pool)
+    val = {"items_in_G1": n_pool, "min_items": VALID_MIN_ITEMS, "fp8_scores": {t: r["fp8_mean"] for t, r in g2.items()},
+           "noise_floor_reported": floor is not None}
+    low = [t for t, m in val["fp8_scores"].items() if m < VALID_MIN_FP8_SCORE]
+    val["fp8_below_70pct"] = low
+    val["ok"] = n_pool >= VALID_MIN_ITEMS and not low and floor is not None
+    if floor is not None:
+        fpairs, _ = paired_items(a, floor)
+        out["noise_floor"] = _boot([p for t in MANDATORY_ACC for p in [q for q in fpairs if q[0]["test"] == t]])
+    out["validity"] = val
+
+    gates = [g1["gate"]] + [g["gate"] for g in g2.values()] + [g3["gate"], g4["gate"]]
+    if smoke:
+        out["verdict"] = SMOKE_TEXT
+    elif "FAIL" in gates:
+        out["verdict"] = "FAIL"
+    elif not val["ok"]:
+        out["verdict"] = "INCONCLUSIVE"
+    else:
+        out["verdict"] = "PASS"
+    return out
+
+
+def compare_md(c: dict) -> str:
+    L = [f"# compare {c['a_kv']} (reference) vs {c['b_kv']}: {c['verdict']}", ""]
+    g1 = c["gates"]["G1"]
+    L.append(f"G1 composite: n={g1['n_items']} delta {g1['delta_pp']:+.2f} pp, lower bound {g1['lower']:+.2f} "
+             f"(need >= -{G1_MARGIN_PP}) {g1['gate']}")
+    for t, r in c["gates"]["G2"].items():
+        L.append(f"G2 {t}: n={r['n_items']} delta {r['delta_pp']:+.2f} pp, lower {r['lower']:+.2f} "
+                 f"(need >= -{G2_MARGIN_PP}), discordant {r['discordance']['worse']}/{r['discordance']['better']} "
+                 f"(worse/better), exact p_loss {r['binomial']['p_loss']:.3f} {r['gate']}")
+    g3 = c["gates"]["G3"]
+    if "recall" in g3:
+        L.append(f"G3 contradiction: recall lower {g3['recall']['lower']:+.2f} (>= -{G3_RECALL_MARGIN_PP}), "
+                 f"FP upper {g3['fp']['upper']:+.2f} (<= +{G3_FP_MARGIN_PP}) {g3['gate']}")
+    else:
+        L.append("G3 contradiction: n/a")
+    g4 = c["gates"]["G4"]
+    L.append(f"G4 teacher-forced: {g4['gate']} " + json.dumps({str(k): v for k, v in g4["contexts"].items()}))
+    v = c["validity"]
+    L.append(f"validity: items {v['items_in_G1']}/{v['min_items']}, fp8 below 70%: {v['fp8_below_70pct'] or 'none'}, "
+             f"noise floor reported: {v['noise_floor_reported']}")
+    if c["capacity_refused"]:
+        L.append(f"capacity_refused (excluded): {len(c['capacity_refused'])}")
+    L.append("")
+    return "\n".join(L)
