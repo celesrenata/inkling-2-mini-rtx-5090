@@ -23,6 +23,9 @@
         (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches))));
       # cumulative series prefix: patchSet "0003" is 0001..0003
       patchSet = last: lib.filter (p: builtins.substring 0 4 (baseNameOf p) <= last) series;
+      # ultra-context block: patches-ultra/ (ISTA GSQ-RCO GGUF loading, PR #750 + #799) applies on top of patches/0001..0006
+      ultraSeries = lib.sort (a: b: a < b) (map (n: ./patches-ultra + "/${n}")
+        (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches-ultra))));
       basaltPkg = mk { };
       basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
       wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
@@ -58,6 +61,10 @@
         # reader X1 (EXPERIMENTAL): d3 with Q quantised to NVFP4 and QK on mma.kind::mxf4nvf4; changes numerics, never the default (patch 0009; d3 stays the default); select with BASALT_NVFP4_READER=x1
         basalt-nvfp4kv-readerX1 = mk { patches = patchSet "0009"; pname = "basalt-inkling2-nvfp4kv-readerX1"; };
         basalt-nvfp4kv-readerX1-tests = mk { patches = patchSet "0009"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerX1-tests"; };
+
+        # ultra-context block: 0001..0006 plus patches-ultra/ (no GPU run yet)
+        basalt-ultra = mk { patches = patchSet "0006" ++ ultraSeries; pname = "basalt-inkling2-ultra"; };
+        basalt-ultra-tests = mk { patches = patchSet "0006" ++ ultraSeries; withTests = true; pname = "basalt-inkling2-ultra-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
