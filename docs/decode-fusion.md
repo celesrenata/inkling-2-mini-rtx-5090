@@ -109,3 +109,21 @@ Deviations from the brief, recorded by FEAT-001: `fuse_combine.cuh` closes the a
 ## 9. Statement
 
 Nothing here ran on a GPU: no kernel launch, no parity run, no profile of v2, no end-to-end generation. All results of this work are build results (compile, cpu tests, register counts). Equality of v2 with v1 on a device and its speed are unknown until `decode-fusion-run-plan.md` is executed.
+
+## GPU result, 2026-11-28 (`results/2026-11-28-decode-fuse/`)
+Build `basalt-fuse` / `-tests`, `BASALT_NVFP4_READER=d1`, `--kv nvfp4`.
+
+Correctness: `inkling2_decode_fuse_parity` prints `decode fuse parity: ok` (all cases `equal=1`, hash0 = hash1). `inkling2_kv_nvfp4_parity --extended` and `inkling2_kernels_parity` exit 0 in both modes, with identical `hash=` fields. Greedy generation at 32K and 262K gives identical token streams in mode 0 and mode 1.
+
+Speed (nsys, 3 runs per mode, 256 new tokens):
+
+| Depth | mode | attn_combine total (ms) | verify ms per window |
+|---:|---|---|---|
+| 32,768 | 0 (v1) | 222.9 / 222.9 / 216.9 | 9.48 / 9.50 / 9.50 |
+| 32,768 | 1 (v2) | 231.5 / 227.7 / 228.8 | 9.52 / 9.52 / 9.51 |
+| 262,144 | 0 (v1) | 542.2 / 540.9 / 535.5 | 12.19 / 12.07 / 12.02 |
+| 262,144 | 1 (v2) | 543.6 / 545.7 / 549.1 | 12.11 / 12.10 / 12.06 |
+
+Fixtures (`basalt-bench -t conv,struct,prose --seed 1`, one run each): mode 0 conv 305 / struct 762 / prose 269; mode 1 306 / 756 / 267.
+
+Conclusion: combine v2 (48 registers instead of 78) is bit-exact but 2 to 4% slower as a kernel and does not change the window. The kernel's cost is launch and dependency latency, which a leaner combine does not remove. This patch delivered only the combine rewrite, not the cross-kernel fusion the task called for (merging combine, post_attn, mix_norm and prepare into fewer launches). That fusion is still open and is the only form likely to recover the measured ~2.5 ms of per-visit glue. Mode 1 stays off.
