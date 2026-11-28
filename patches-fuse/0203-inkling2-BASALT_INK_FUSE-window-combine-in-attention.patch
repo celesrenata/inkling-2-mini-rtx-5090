@@ -1,0 +1,582 @@
+From 40c27e25e1a88f91eb21662b55efe3ab770ccde2 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 10:47:58 -0800
+Subject: [PATCH] inkling2: BASALT_INK_FUSE window combine in attention tail
+
+---
+ include/basalt/models/inkling2/kernels.hpp    |  3 +
+ src/models/inkling2/kernels/attn.cu           | 57 ++++++++++-
+ .../inkling2/kernels/decode_fuse_parity.cu    | 96 ++++++++++++-------
+ src/models/inkling2/kernels/fuse_combine.cuh  | 69 +------------
+ src/models/inkling2/kernels/fuse_merge.cuh    | 87 +++++++++++++++++
+ src/models/inkling2/kernels/kv_int8_parity.cu |  7 +-
+ .../inkling2/kernels/kv_nvfp4_parity.cu       |  6 +-
+ src/models/inkling2/session.cpp               |  2 +
+ 8 files changed, 219 insertions(+), 108 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/fuse_merge.cuh
+
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index 680dcd34..c32bca81 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -155,6 +155,9 @@ int opt_in_device();
+ 
+ constexpr int kMmaDeepMinKeys = 32 * 1024;  ///< first key count using the full-cache INT8 MMA arithmetic
+ 
++/// The first words of attention_decode's scratch are block counters of the ring window's merge (BASALT_INK_FUSE bit 4): the
++/// scratch must be zero there when it is allocated, and only attention_decode's kernels change them (modulo the grid's depth).
++constexpr int kAttnTickWords = 16 * kHeads;
+ /// Bytes of scratch attention_decode needs for `rows` rows over at most `max_keys` keys.
+ size_t attention_decode_scratch(int rows, int64_t max_keys);
+ /// out[r][h] = sum_j softmax_j(scale q.k_j + bias(pos_r - pos_j)) v_j over the keys at positions <= pos_r (and within the
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index f64d276c..14e1f584 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -449,16 +449,19 @@ static_assert(kNvfp4StageBytes == 9216 && kKvNvfp4RowBytes >= kHeadDim / 2 + 8);
+ constexpr int kNvfp4HalfSlotBytes = 32 * (kHeadDim / 2) + 32 * 8;
+ constexpr int kNvfp4HalfRing = 6;
+ static_assert(kNvfp4HalfSlotBytes == 2304 && kNvfp4HalfRing * kNvfp4HalfSlotBytes >= 32 * (kHeadDim + 8) * 2);
++#include "fuse_merge.cuh"
+ // Tensor-core shared-KV split kernel for full-attention decode windows (a.window == 0).
+ // One block handles up to BM query rows (BM=16: up to 5 verify rows; BM=32: up to 10 verify rows) per KV head and split,
+ // reading K and V once per chunk of 64 cells with coalesced 128-bit loads and pipelined prefetch.
+ // RD selects the NVFP4 reader variant: 0 is the original E2M1 decode, 1 the exact byte_perm decode (same fp16 words),
+ // 2 and 3 add a cp.async raw ring of RD stages in dynamic shared memory (RD * kNvfp4StageBytes) with Q in registers.
+ // 4 is the KH=32 form of the staged reader: kNvfp4HalfRing half-chunk slots (K0, K1, V0, V1 per chunk) in dynamic shared memory.
++// The kernel's body is attn_mma_body: a `return` of the body leaves the body only, so every CTA reaches attn_mma_kernel's tail
++// (BASALT_INK_FUSE bit 4) whichever path it took: the early outs (a tile past the rows, no live row, a split past the last
++// chunk) and the end of the body. The `return`s inside the lambdas are not exits of the body.
+ template <bool FP8, int BM, int KH = 64, bool NVFP4 = false, int RD = 0>
+-__global__ void __launch_bounds__(128, RD == 3 ? 1 : KH == 32 ? (BM == 16 ? 5 : 3) : (BM == 16 ? 3 : 2))
+-attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
+-                float* __restrict__ part_ml, float* __restrict__ part_acc) {
++__device__ __forceinline__ void attn_mma_body(const AttnArgs& a, int total_rows, int tiles_per_seg, int z, int z_stride,
++                                              float* __restrict__ part_ml, float* __restrict__ part_acc) {
+     constexpr int HD = kHeadDim;
+     constexpr int CHUNK = 64;
+     constexpr int LD = HD + 8;       // padded fp16 stride: bank-conflict-free ldmatrix
+@@ -1082,6 +1085,41 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+         }
+     }
+ }
++// The window-ring merge in the tail (BASALT_INK_FUSE bit 4): the CTA of a (row, head) that arrives last at its counter (arrivals
++// are counted modulo gridDim.z; every CTA of the grid arrives once a (row, head) of its tile, so a call adds exactly gridDim.z
++// and the counters are back at a multiple of it) merges the slices with combine_rh. Wait-free: nobody spins. Only launched for
++// one tile of at most BM / kGroup rows, no segments, out == nullptr (see launch_attention_decode); the counters are the
++// scratch's first kTickWords words, part_ml starts after them.
++template <int BM>
++__device__ __forceinline__ void attn_mma_tail(const AttnArgs& a, int rows, int z, int z_stride, const float* part_ml,
++                                              const float* part_acc) {
++    __shared__ unsigned char last_rh[BM];
++    unsigned* tick = reinterpret_cast<unsigned*>(const_cast<float*>(part_ml)) - kTickWords;
++    __threadfence();
++    __syncthreads();
++    const int n = rows * kGroup;
++    if ((int) threadIdx.x < n) {
++        const int r = (int) threadIdx.x / kGroup, hh = (int) threadIdx.x % kGroup;
++        const unsigned old = atomicAdd(&tick[r * kHeads + (int) blockIdx.y * kGroup + hh], 1u);
++        last_rh[threadIdx.x] = ((old + 1u) % gridDim.z) == 0u;
++    }
++    __syncthreads();
++    for (int i = 0; i < n; ++i) {
++        if (!last_rh[i]) continue;
++        const int r = i / kGroup, h = (int) blockIdx.y * kGroup + i % kGroup;
++        __threadfence();
++        combine_rh<true, false>(a, z_stride, z, part_ml, part_acc, nullptr, r, h);
++        __syncthreads();   // the next merge reuses combine_rh's shared arrays
++    }
++}
++// TAIL: attn_mma_tail after the body (the ring window's merge, bit 4); the default form is the kernel as before.
++template <bool FP8, int BM, int KH = 64, bool NVFP4 = false, int RD = 0, bool TAIL = false>
++__global__ void __launch_bounds__(128, RD == 3 ? 1 : KH == 32 ? (BM == 16 ? 5 : 3) : (BM == 16 ? 3 : 2))
++attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
++                float* __restrict__ part_ml, float* __restrict__ part_acc) {
++    attn_mma_body<FP8, BM, KH, NVFP4, RD>(a, total_rows, tiles_per_seg, z, z_stride, part_ml, part_acc);
++    if constexpr (TAIL) attn_mma_tail<BM>(a, total_rows, z, z_stride, part_ml, part_acc);
++}
+ 
+ // A split streams one tile of keys at a time. Q and the running numerator stay live across tiles.
+ constexpr int kMmaRows = 16;
+@@ -1962,7 +2000,8 @@ int opt_in_device() {
+ 
+ size_t attention_decode_scratch(int rows, int64_t max_keys) {
+     const size_t slots = (size_t) rows * kHeads * (size_t) launch_splits(max_keys, kMaxSplits);   // any card's count
+-    return slots * (2 + kHeadDim) * sizeof(float);
++    // the first kTickWords words are the block counters of the ring window's merge (BASALT_INK_FUSE bit 4): zero at allocation
++    return (size_t) kTickWords * sizeof(float) + slots * (2 + kHeadDim) * sizeof(float);
+ }
+ 
+ namespace {
+@@ -2277,7 +2316,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+     if (rows <= 0) return true;
+     cudaStream_t s = (cudaStream_t) stream;
+     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
+-    float* part_ml = static_cast<float*>(scratch);
++    float* part_ml = static_cast<float*>(scratch) + kTickWords;
+     float* part_acc = part_ml + (size_t) rows * kHeads * z * 2;
+     static bool attr[kOptInDevices] = {};   // the opt-in is per device: a layer split launches these on two cards
+     const int dev = opt_in_device();
+@@ -2296,6 +2335,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+     }
+     const bool seg_mode = a.seg.at.n > 0 || a.seg.at_d != nullptr;
+     const bool use_mma = !a.int8;
++    bool merged = false;   // the merge ran in the attention kernel's tail
+     const int mma_z = a.window > 0 ? kWindowMmaSplits : z;
+     if (use_mma) {
+         int nseg = 1, max_seg_rows = rows;
+@@ -2319,6 +2359,10 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         const bool half_kv = (a.window == 0) && ((int64_t) (nseg * tiles_per_seg) * kKvHeads * act_splits > slots64) &&
+                              max_keys > 4096;
+         const dim3 grid((unsigned) (nseg * tiles_per_seg), kKvHeads, (unsigned) mma_z);
++        // BASALT_INK_FUSE bit 4: the ring window's merge runs in the tail of attn_mma_kernel (fp8 ring, one tile, no segments,
++        // one launch of the whole visit's rows, q8 set, no fp32 output: the kernel has no `out`). Full visits keep the combine.
++        const bool tail = (decode_fuse_mode() & kFuseTail) && a.window > 0 && a.fp8 && !a.nvfp4 && !half_kv && tiles_per_seg == 1 &&
++                          rows * kGroup <= bm && !seg_mode && a.q8 != nullptr && out == nullptr;
+         if (bm == 32) {
+             if (half_kv) {
+                 if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+@@ -2330,6 +2374,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+                 if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
++                else if (tail) { bk::launch_pdl(attn_mma_kernel<true, 32, 64, false, 0, true>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); merged = true; }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 32, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 32, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             }
+@@ -2344,6 +2389,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+                 if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<16>(nvfp4_reader(), half_kv, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
++                else if (tail) { bk::launch_pdl(attn_mma_kernel<true, 16, 64, false, 0, true>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); merged = true; }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 16, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 16, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             }
+@@ -2380,6 +2426,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         else bk::launch_pdl(attn_split_kernel<false, false>, grid, dim3(kWarps * 32), sizeof(Smem), s, a, z, part_ml, part_acc);
+     }
+     check("attention_decode");
++    if (merged) return true;
+     launch_combine(a, rows, z, use_mma ? mma_z : 0, (const float*) part_ml, (const float*) part_acc, out, s);
+     check("attention_decode/combine");
+     return true;
+diff --git a/src/models/inkling2/kernels/decode_fuse_parity.cu b/src/models/inkling2/kernels/decode_fuse_parity.cu
+index df2f3363..51699fb5 100644
+--- a/src/models/inkling2/kernels/decode_fuse_parity.cu
++++ b/src/models/inkling2/kernels/decode_fuse_parity.cu
+@@ -1,9 +1,9 @@
+ // src/models/inkling2/kernels/decode_fuse_parity.cu - BASALT_INK_FUSE masks against 0.
+-// Part 1: bit 1, attention_decode's merge of the slices (attn_combine_v2_kernel against attn_combine_kernel) must give the same
+-// bits, fp32 output and q8_1 blocks, for the fp8 and NVFP4 caches, window rings and full caches, T = 1..8 rows, under CUDA graph
++// Part 1: bit 1, attention_decode's merge of the slices (attn_combine_v2_kernel against attn_combine_kernel), and bit 4, the merge
++// in the tail of attn_mma_kernel for the ring window (masks 1, 4, 5 against 0), must give the same bits, fp32 output and q8_1 blocks, for the fp8 and NVFP4 caches, window rings and full caches, T = 1..8 rows, under CUDA graph
+ // capture, and a row alone against its row of the window.
+ // Part 2 (visit_suite): a visit's chain of glue kernels (mix_norm, controllers x3, decode_prepare + attention, post_attn,
+-// controllers x1) with random data in place of the projection GEMMs; masks 1, 2, 6 and 7 against 0 over every output and the
++// controllers x1) with random data in place of the projection GEMMs; masks 1, 2, 4, 5, 6 and 7 against 0 over every output and the
+ // caches' and rings' bits, T = 1..8, window and full, fp8 and NVFP4, eager and as graphs replayed 8, 3, 8 rows, inside and
+ // outside bk::PdlScope, under an occupancy stress, and a row alone against its row of the window.
+ // Exits 77 without a CUDA device. Compiled in the build, not run on the build host.
+@@ -85,6 +85,7 @@ struct Case {
+     bool nvfp4 = false, window = false;
+     int where = 0;          // window: the first row's position; full: the depth (row j at depth - 8 + j)
+     bool gate = true, q8 = true;
++    bool no_out = false;    // out = nullptr (attention_window's call): the only form that merges in the attention kernel's tail (bit 4)
+ };
+ static bool run(const Dev& dev, const Case& c, int first, int rows, int mask, Result& res, void* stream = nullptr, bool capture_graph = false) {
+     ink::decode_fuse_set_mode_for_test(mask);
+@@ -109,7 +110,7 @@ static bool run(const Dev& dev, const Case& c, int first, int rows, int mask, Re
+     const int pos_last = pos_first + rows - 1;
+     a.min_full_keys = c.window ? 0 : pos_first + 1;
+     const int64_t keys = c.window ? ink::kExtent : pos_last + 1;
+-    float* out = dev.out + (size_t) first * kOutput;
++    float* out = c.no_out ? nullptr : dev.out + (size_t) first * kOutput;
+     cudaStream_t s = (cudaStream_t) stream;
+     cudaGraph_t graph = nullptr;
+     cudaGraphExec_t exec = nullptr;
+@@ -131,9 +132,9 @@ static bool run(const Dev& dev, const Case& c, int first, int rows, int mask, Re
+     if (exec) cudaGraphExecDestroy(exec);
+     if (graph) cudaGraphDestroy(graph);
+     if (!ok) return false;
+-    res.out.assign((size_t) rows * kOutput * sizeof(float), 0);
++    res.out.assign(c.no_out ? 0 : (size_t) rows * kOutput * sizeof(float), 0);
+     res.q8.assign(c.q8 ? (size_t) rows * kQ8Blocks * kQ8BlockBytes : 0, 0);
+-    ok = check_cuda(cudaMemcpy(res.out.data(), out, res.out.size(), cudaMemcpyDeviceToHost), "copy out");
++    ok = c.no_out || check_cuda(cudaMemcpy(res.out.data(), out, res.out.size(), cudaMemcpyDeviceToHost), "copy out");
+     if (ok && c.q8)
+         ok = check_cuda(cudaMemcpy(res.q8.data(), (uint8_t*) a.q8, res.q8.size(), cudaMemcpyDeviceToHost), "copy q8");
+     res.hash = fnv1a(res.q8.data(), res.q8.size(), fnv1a(res.out.data(), res.out.size()));
+@@ -168,7 +169,9 @@ static bool setup(Dev& dev) {
+            upload_cache(&dev.k4, p4k, kCellNvfp4) && upload_cache(&dev.v4, p4v, kCellNvfp4) && upload_cache(&dev.k8, p8k, kCellFp8) &&
+            upload_cache(&dev.v8, p8v, kCellFp8) && alloc(&dev.pos, kRows * sizeof(int32_t)) && alloc(&dev.out, kRows * kOutput * 4) &&
+            alloc(&dev.q8, (size_t) kRows * kQ8Blocks * kQ8BlockBytes) &&
+-           alloc(&dev.scratch, ink::attention_decode_scratch(kRows, kFullCap));
++           alloc(&dev.scratch, ink::attention_decode_scratch(kRows, kFullCap)) &&
++           // the block counters of the ring window's merge (bit 4) start at zero and stay at multiples of the grid's depth
++           check_cuda(cudaMemset(dev.scratch, 0, ink::kAttnTickWords * 4), "clear scratch tick words");
+ }
+ static bool set_positions(const Dev& dev, const Case& c) {
+     int32_t pos[kRows];
+@@ -517,7 +520,7 @@ static bool visit_suite(const Dev& dev, cudaStream_t side) {
+         VRes base;
+         if (!run_visit(dev, v, c, T, 0, false, How::Eager, side, busy, base)) { all_ok = false; return; }
+         bool all_eq = true;
+-        for (const int mask : {1, 2, 6, 7})
++        for (const int mask : {1, 2, 4, 5, 6, 7})
+             for (const bool pdl : {false, true}) {
+                 VRes got;
+                 if (!run_visit(dev, v, c, T, mask, pdl, How::Eager, side, busy, got)) { all_ok = false; return; }
+@@ -534,7 +537,7 @@ static bool visit_suite(const Dev& dev, cudaStream_t side) {
+                 if (!run_visit(dev, v, c, T, mask, true, How::Stress, side, busy, got)) { all_ok = false; return; }
+                 all_eq = compare(c, T, base, got, mask, true, "stress") && all_eq;
+             }
+-        std::printf("decode fuse parity: visit %s depth=%d T=%d masks 1,2,6,7 %s mask 0\n", name(c).c_str(), c.where, T, all_eq ? "equal" : "DIFFER from");
++        std::printf("decode fuse parity: visit %s depth=%d T=%d masks 1,2,4,5,6,7 %s mask 0\n", name(c).c_str(), c.where, T, all_eq ? "equal" : "DIFFER from");
+     };
+     const auto invariance = [&](const VCase& c) {
+         // each row alone against its row of the window, both at mask 7 (the rows' outputs, not the rings)
+@@ -600,32 +603,38 @@ int main() {
+         all_ok = false;
+     };
+     const auto matrix_case = [&](const Case& c, int T, bool invariance, bool graph) {
+-        Result r0, r1;
+-        if (!set_positions(dev, c) || !run(dev, c, 0, T, 0, r0) || !run(dev, c, 0, T, 1, r1)) { all_ok = false; return; }
+-        const bool equal = r0.out == r1.out && r0.q8 == r1.q8;
+-        std::printf("decode fuse parity: fmt=%s kind=%s depth=%d T=%d hash0=%016llx hash1=%016llx equal=%d gate=%d q8=%d\n", c.nvfp4 ? "nvfp4" : "fp8",
+-                    c.window ? "window" : "full", c.where, T, (unsigned long long) r0.hash, (unsigned long long) r1.hash, equal ? 1 : 0, c.gate, c.q8);
+-        if (!equal) fail("mode 1 differs from mode 0", c, T);
+-        if (!any_nonzero(r0.out)) fail("output is all zero", c, T);
+-        if (invariance) {
+-            // each row alone in mode 1 against its row of the T-row window, mode 1
+-            for (int j = 0; j < T; ++j) {
+-                Result one;
+-                if (!run(dev, c, j, 1, 1, one)) { all_ok = false; return; }
+-                const bool same = std::memcmp(one.out.data(), r1.out.data() + (size_t) j * kOutput * 4, kOutput * 4) == 0 &&
+-                                  (!c.q8 || std::memcmp(one.q8.data(), r1.q8.data() + (size_t) j * kQ8Blocks * kQ8BlockBytes, kQ8Blocks * kQ8BlockBytes) == 0);
+-                if (!same) fail("row alone differs from its row of the window", c, T);
++        Result r0;
++        if (!set_positions(dev, c) || !run(dev, c, 0, T, 0, r0)) { all_ok = false; return; }
++        for (const int mask : {1, 4, 5}) {
++            Result r1;
++            if (!run(dev, c, 0, T, mask, r1)) { all_ok = false; return; }
++            const bool equal = r0.out == r1.out && r0.q8 == r1.q8;
++            std::printf("decode fuse parity: fmt=%s kind=%s depth=%d T=%d mask=%d hash0=%016llx hash1=%016llx equal=%d gate=%d q8=%d out=%d\n", c.nvfp4 ? "nvfp4" : "fp8",
++                        c.window ? "window" : "full", c.where, T, mask, (unsigned long long) r0.hash, (unsigned long long) r1.hash, equal ? 1 : 0, c.gate, c.q8, c.no_out ? 0 : 1);
++            if (!equal) fail("mask differs from mode 0", c, T);
++            if (!c.no_out && !any_nonzero(r0.out)) fail("output is all zero", c, T);
++            if (c.no_out && !any_nonzero(r0.q8)) fail("q8_1 output is all zero", c, T);
++            if (mask != 5) continue;   // the widest mask: row invariance and graph replay
++            if (invariance) {
++                // each row alone against its row of the T-row window, both at mask 5
++                for (int j = 0; j < T; ++j) {
++                    Result one;
++                    if (!run(dev, c, j, 1, mask, one)) { all_ok = false; return; }
++                    const bool same = (c.no_out || std::memcmp(one.out.data(), r1.out.data() + (size_t) j * kOutput * 4, kOutput * 4) == 0) &&
++                                      (!c.q8 || std::memcmp(one.q8.data(), r1.q8.data() + (size_t) j * kQ8Blocks * kQ8BlockBytes, kQ8Blocks * kQ8BlockBytes) == 0);
++                    if (!same) fail("row alone differs from its row of the window", c, T);
++                }
++                std::printf("decode fuse parity: row invariance fmt=%s kind=%s depth=%d T=%d mask=%d checked\n", c.nvfp4 ? "nvfp4" : "fp8",
++                            c.window ? "window" : "full", c.where, T, mask);
++            }
++            if (graph) {
++                // the mask captured in a graph on a non-default stream and launched twice: the hash of the eager mode 0 run
++                Result g;
++                if (!run(dev, c, 0, T, mask, g, side, true)) { all_ok = false; return; }
++                std::printf("decode fuse parity: graph fmt=%s kind=%s depth=%d T=%d mask=%d hash0=%016llx hash1=%016llx equal=%d\n", c.nvfp4 ? "nvfp4" : "fp8",
++                            c.window ? "window" : "full", c.where, T, mask, (unsigned long long) r0.hash, (unsigned long long) g.hash, g.hash == r0.hash ? 1 : 0);
++                if (g.hash != r0.hash) fail("graph run differs from eager mode 0", c, T);
+             }
+-            std::printf("decode fuse parity: row invariance fmt=%s kind=%s depth=%d T=%d checked\n", c.nvfp4 ? "nvfp4" : "fp8",
+-                        c.window ? "window" : "full", c.where, T);
+-        }
+-        if (graph) {
+-            // mode 1 captured in a graph on a non-default stream and launched twice: the hash of the eager mode 0 run
+-            Result g;
+-            if (!run(dev, c, 0, T, 1, g, side, true)) { all_ok = false; return; }
+-            std::printf("decode fuse parity: graph fmt=%s kind=%s depth=%d T=%d hash0=%016llx hash1=%016llx equal=%d\n", c.nvfp4 ? "nvfp4" : "fp8",
+-                        c.window ? "window" : "full", c.where, T, (unsigned long long) r0.hash, (unsigned long long) g.hash, g.hash == r0.hash ? 1 : 0);
+-            if (g.hash != r0.hash) fail("graph run differs from eager mode 0", c, T);
+         }
+     };
+     // window rings (fp8 only): the ring holds 1, 2, 3, 17 slices of the row depending on the position
+@@ -662,6 +671,25 @@ int main() {
+         c.q8 = false;
+         matrix_case(c, 8, false, false);
+     }
++    // bit 4 merges only for the ring window of attention_window's call (no fp32 output, q8_1 set): the same rows with out = nullptr
++    // (1, 2, 3 and 17 live splits, 1..8 rows), with and without a gate, the replay with different row counts on one scratch (graphs
++    // below), and 11 rows (two tiles of the kernel: the separate combine runs and the counters stay untouched)
++    for (const int p : {10, 63, 64, 130, 1100, 5000, 40000})
++        for (int T = 1; T <= 8; ++T) {
++            Case c;
++            c.window = true;
++            c.no_out = true;
++            c.where = p;
++            matrix_case(c, T, T == 8, T == 8 && p == 1100);
++        }
++    for (const int T : {3, 8, 11, 3, 8}) {   // counters shared by windows of different rows on one scratch, in this order
++        Case c;
++        c.window = true;
++        c.no_out = true;
++        c.where = 1100;
++        c.gate = T != 8;
++        matrix_case(c, T, false, false);
++    }
+     all_ok = visit_suite(dev, side) && all_ok;
+     cudaStreamDestroy(side);
+     ink::decode_fuse_set_mode_for_test(0);
+diff --git a/src/models/inkling2/kernels/fuse_combine.cuh b/src/models/inkling2/kernels/fuse_combine.cuh
+index a9b5f494..ec50bc12 100644
+--- a/src/models/inkling2/kernels/fuse_combine.cuh
++++ b/src/models/inkling2/kernels/fuse_combine.cuh
+@@ -4,7 +4,8 @@
+ // attn_combine_v2_kernel is attn_combine_kernel with the same arithmetic in the same order for every output channel: the
+ // (m, l) of the slices are loaded once a CTA instead of once a warp, the slices' accumulators are loaded before the
+ // max/exp phase and software-pipelined 16 splits deep. The per-channel chain is the same fmaf sequence over the same split
+-// order, so the output (fp32 and q8_1) is bit-identical.
++// order, so the output (fp32 and q8_1) is bit-identical. The merge itself is combine_rh in fuse_merge.cuh (also run by the tail
++// of attn_mma_kernel, bit 4); this kernel is its standalone launch.
+ }  // namespace
+ }  // namespace basalt::models::inkling2
+ // The switch has external linkage (decode_fuse.hpp), so it leaves the anonymous namespace; both namespaces reopen after it.
+@@ -26,73 +27,11 @@ int decode_fuse_mode() { return decode_fuse_mode_storage(); }
+ void decode_fuse_set_mode_for_test(int mode) { decode_fuse_mode_storage() = mode; }
+ namespace {
+ 
+-constexpr int kFuseBatch = 16;   // accumulator loads in flight a thread
+ // One CTA of 4 warps a (row, head): warp wb owns channels d = wb * 32 + lane, as blockIdx.y & 3 of attn_combine_kernel.
++// The merge is combine_rh (fuse_merge.cuh) with the PDL calls: the gate multiplier is read before the wait.
+ __global__ void __launch_bounds__(128) attn_combine_v2_kernel(AttnArgs a, int z, int mma_z, const float* __restrict__ part_ml,
+                                                               const float* __restrict__ part_acc, float* __restrict__ out) {
+-    __shared__ float sm_x[kMaxSplits], sm_l[kMaxSplits];
+-    __shared__ float sm_f[4][kMaxSplits];
+-    const int r = blockIdx.x, h = blockIdx.y, wb = threadIdx.x >> 5, lane = threadIdx.x & 31;
+-    const int d = wb * 32 + lane;
+-    const int c = h * kHeadDim + d;
+-    int p, lo, n;
+-    row_keys(a, r, p, lo, n);
+-    const float gmul = a.gate ? (1.f / (1.f + expf(-a.gate[(size_t) r * a.gate_ld + c]))) : 1.f;
+-    bk::pdl_wait();
+-    bk::pdl_launch_dependents();
+-    const size_t base = ((size_t) r * kHeads + h) * z;
+-    const float t = a.sink[(size_t) r * kHeads + h];
+-    const bool window = mma_z > 0 && a.window > 0;
+-    int k0 = 0, cnt;
+-    if (window) {
+-        k0 = lo >> 6;
+-        const int k1 = p >> 6;
+-        cnt = k1 - k0 + 1;
+-    } else {
+-        cnt = min(mma_z, (n + 63) / 64);
+-    }
+-    const float* pa = part_acc + base * kHeadDim + d;
+-    const auto split_of = [&](int i) { return window ? ((k0 + i) & (kWindowMmaSplits - 1)) : i; };
+-    if (threadIdx.x < cnt) {
+-        const float2 ml = *reinterpret_cast<const float2*>(part_ml + (base + split_of(threadIdx.x)) * 2);
+-        sm_x[threadIdx.x] = ml.x;
+-        sm_l[threadIdx.x] = ml.y;
+-    }
+-    float cur[kFuseBatch], nxt[kFuseBatch];
+-#pragma unroll
+-    for (int j = 0; j < kFuseBatch; ++j) cur[j] = j < cnt ? pa[split_of(j) * kHeadDim] : 0.f;
+-    __syncthreads();
+-    float mlane = t;
+-    for (int i = lane; i < cnt; i += 32) mlane = fmaxf(mlane, sm_x[i]);
+-    const float mm = warp_max(mlane);
+-    for (int i = lane; i < cnt; i += 32) sm_f[wb][i] = expf(sm_x[i] - mm);
+-    __syncwarp();
+-    float ll = expf(t - mm), aa = 0.f;
+-    for (int i0 = 0; i0 < cnt; i0 += kFuseBatch) {
+-#pragma unroll
+-        for (int j = 0; j < kFuseBatch; ++j) nxt[j] = i0 + kFuseBatch + j < cnt ? pa[split_of(i0 + kFuseBatch + j) * kHeadDim] : 0.f;
+-#pragma unroll
+-        for (int j = 0; j < kFuseBatch; ++j) {
+-            if (i0 + j < cnt) {
+-                const float f = sm_f[wb][i0 + j];
+-                ll = fmaf(sm_l[i0 + j], f, ll);
+-                aa = fmaf(cur[j], f, aa);
+-            }
+-        }
+-#pragma unroll
+-        for (int j = 0; j < kFuseBatch; ++j) cur[j] = nxt[j];
+-    }
+-    float o = aa / ll;
+-    if (a.gate) o *= gmul;
+-    if (out) out[(size_t) r * kHeads * kHeadDim + c] = o;
+-    if (a.q8) {
+-        const float amax = warp_max(fabsf(o));
+-        const float sum = warp_sum(o);
+-        const float dq = bk::q8_1_finite(amax / 127.0f);
+-        Q81& b = reinterpret_cast<Q81*>(a.q8)[(size_t) r * (kHeads * kHeadDim / 32) + c / 32];
+-        b.qs[lane] = bk::q8_1_quant(o, dq, amax);
+-        if (lane == 0) b.ds = bk::q8_1_ds(dq, sum);
+-    }
++    combine_rh<false, true>(a, z, mma_z, part_ml, part_acc, out, blockIdx.x, blockIdx.y);
+ }
+ // The combine launch of launch_attention_decode: v2 for the MMA readers when BASALT_INK_FUSE has bit 1, else attn_combine_kernel.
+ static void launch_combine(const AttnArgs& a, int rows, int z, int mma_z_or_0, const float* part_ml, const float* part_acc,
+diff --git a/src/models/inkling2/kernels/fuse_merge.cuh b/src/models/inkling2/kernels/fuse_merge.cuh
+new file mode 100644
+index 00000000..3b142270
+--- /dev/null
++++ b/src/models/inkling2/kernels/fuse_merge.cuh
+@@ -0,0 +1,87 @@
++// src/models/inkling2/kernels/fuse_merge.cuh - BASALT_INK_FUSE: the merge of one (row, head)'s slices, shared by the standalone
++// combine (attn_combine_v2_kernel, bit 1) and the tail of attn_mma_kernel (bit 4). Included by attn.cu inside its anonymous
++// namespace before attn_mma_kernel; never compiled alone.
++//
++// The arithmetic is attn_combine_kernel's, per output channel in the same order (same fmaf chain over the splits in ascending
++// order, same expf, same aa/ll, the gate multiplier, the same Q8_1 code), so the output is bit-identical to mode 0.
++constexpr int kFuseBatch = 16;   // accumulator loads in flight a thread
++// Words of block counters (16 rows x kHeads) at the start of the attention scratch, zero at allocation (bit 4).
++constexpr int kTickWords = kAttnTickWords;
++// LDCG: read the slices' partials through L2 (__ldcg), as the tail does for data written by other CTAs of the same kernel.
++template <bool LDCG, typename T>
++__device__ __forceinline__ T ld_part(const T* p) {
++    if constexpr (LDCG) return __ldcg(p);
++    else return *p;
++}
++// One CTA of 4 warps (128 threads) for (row r, head h): warp wb owns channels d = wb * 32 + lane. PDL: the standalone kernel,
++// which reads the gate (written two kernels earlier) before its pdl_wait and then starts its dependents; the tail (PDL false)
++// is past its kernel's wait and has no PDL call.
++template <bool LDCG, bool PDL>
++__device__ __forceinline__ void combine_rh(const AttnArgs& a, int z, int mma_z, const float* __restrict__ part_ml,
++                                           const float* __restrict__ part_acc, float* __restrict__ out, int r, int h) {
++    __shared__ float sm_x[kMaxSplits], sm_l[kMaxSplits];
++    __shared__ float sm_f[4][kMaxSplits];
++    const int wb = threadIdx.x >> 5, lane = threadIdx.x & 31;
++    const int d = wb * 32 + lane;
++    const int c = h * kHeadDim + d;
++    int p, lo, n;
++    row_keys(a, r, p, lo, n);
++    const float gmul = a.gate ? (1.f / (1.f + expf(-a.gate[(size_t) r * a.gate_ld + c]))) : 1.f;
++    if constexpr (PDL) {
++        bk::pdl_wait();
++        bk::pdl_launch_dependents();
++    }
++    const size_t base = ((size_t) r * kHeads + h) * z;
++    const float t = a.sink[(size_t) r * kHeads + h];
++    const bool window = mma_z > 0 && a.window > 0;
++    int k0 = 0, cnt;
++    if (window) {
++        k0 = lo >> 6;
++        const int k1 = p >> 6;
++        cnt = k1 - k0 + 1;
++    } else {
++        cnt = min(mma_z, (n + 63) / 64);
++    }
++    const float* pa = part_acc + base * kHeadDim + d;
++    const auto split_of = [&](int i) { return window ? ((k0 + i) & (kWindowMmaSplits - 1)) : i; };
++    if (threadIdx.x < cnt) {
++        const float2 ml = ld_part<LDCG>(reinterpret_cast<const float2*>(part_ml + (base + split_of(threadIdx.x)) * 2));
++        sm_x[threadIdx.x] = ml.x;
++        sm_l[threadIdx.x] = ml.y;
++    }
++    float cur[kFuseBatch], nxt[kFuseBatch];
++#pragma unroll
++    for (int j = 0; j < kFuseBatch; ++j) cur[j] = j < cnt ? ld_part<LDCG>(pa + split_of(j) * kHeadDim) : 0.f;
++    __syncthreads();
++    float mlane = t;
++    for (int i = lane; i < cnt; i += 32) mlane = fmaxf(mlane, sm_x[i]);
++    const float mm = warp_max(mlane);
++    for (int i = lane; i < cnt; i += 32) sm_f[wb][i] = expf(sm_x[i] - mm);
++    __syncwarp();
++    float ll = expf(t - mm), aa = 0.f;
++    for (int i0 = 0; i0 < cnt; i0 += kFuseBatch) {
++#pragma unroll
++        for (int j = 0; j < kFuseBatch; ++j) nxt[j] = i0 + kFuseBatch + j < cnt ? ld_part<LDCG>(pa + split_of(i0 + kFuseBatch + j) * kHeadDim) : 0.f;
++#pragma unroll
++        for (int j = 0; j < kFuseBatch; ++j) {
++            if (i0 + j < cnt) {
++                const float f = sm_f[wb][i0 + j];
++                ll = fmaf(sm_l[i0 + j], f, ll);
++                aa = fmaf(cur[j], f, aa);
++            }
++        }
++#pragma unroll
++        for (int j = 0; j < kFuseBatch; ++j) cur[j] = nxt[j];
++    }
++    float o = aa / ll;
++    if (a.gate) o *= gmul;
++    if (out) out[(size_t) r * kHeads * kHeadDim + c] = o;
++    if (a.q8) {
++        const float amax = warp_max(fabsf(o));
++        const float sum = warp_sum(o);
++        const float dq = bk::q8_1_finite(amax / 127.0f);
++        Q81& b = reinterpret_cast<Q81*>(a.q8)[(size_t) r * (kHeads * kHeadDim / 32) + c / 32];
++        b.qs[lane] = bk::q8_1_quant(o, dq, amax);
++        if (lane == 0) b.ds = bk::q8_1_ds(dq, sum);
++    }
++}
+diff --git a/src/models/inkling2/kernels/kv_int8_parity.cu b/src/models/inkling2/kernels/kv_int8_parity.cu
+index 6b459439..b64c9f2e 100644
+--- a/src/models/inkling2/kernels/kv_int8_parity.cu
++++ b/src/models/inkling2/kernels/kv_int8_parity.cu
+@@ -89,7 +89,8 @@ static bool bench_attention() {
+               alloc(&q, (size_t) ink::kDecodeRows * ink::kHeads * ink::kHeadDim * 4, "q") &&
+               alloc(&r, (size_t) ink::kDecodeRows * ink::kHeads * ink::kRel * 4, "r") && alloc(&sink, (size_t) ink::kDecodeRows * ink::kHeads * 4, "sink") &&
+               alloc(&pos, ink::kDecodeRows * 4, "pos") && alloc(&q8, (size_t) ink::kDecodeRows * ink::kHeads * ink::kHeadDim / 32 * 36, "q8") &&
+-              alloc(&scr, ink::attention_decode_scratch(ink::kDecodeRows, 1 << 20), "scratch");
++              alloc(&scr, ink::attention_decode_scratch(ink::kDecodeRows, 1 << 20), "scratch") &&
++              check_cuda(cudaMemset(scr, 0, ink::kAttnTickWords * 4), "scratch tick words");
+     cudaEvent_t t0{}, t1{};
+     ok = ok && check_cuda(cudaEventCreate(&t0), "event") && check_cuda(cudaEventCreate(&t1), "event");
+     for (const Fmt& f : fmts)
+@@ -413,7 +414,8 @@ static bool check_attention_mma(bool reduced) {
+     bool ok = upload(&dq, q) && upload(&dr, r) && upload(&ds, sink) && upload(&dg, gate) && upload(&dt, table) &&
+               upload_cache(&dk, kp) && upload_cache(&dv, vp) && alloc(&dp, rows * sizeof(int32_t)) &&
+               alloc(&dout, rows * kOutput * sizeof(float)) && alloc(&dq8, rows * kOutputQ8) &&
+-              alloc(&scratch, ink::attention_decode_scratch(rows, cap));
++              alloc(&scratch, ink::attention_decode_scratch(rows, cap)) &&
++              check_cuda(cudaMemset(scratch, 0, ink::kAttnTickWords * 4), "scratch tick words");
+     const int mma_min_keys = ink::attention_decode_int8_test_min_keys();
+     const std::vector<MmaCase> cases = reduced ? reduced_mma_cases() : std::vector<MmaCase>{};
+     std::vector<int> depths;
+@@ -713,6 +715,7 @@ static bool check_decode_graph(bool reduced) {
+               alloc(&dq8, (size_t) rows * kOutputQ8) && alloc(&dpos, rows * 4) && upload_cache(&dk, kp) &&
+               upload_cache(&dv, vp) &&
+               alloc(&scratch, ink::attention_decode_scratch(rows, cap)) &&
++              check_cuda(cudaMemset(scratch, 0, ink::kAttnTickWords * 4), "scratch tick words") &&
+               check_cuda(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking), "graph stream");
+     bool pass = true;
+     for (const Shape& shape : shapes) {
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index 5582fea9..70638dcf 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -255,7 +255,8 @@ static bool check_attention_nvfp4(bool extended) {
+     bool ok = upload(&dq, q) && upload(&dr, r) && upload(&ds, sink) && upload(&dg, gate) && upload(&dt, table) &&
+               upload_cache(&dk, kp) && upload_cache(&dv, vp) && alloc(&dp, rows * sizeof(int32_t)) &&
+               alloc(&dout, rows * kOutput * sizeof(float)) &&
+-              alloc(&scratch, ink::attention_decode_scratch(rows, cap));
++              alloc(&scratch, ink::attention_decode_scratch(rows, cap)) &&
++              check_cuda(cudaMemset(scratch, 0, ink::kAttnTickWords * 4), "scratch tick words");
+     // --extended adds the widths that take the other row classes (4, 5: BM16 rows; 7: the 24-row class; 9, 10: BM32) and depths that end
+     // in a partial chunk
+     std::vector<int> depths = {1024, 4096, 32768, 65536, 131072};
+@@ -385,7 +386,8 @@ static bool bench_attention() {
+               alloc(&q, (size_t) ink::kDecodeRows * ink::kHeads * ink::kHeadDim * 4, "q") &&
+               alloc(&r, (size_t) ink::kDecodeRows * ink::kHeads * ink::kRel * 4, "r") && alloc(&sink, (size_t) ink::kDecodeRows * ink::kHeads * 4, "sink") &&
+               alloc(&pos, ink::kDecodeRows * 4, "pos") && alloc(&q8, (size_t) ink::kDecodeRows * ink::kHeads * ink::kHeadDim / 32 * 36, "q8") &&
+-              alloc(&scr, ink::attention_decode_scratch(ink::kDecodeRows, 1 << 20), "scratch");
++              alloc(&scr, ink::attention_decode_scratch(ink::kDecodeRows, 1 << 20), "scratch") &&
++              check_cuda(cudaMemset(scr, 0, ink::kAttnTickWords * 4), "scratch tick words");
+     cudaEvent_t t0{}, t1{};
+     ok = ok && check_cuda(cudaEventCreate(&t0), "event") && check_cuda(cudaEventCreate(&t1), "event");
+     for (const Fmt& f : fmts)
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index 99816f40..d4436ed0 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -197,6 +197,8 @@ struct Shared {
+         x.q_ = f(R * kHeads * kHeadDim); x.r_ = f(R * kHeads * kRel); x.sink_ = f(R * kHeads);
+         x.o_ = f(R * E); x.resid_ = f(R * E); x.fin_ = f(R * E);
+         x.att_scr_ = alloc(attention_decode_scratch(max_rows, std::max<int64_t>(ctx, g.window)));
++        // the ring window's merge counters (BASALT_INK_FUSE bit 4) are the first words of the scratch and start at zero
++        if (ok && cudaMemset(x.att_scr_, 0, kAttnTickWords * 4) != cudaSuccess) ok = false;
+         for (void*& q : x.xq_) q = alloc(bk::native_q8_1_bytes((int) E, max_rows));
+         x.xh_ = alloc((size_t) R * E * 2);
+         x.xo_ = alloc(bk::native_q8_1_bytes(kOutRows, max_rows));
+-- 
+2.56.1
+
