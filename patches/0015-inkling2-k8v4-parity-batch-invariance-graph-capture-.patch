@@ -1,4 +1,4 @@
-From 1edaaa9905ff4374903cf60f0df1192a85ffa20a Mon Sep 17 00:00:00 2001
+From 06f331fe15c0f78f4495d1a1ad72f4989e719924 Mon Sep 17 00:00:00 2001
 From: celes <c@x>
 Date: Sat, 28 Nov 2026 09:43:46 -0800
 Subject: [PATCH] inkling2: k8v4 parity, batch invariance, graph capture and
@@ -22,11 +22,11 @@ bench_attention gains the k8v4 format (K rows 128 B, V rows 80 B, same lines).
 
 Built, not run on a GPU.
 ---
- .../inkling2/kernels/kv_nvfp4_parity.cu       | 571 +++++++++++++++++-
- 1 file changed, 538 insertions(+), 33 deletions(-)
+ .../inkling2/kernels/kv_nvfp4_parity.cu       | 590 ++++++++++++++++--
+ 1 file changed, 552 insertions(+), 38 deletions(-)
 
 diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
-index e8adec56..499864e0 100644
+index e8adec56..6199bda0 100644
 --- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
 +++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
 @@ -1,4 +1,4 @@
@@ -35,7 +35,15 @@ index e8adec56..499864e0 100644
  // With --bench, also time the encoder and decode window attention over every cache format at the model's depths.
  #include "basalt/core/device_copy.hpp"
  #include "basalt/models/inkling2/kv_writer.hpp"
-@@ -595,9 +595,11 @@ static double rel_l2(const std::vector<float>& got, const std::vector<double>& w
+@@ -583,6 +583,7 @@ struct WriterOverride {
+ };
+ struct PrepareRun {
+     int k_bad_a = 0, k_bad_b = 0;   // key rows (of 512) that differ from the host reference's bytes
++    int k_bad_fp8 = 0;              // k8v4 only: key rows of A that differ from attn_prepare's fp8 key bytes on the same input
+     int q_bad_a = 0, q_bad_b = 0;   // query values (of 64 * 3072) that differ from the rotated input
+     double v_diff = 0., v_rms_a = 0., v_rms_b = 0.;   // fraction of value bytes A and B disagree on; decoded error against x_v f
+     double e2e_prompt = 0., e2e_decode = 0.;           // relative L2 error of attention_prompt over A, attention_decode over B (last 8 rows)
+@@ -595,9 +596,11 @@ static double rel_l2(const std::vector<float>& got, const std::vector<double>& w
      }
      return std::sqrt(num / std::max(den, 1e-300));
  }
@@ -48,35 +56,59 @@ index e8adec56..499864e0 100644
      constexpr int kv_width = ink::kKvHeads * ink::kHeadDim, q_width = kOutput;
      std::mt19937 rng(0x70726570);   // the same inputs for every mode
      std::normal_distribution<float> normal(0.f, 0.35f * 3.f), table_dist(0.f, 0.4f);
-@@ -652,8 +654,8 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+@@ -639,7 +642,8 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+     float *dy = nullptr, *dtaps = nullptr, *dones = nullptr, *dtable = nullptr, *dgate = nullptr, *dring = nullptr;
+     float *qa = nullptr, *ra = nullptr, *sa = nullptr, *qb = nullptr, *rb = nullptr, *sb = nullptr, *oa = nullptr, *ob = nullptr;
+     int32_t* dpos = nullptr;
+-    uint8_t *ka = nullptr, *va = nullptr, *kb = nullptr, *vb = nullptr;
++    uint8_t *ka = nullptr, *va = nullptr, *kb = nullptr, *vb = nullptr, *kf = nullptr, *vf = nullptr;
++    float *qc = nullptr, *rc = nullptr, *sc = nullptr;
+     void* scratch = nullptr;
+     const auto alloc = [](auto** ptr, size_t bytes) {
+         return check_cuda(cudaMalloc((void**) ptr, bytes), "prepare paths allocate") && check_cuda(cudaMemset(*ptr, 0, bytes), "prepare paths clear");
+@@ -652,13 +656,14 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
      bool ok = upload(&dy, y) && upload(&dtable, table) && upload(&dgate, gate) && upload(&dpos, hpos) && upload(&dones, ones) &&
                alloc(&dtaps, (size_t) 1024 * ink::kConv * 4) && alloc(&dring, (size_t) ink::kConvRing * 1024 * 4 * 4) &&
                alloc(&qa, qn) && alloc(&ra, rn) && alloc(&sa, sn) && alloc(&qb, qn) && alloc(&rb, rn) && alloc(&sb, sn) &&
 -              alloc(&oa, qn) && alloc(&ob, (size_t) step * q_width * 4) && alloc(&ka, cache_bytes) && alloc(&va, cache_bytes) &&
 -              alloc(&kb, cache_bytes) && alloc(&vb, cache_bytes) && alloc(&scratch, ink::attention_decode_scratch(step, cap));
 +              alloc(&oa, qn) && alloc(&ob, (size_t) step * q_width * 4) && alloc(&ka, kcache_bytes) && alloc(&va, cache_bytes) &&
-+              alloc(&kb, kcache_bytes) && alloc(&vb, cache_bytes) && alloc(&scratch, ink::attention_decode_scratch(step, cap));
++              alloc(&kb, kcache_bytes) && alloc(&vb, cache_bytes) && alloc(&scratch, ink::attention_decode_scratch(step, cap)) &&
++              (!k8v4 || (alloc(&kf, kcache_bytes) && alloc(&vf, kcache_bytes) && alloc(&qc, qn) && alloc(&rc, rn) && alloc(&sc, sn)));
      float* const k_ring = dring;
      float* const v_ring = dring + (size_t) ink::kConvRing * 1024;
      float* const k_ring_b = v_ring + (size_t) ink::kConvRing * 1024;
-@@ -674,13 +676,14 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+     float* const v_ring_b = k_ring_b + (size_t) ink::kConvRing * 1024;
+-    const auto prep = [&](uint8_t* kcache, uint8_t* vcache, float* q, float* r, float* sink, float* kr, float* vr, int row0) {
++    const auto prep = [&](uint8_t* kcache, uint8_t* vcache, float* q, float* r, float* sink, float* kr, float* vr, int row0, bool fp8 = false) {
+         ink::AttnPrep pa;
+         pa.yq = dy + (size_t) row0 * ink::kProj;
+         pa.yk = dy + (size_t) row0 * ink::kProj + ink::kRowK;
+@@ -674,28 +679,34 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
          pa.k_cache = kcache;
          pa.v_cache = vcache;
          pa.cap = cap;
 -        pa.nvfp4 = true;
-+        pa.nvfp4 = !k8v4;
-+        pa.k8v4 = k8v4;
++        pa.nvfp4 = !k8v4 && !fp8;
++        pa.k8v4 = k8v4 && !fp8;
++        pa.fp8 = fp8;
          pa.q = q + (size_t) row0 * q_width;
          pa.r = r + (size_t) row0 * ink::kHeads * ink::kRel;
          pa.sink = sink + (size_t) row0 * ink::kHeads;
          return pa;
      };
 -    std::vector<uint8_t> hka(cache_bytes), hva(cache_bytes), hkb(cache_bytes), hvb(cache_bytes);
-+    std::vector<uint8_t> hka(kcache_bytes), hva(cache_bytes), hkb(kcache_bytes), hvb(cache_bytes);
++    std::vector<uint8_t> hka(kcache_bytes), hva(cache_bytes), hkb(kcache_bytes), hvb(cache_bytes), hkf(k8v4 ? kcache_bytes : 0);
      std::vector<float> hqa((size_t) rows * q_width), hqb(hqa.size()), got_prompt(hqa.size()), got_decode((size_t) step * q_width);
      if (ok) {
          const WriterOverride guard(writer);
-@@ -692,10 +695,12 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+         ink::attn_prepare(prep(ka, va, qa, ra, sa, k_ring, v_ring, 0), rows, nullptr);
+         for (int row0 = 0; row0 < rows; row0 += step) ink::decode_prepare(prep(kb, vb, qb, rb, sb, k_ring_b, v_ring_b, row0), step, nullptr);
++        // the same input through the --kv fp8 writer: its key bytes are what k8v4 must store (value rows differ in format and are not compared)
++        if (k8v4) ink::attn_prepare(prep(kf, vf, qc, rc, sc, k_ring, v_ring, 0, true), rows, nullptr);
+         ok = check_cuda(cudaGetLastError(), "prepare paths launch") && check_cuda(cudaDeviceSynchronize(), "prepare paths sync");
+     }
+     if (ok) {
          ink::AttnPromptArgs pr;
          pr.q = qa; pr.r = ra; pr.sink = sa; pr.rel_table = dtable; pr.pos0 = 0;
          pr.k_cache = ka; pr.v_cache = va; pr.cap = cap; pr.k_chunk = ka; pr.v_chunk = va; pr.chunk_cap = cap;
@@ -91,16 +123,18 @@ index e8adec56..499864e0 100644
          ad.q = qb + (size_t) (rows - step) * q_width;
          ad.r = rb + (size_t) (rows - step) * ink::kHeads * ink::kRel;
          ad.sink = sb + (size_t) (rows - step) * ink::kHeads;
-@@ -714,7 +719,7 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+@@ -714,8 +725,8 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
      const auto down = [&](void* dst, const void* src, size_t bytes) {
          return check_cuda(basalt::core::device_copy(dst, src, bytes, cudaMemcpyDeviceToHost), "prepare paths readback");
      };
 -    ok = ok && down(hka.data(), ka, cache_bytes) && down(hva.data(), va, cache_bytes) && down(hkb.data(), kb, cache_bytes) &&
+-         down(hvb.data(), vb, cache_bytes) && down(hqa.data(), qa, qn) && down(hqb.data(), qb, qn) && down(got_prompt.data(), oa, qn) &&
 +    ok = ok && down(hka.data(), ka, kcache_bytes) && down(hva.data(), va, cache_bytes) && down(hkb.data(), kb, kcache_bytes) &&
-          down(hvb.data(), vb, cache_bytes) && down(hqa.data(), qa, qn) && down(hqb.data(), qb, qn) && down(got_prompt.data(), oa, qn) &&
++         down(hvb.data(), vb, cache_bytes) && (!k8v4 || down(hkf.data(), kf, kcache_bytes)) && down(hqa.data(), qa, qn) && down(hqb.data(), qb, qn) && down(got_prompt.data(), oa, qn) &&
           down(got_decode.data(), ob, got_decode.size() * 4);
      if (ok) {
-@@ -726,10 +731,12 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+         const int rot = ink::kv_writer_rot(writer);
+@@ -726,10 +737,13 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
                  const size_t off = ((size_t) p * ink::kKvHeads + g) * row_bytes;
                  float kx[ink::kHeadDim];
                  for (int d = 0; d < ink::kHeadDim; ++d) kx[d] = y[(size_t) p * ink::kProj + ink::kRowK + g * ink::kHeadDim + d] * inv_k;
@@ -114,10 +148,11 @@ index e8adec56..499864e0 100644
 +                else ref::ref_row(kx, true, writer, want, nullptr);
 +                run.k_bad_a += std::memcmp(hka.data() + koff, want, krow_bytes) != 0;
 +                run.k_bad_b += std::memcmp(hkb.data() + koff, want, krow_bytes) != 0;
++                if (k8v4) run.k_bad_fp8 += std::memcmp(hka.data() + koff, hkf.data() + koff, krow_bytes) != 0;
                  for (size_t b = 0; b < row_bytes; ++b) {
                      ++v_total;
                      v_differ += hva[off + b] != hvb[off + b];
-@@ -748,7 +755,7 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+@@ -748,7 +762,7 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
              for (int h = 0; h < ink::kHeads; ++h) {
                  float want[ink::kHeadDim];
                  std::memcpy(want, qin.data() + (size_t) p * q_width + h * ink::kHeadDim, sizeof want);
@@ -126,7 +161,13 @@ index e8adec56..499864e0 100644
                  const size_t at = ((size_t) p * ink::kHeads + h) * ink::kHeadDim;
                  run.q_bad_a += std::memcmp(want, hqa.data() + at, sizeof want) != 0;
                  run.q_bad_b += std::memcmp(want, hqb.data() + at, sizeof want) != 0;
-@@ -772,10 +779,10 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+@@ -767,15 +781,15 @@ static bool run_prepare_paths(int writer, PrepareRun& run) {
+         run.e2e_decode = rel_l2(got_decode, std::vector<double>(want_all.end() - (ptrdiff_t) step * q_width, want_all.end()));
+     }
+     for (void* ptr : {(void*) dy, (void*) dtaps, (void*) dones, (void*) dtable, (void*) dgate, (void*) dring, (void*) qa, (void*) ra, (void*) sa,
+-                      (void*) qb, (void*) rb, (void*) sb, (void*) oa, (void*) ob, (void*) dpos, (void*) ka, (void*) va, (void*) kb, (void*) vb, scratch})
++                      (void*) qb, (void*) rb, (void*) sb, (void*) oa, (void*) ob, (void*) dpos, (void*) ka, (void*) va, (void*) kb, (void*) vb, (void*) kf, (void*) vf, (void*) qc, (void*) rc, (void*) sc, scratch})
+         if (ptr) cudaFree(ptr);
      return ok;
  }
  // Runs the checks above for one writer mode and for the shipped writer on the same data (the error gate's baseline).
@@ -140,18 +181,22 @@ index e8adec56..499864e0 100644
      else base = run;
      if (!ok) return false;
      const char* const names[2] = {"prompt", "decode"};
-@@ -784,8 +791,8 @@ static bool check_prepare_paths(int writer) {
+@@ -784,9 +798,11 @@ static bool check_prepare_paths(int writer) {
          const int k_bad = path == 0 ? run.k_bad_a : run.k_bad_b, q_bad = path == 0 ? run.q_bad_a : run.q_bad_b;
          const double e2e = path == 0 ? run.e2e_prompt : run.e2e_decode, ref_e2e = path == 0 ? base.e2e_prompt : base.e2e_decode;
          const double v_rms = path == 0 ? run.v_rms_a : run.v_rms_b;
 -        std::printf("kv nvfp4 prepare parity: mode=%s path=%s k_bytes_equal=%d q_equal=%d v_diff=%.5f e2e_rel=%.5g ref_e2e_rel=%.5g\n",
 -                    writer_name(writer).c_str(), names[path], k_bad == 0, q_bad == 0, run.v_diff, e2e, ref_e2e);
-+        std::printf("kv %s prepare parity: mode=%s path=%s k_bytes_equal=%d q_equal=%d v_diff=%.5f e2e_rel=%.5g ref_e2e_rel=%.5g\n",
-+                    k8v4 ? "k8v4" : "nvfp4", writer_name(writer).c_str(), names[path], k_bad == 0, q_bad == 0, run.v_diff, e2e, ref_e2e);
-         pass &= k_bad == 0 && q_bad == 0 && run.v_diff <= 0.01 && v_rms <= 0.2 && std::isfinite(e2e) && e2e <= 2.0 * ref_e2e + 1e-3;
+-        pass &= k_bad == 0 && q_bad == 0 && run.v_diff <= 0.01 && v_rms <= 0.2 && std::isfinite(e2e) && e2e <= 2.0 * ref_e2e + 1e-3;
++        std::printf("kv %s prepare parity: mode=%s path=%s k_bytes_equal=%d k_equal_fp8=%d q_equal=%d v_diff=%.5f e2e_rel=%.5g ref_e2e_rel=%.5g\n",
++                    k8v4 ? "k8v4" : "nvfp4", writer_name(writer).c_str(), names[path], k_bad == 0, run.k_bad_fp8 == 0, q_bad == 0, run.v_diff, e2e, ref_e2e);
++        // the relative bound is vacuous for writer 0 (base is the run itself), so an absolute bound also applies (a proposal, 0.3: not measured on a GPU)
++        pass &= k_bad == 0 && run.k_bad_fp8 == 0 && q_bad == 0 && run.v_diff <= 0.01 && v_rms <= 0.2 && std::isfinite(e2e) && e2e <= 2.0 * ref_e2e + 1e-3 &&
++                e2e <= 0.3;
      }
      return pass;
-@@ -836,12 +843,498 @@ static bool bench_writer(int writer) {
+ }
+@@ -836,12 +852,498 @@ static bool bench_writer(int writer) {
      return ok;
  }
  
@@ -653,7 +698,7 @@ index e8adec56..499864e0 100644
      const int64_t depths[] = {0, 8192, 32768, 65536, 131072, 262144};
      const int widths[] = {1, 3, 8};
      int dev = 0;
-@@ -872,15 +1365,18 @@ static bool bench_attention() {
+@@ -872,15 +1374,18 @@ static bool bench_attention() {
              if (!ok) break;
              const bool window = depth == 0;
              const int64_t cap = window ? ink::kExtent + ink::kDecodeRows : depth;
@@ -677,7 +722,7 @@ index e8adec56..499864e0 100644
              for (const int rows : widths) {
                  const int64_t p0 = (window ? 8192 : depth) - rows;
                  std::vector<int32_t> hp(rows);
-@@ -890,11 +1386,11 @@ static bool bench_attention() {
+@@ -890,11 +1395,11 @@ static bool bench_attention() {
                  pa.yq = y; pa.yk = y + ink::kProjQ; pa.yv = y + ink::kProjQ + ink::kProjKV; pa.ldq = pa.ldk = pa.ldv = ink::kProj;
                  pa.pos = pos; pa.full = !window; pa.k_conv = taps; pa.v_conv = taps; pa.q_scale = qs; pa.r_scale = rs;
                  pa.k_ring = kr; pa.v_ring = vr; pa.k_cache = kc; pa.v_cache = vc; pa.cap = cap;
@@ -691,7 +736,7 @@ index e8adec56..499864e0 100644
                  aa.window = window ? ink::kExtent : 0; aa.gate = y + ink::kOffGate; aa.gate_ld = ink::kProj;
                  aa.q8 = q8;
                  aa.min_full_keys = window ? 0 : p0 + 1;
-@@ -906,7 +1402,7 @@ static bool bench_attention() {
+@@ -906,7 +1411,7 @@ static bool bench_attention() {
                  cudaEventRecord(t1);
                  float ms = 0.f;
                  ok = check_cuda(cudaEventSynchronize(t1), "bench") && check_cuda(cudaEventElapsedTime(&ms, t0, t1), "bench");
@@ -700,7 +745,7 @@ index e8adec56..499864e0 100644
                  std::printf("kv bench: %s %-6s %d rows: %8.1f us a window's attention, %6.0f GB/s of one row's K and V\n",
                              window ? "window ring" : "full cache ", f.name, rows, us, kv / us / 1000.);
                  if (!window) {
-@@ -934,12 +1430,13 @@ static bool bench_attention() {
+@@ -934,12 +1439,13 @@ static bool bench_attention() {
  }
  
  int main(int argc, char** argv) {
@@ -715,7 +760,7 @@ index e8adec56..499864e0 100644
          else if (std::strcmp(argv[i], "--all-writers") == 0) {
              for (int sc = 0; sc < 3; ++sc)
                  for (int rt = 0; rt < 3; ++rt) writers.push_back(sc | (rt << 2));
-@@ -948,9 +1445,10 @@ int main(int argc, char** argv) {
+@@ -948,9 +1454,10 @@ int main(int argc, char** argv) {
              ++i;
          } else {
              std::fprintf(stderr,
@@ -728,7 +773,7 @@ index e8adec56..499864e0 100644
              return 2;
          }
      }
-@@ -958,6 +1456,12 @@ int main(int argc, char** argv) {
+@@ -958,6 +1465,12 @@ int main(int argc, char** argv) {
      int devices = 0;
      if (cudaGetDeviceCount(&devices) != cudaSuccess || devices == 0) return 77;   // no CUDA device: skip
  
@@ -741,7 +786,7 @@ index e8adec56..499864e0 100644
      constexpr int rows = 257;
      constexpr size_t row_bytes = ink::kKvNvfp4RowBytes;
      std::mt19937 rng(0x4e76);
-@@ -1015,6 +1519,7 @@ int main(int argc, char** argv) {
+@@ -1015,6 +1528,7 @@ int main(int argc, char** argv) {
      bool ok = mismatches == 0 && check_decode_selftest() && check_attention_nvfp4(extended);
      ok = check_prepare_paths(0) && ok;   // the shipped writer through attn_prepare and decode_prepare
      for (const int writer : writers) ok = check_writer(writer) && ok;

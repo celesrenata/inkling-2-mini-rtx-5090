@@ -31,7 +31,7 @@ Cause (read from code): `attn_prepare_kernel` in `ops.cu`, the prompt path, call
 Fix: pass `a.writer`, remove the default (a missed site now fails to compile; confirmed: with only the default removed, the host build stopped with one error at `ops.cu(315)`), a test override `kv_writer_set_test_override`, and `check_prepare_paths` in the parity binary, which runs `attn_prepare` and `decode_prepare` per mode (built, not run). Default writer bytes are unchanged. Re-run needed: `kv-k8v4-run-plan.md` part 1.
 ## Capacity (estimates)
 - Measured with fp8 and nvfp4 in the 10,248 MiB pool with the official pack (`kv-precision.md`): fp8 524,288 positions, nvfp4 747,110.
-- k8v4: about 645K positions (**estimate**: 524,288 x 16 / 13 ratio; `nvfp4-accuracy.md` gives the same figure). `nvfp4-accuracy.md` also gives about 1.33M for the IQ3_S pack's 16,842 MiB pool; that figure was not re-derived here. The engine's `KV pool` line at `--max-context 1048576` is the measurement (run plan part 5).
+- k8v4: about 645K positions (**estimate**: 524,288 x 16 / 13 ratio; `nvfp4-accuracy.md` gives the same figure). The engine's `KV pool` line at `--max-context 1048576` is the measurement (run plan part 5).
 ## Reader (patch 0014)
 New kernel `attn_k8v4_kernel<16/32>` in `attn_k8v4.cu`: reader d1 with a 128 B key slot decoded exactly by `__nv_cvt_fp8x2_to_halfraw2` and the 80 B NVFP4 value slot. Same chunk (64), quad softmax and row-sum tree as d1, so key logits use the same decoded operands as the fp8 reader (**design intent, not measured**). Prompt reader: `KvKind::K8v4` in `attn_prompt.cu`.
 Resource usage, from `cuobjdump --dump-resource-usage` on `bin/basalt` of the FEAT-003 build (read only, nothing run; **verified** for that build):
