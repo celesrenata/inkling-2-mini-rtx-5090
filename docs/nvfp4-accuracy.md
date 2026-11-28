@@ -167,7 +167,31 @@ Wikitext KLD (100 x 512) and teacher-forced KLD of NVFP4 against fp8 at depth:
 | fp8 reference | 0.00431 | 97.05% | 0 | 0 | 0 | |
 
 Findings:
-1. The 128-point Hadamard rotation of K is essential. Without it (r0) or with 16-point blocks (r16), KLD rises 30x to 0.2 and top-1 falls to 81 to 83%. Inkling's keys have outlier channels that one 16-value scale cannot cover.
+1. On the GPU, the r0 (no rotation) and r16 modes raise KLD 30x to about 0.2 and drop top-1 to 81 to 83%. **This is probably a bug in those modes, not a property of the keys**: the offline evaluation of the real dump (below) finds legacy+r0 and legacy+r16 within 10% of legacy. A likely cause is that the writer stops (or changes) the K rotation while Q is still rotated with the 128-point transform. Unresolved; do not use r0/r16 results as evidence about rotation.
 2. Scale selection gives only small gains. `f6` lowers wikitext KLD by 3% and 256K teacher-forced KLD by 5% (0.01002 to 0.00956), enough to pass G4. `mse` helps short context and hurts long context.
 3. Neither closes the gap to fp8 (0.00431). The remaining error needs either more bits where they matter (the offline report will rank k8v4, sidecar and fp16-scale formats on the real dump) or a rotation of V as well.
 Recommendation pending the offline report: make `f6` the NVFP4 writer default (it is free in bytes and speed and passes G4).
+
+## Offline evaluation of the real 32K dump (`results/2026-11-28-nvfp4-writer/offline/report.md`)
+CPU tool on 32,768 positions of a coding prompt, 8 full-attention visits, 63 sampled query positions x 24 heads. Reference fp16. Median over samples; the output gate is omitted.
+
+| Format | Bytes per position per head (K+V) | rel. output error | logit KL | gain vs legacy |
+|---|---:|---:|---:|---:|
+| fp8 | 256 | 0.0183 | 0.00265 | 3.81x |
+| **k8v4** (fp8 K, NVFP4 V) | 208 | 0.0356 | **0.00265** | 1.95x |
+| mse+r16 | 160 | 0.0567 | 0.0243 | 1.23x |
+| mse | 160 | 0.0571 | 0.0245 | 1.22x |
+| f6 | 160 | 0.0621 | 0.0304 | 1.12x |
+| sidecar4 | 160 | 0.0625 | 0.0320 | 1.11x |
+| legacy+r0 | 160 | 0.0639 | 0.0326 | 1.09x |
+| fp16scale | 160 | 0.0687 | 0.0370 | 1.01x |
+| legacy (shipped) | 160 | 0.0695 | 0.0384 | 1.00x |
+| legacy+v128 / +v16 (rotate V) | 160 | 0.0699 / 0.0701 | 0.0384 | 0.99x |
+
+Findings:
+- **Keys carry the logit error.** k8v4 has the same logit KL as fp8 (V does not enter the scores). Its remaining output error comes from V. Key precision is what NVFP4 loses; Granite found the same for contradiction detection.
+- Scale tweaks within 160 B give 10 to 23%. Rotating V gives nothing.
+- Visit 7 (the last full visit) has about 1.6x the error of the others in every format.
+- The offline ranking of `mse` above `f6` does not hold on the GPU at long context (`mse` 256K teacher-forced KLD 0.01022 vs `f6` 0.00956). The GPU is the reference.
+
+Capacity per format (estimate from the 10,248 MiB pool measured with the official pack): fp8 524K positions, k8v4 about 645K (13 KiB/position), NVFP4 747K. With the IQ3_S pack's 16,842 MiB pool: k8v4 about 1.33M.
