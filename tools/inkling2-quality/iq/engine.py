@@ -84,7 +84,9 @@ def engine_command(engine_bin: str, model: str, max_context: int, kv: str, rows_
 
 class EngineScorer:
     def __init__(self, *, engine_bin: str, model: str, max_context: int, kv: str, rows_path: str,
-                 engine_args: list[str] | None = None, log_path: str | None = None, gpu: str = "0"):
+                 engine_args: list[str] | None = None, log_path: str | None = None, gpu: str = "0",
+                 env: dict | None = None):
+        self.env = env  # extra environment words (BASALT_NVFP4_WRITER, ...) on top of the parent's
         self.cmd = engine_command(engine_bin, model, max_context, kv, rows_path, engine_args or [], gpu)
         self.rows_path = rows_path
         self.log_path = log_path
@@ -125,8 +127,9 @@ class EngineScorer:
             os.remove(self.rows_path)
         log = open(self.log_path, "wb") if self.log_path else subprocess.DEVNULL
         self._log = log
+        env = {**os.environ, **self.env} if self.env else None
         self.proc = subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True,
-                                     bufsize=1)
+                                     bufsize=1, env=env)
         threading.Thread(target=self._pump, daemon=True).start()
         self._wait_line(("READY",), timeout)
 
@@ -150,6 +153,32 @@ class EngineScorer:
         self._prev = size
         return "ok", chunk.decode("utf-8")
 
+    def score_full(self, ids: list[int], first: int, n_vocab: int | None = None, timeout: float = 7200.0) -> tuple[str, dict | str]:
+        """Score one stream with whole binary rows (score_top 0): int64 pos, int32 target, n_vocab float32 log
+        probabilities per row (12 + 4 * n_vocab bytes). Nothing is read into memory: returns ("ok", {"offset",
+        "nbytes", "n_rows", "row_bytes"}), the byte range this request appended to the shared rows file, or
+        ("capacity_refused", ERR line). The range is checked against the expected row count."""
+        n_vocab = N_VOCAB if n_vocab is None else n_vocab
+        check_stream(ids, first)
+        self.proc.stdin.write(f"GEN 1 score={first} score_top=0 {','.join(map(str, ids))}\n")
+        self.proc.stdin.flush()
+        line = self._wait_line(("DONE", "ERR"), timeout)
+        self.last_message = None
+        if line.startswith("ERR"):
+            self.last_message = line
+            return "capacity_refused", line
+        row_bytes = 12 + 4 * n_vocab
+        n_rows, start = len(ids) - 1 - first, self._prev
+        end = time.time() + 30.0  # the engine's stdio buffer may flush a moment after DONE
+        while True:
+            size = os.path.getsize(self.rows_path) if os.path.exists(self.rows_path) else 0
+            if size - start >= n_rows * row_bytes or time.time() > end:
+                break
+            time.sleep(0.2)
+        if size - start != n_rows * row_bytes:
+            raise EngineError(f"binary rows: {size - start} bytes written, expected {n_rows} x {row_bytes}")
+        self._prev = size
+        return "ok", {"offset": start, "nbytes": size - start, "n_rows": n_rows, "row_bytes": row_bytes}
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:
             try:

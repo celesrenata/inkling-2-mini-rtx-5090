@@ -186,6 +186,43 @@ def kld_fn(ctx: int, a_entry: dict, b_entry: dict) -> dict:
                                                           for k, v in m["regions"].items()}}
 
 
+ESTIMATOR_CHOICES = ("legacy", "exact", "coarse")
+def kld_fn_for(estimator: str = "legacy", log: list | None = None):
+    """A `report.compare(kld_fn=...)` callback with a selectable estimator (transition from the top-K estimator).
+    Text entries ({rows_path, ids_path, first}) only support `legacy`. Binary entries ({rows_bin, offset, n_rows,
+    n_vocab, ids_path, first}, written by the whole-row scorer, see iq.kldfull) support all three, and every
+    call also reports all three means under "estimators". `legacy` on binary rows is the old estimator fed with
+    the top 256 of the full rows. Each result is appended to `log` (ctx, estimators) for printing both."""
+    if estimator not in ESTIMATOR_CHOICES:
+        raise ValueError(f"estimator must be one of {ESTIMATOR_CHOICES}")
+    def fn(ctx: int, a_entry: dict, b_entry: dict) -> dict:
+        if "rows_bin" not in a_entry and "rows_bin" not in b_entry:
+            if estimator != "legacy":
+                raise ValueError(f"estimator {estimator} needs binary rows (the run used score_top 1..256 text rows)")
+            r = kld_fn(ctx, a_entry, b_entry)
+            r["estimators"] = {"legacy": r["mean_kld"]}
+        else:
+            from .. import kldfull
+            with open(a_entry["ids_path"]) as f:
+                ids = json.load(f)
+            with open(b_entry["ids_path"]) as f:
+                if ids != json.load(f):
+                    raise ValueError(f"ctx {ctx}: the two runs scored different token streams")
+            c = kldfull.compare_rows_files(a_entry["rows_bin"], b_entry["rows_bin"], a_entry["n_vocab"],
+                                           a_entry.get("offset", 0), b_entry.get("offset", 0), a_entry["n_rows"],
+                                           ids=ids, first=a_entry["first"])
+            n = len(c["pos"])
+            mean = {e: sum(c[e]) / n for e in ESTIMATOR_CHOICES}
+            r = {"mean_kld": mean[estimator], "top1": sum(c["top1"]) / n, "dnll": sum(c["dnll"]) / n,
+                 "missing_ids": 0, "estimators": mean,
+                 "regions": {name: {"mean_kld": sum(c[estimator][sl]) / len(c[estimator][sl]),
+                                    "top1": sum(c["top1"][sl]) / len(c["top1"][sl])}
+                             for name, sl in (("copy", slice(0, COPY)), ("unseen", slice(COPY, None)))
+                             if c[estimator][sl]}}
+        if log is not None:
+            log.append((ctx, r["estimators"]))
+        return r
+    return fn
 def score_to_files(scorer, stream: dict, rows_out: str, ids_out: str) -> dict:
     """Run one stream and save its rows text and ids. Returns a results `kld` entry (status ok) or a refusal entry."""
     status, rows = run_stream(scorer, stream)
