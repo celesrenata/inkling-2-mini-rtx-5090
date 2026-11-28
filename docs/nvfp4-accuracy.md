@@ -1,8 +1,8 @@
 # NVFP4 KV accuracy: code facts and offline evaluation
 
 Goal: raise the accuracy of the NVFP4 KV cache (flake attr `basalt-nvfp4kv-d1`, patches 0001 to 0006) without changing the
-byte layout the readers decode. This file is filled in stages. `Code facts` is read from source. The other sections are
-placeholders that FEAT-003 fills from the offline tool's output.
+byte layout the readers decode. `Code facts` is read from source. `Candidates`, `What the offline tool decides` and `Open points` are written before any
+measurement: all gains are estimates. The run plan is `nvfp4-accuracy-run-plan.md`.
 
 Tags: **verified** = read from the patched tree this session; **estimate** = derived, not measured. All file:line cites are in
 the patched tree (pin 6035661e + patches 0001..0006), paths relative to the Basalt source root, `kernels/` meaning
@@ -68,8 +68,23 @@ values are stored as they are (`kernels/prep.cuh:203-224`, transform `:180-199`)
   the `fp16scale` option needs 16 B for scales: both change the reader, so they are evaluation only.
 
 ## Candidates
+Ranked by expected gain per byte and per microsecond. Today: fp8 is 16 KiB and NVFP4 10 KiB per position. Every "predicted gain" is an **estimate** and names its basis. None of it was measured on a GPU or on real model data: **nothing ran on a GPU** for this file. The offline tool (section below) turns the estimates into numbers once a dump exists.
 
-Filled by FEAT-003 from the offline tool run. Quantizer registry in `tools/nvfp4-accuracy/nvfp4_eval.py`:
+| # | Candidate | Bytes per position | Reader change | Writer cost | Predicted accuracy gain (estimate) | Status in this change |
+|---|---|---|---|---|---|---|
+| 1 | Per-block scale search: `mse` (best of 6 neighbouring E4M3 scale codes by block SSE) and `f6` (Four Over Six, arXiv 2512.02010). E2M1 steps are coarser near the top of the range, so mapping the block maximum to 4 instead of 6 for some blocks, and picking the best of neighbouring scale codes, cuts block MSE | 10 KiB (0 more) | none | a few us a layer (estimate; the parity `--bench` measures it) | 5-15 % lower K and V reconstruction MSE (estimate; basis: the paper's block-MSE argument and the synthetic check in `nvfp4_eval.py --selftest`, where `mse` beats `legacy` on 67.7 % of gaussian blocks and 45.7 % of t(2) blocks, total heavy-tailed SSE ratio 0.902; synthetic data, not the model) | **Implemented** in patch 0011 (`BASALT_NVFP4_WRITER=mse` or `f6`) |
+| 2 | Key rotation choice: `r16` and `r0` against today's `r128`. With a per-16 scale, a full 128-point rotation spreads an outlier over blocks and removes the advantage of per-block scales | 10 KiB | none | writer plus Q prep only | Sign unknown (estimate: no basis for a size) | **Implemented** as selectable modes in 0011 (`mse+r16`, `mse+r0`, ...); the offline tool picks |
+| 3 | Near-tail hybrid: FP8 ring of the last about 1,040 positions per full visit, read with the existing windowed FP8 reader and merged with the NVFP4 far read through the split-combine | +about 16 MiB total, constant (estimate, below) | yes, in three readers (`attn.cu`, `attn_nvfp4_d.cu`, `attn_prompt.cu`) plus the merge | a second write per row | Removes the near-range error, which dominates the 512-token wikitext metric (estimate; basis: every key of a 512-token context lies in the near range, `kv-precision.md`) | **Not implemented**: needs a reader split and merge and cannot be validated without a GPU. The tool's region breakdown measures how much error it would remove |
+| 4 | fp16 per-block scale in the 16 B scale area (80 B row kept) | 10 KiB | yes (scale decode) | small | Removes scale rounding; small once `mse` picks the best E4M3 code (estimate) | **Not implemented**; measured offline as `fp16scale` |
+| 5 | First 64 positions in FP8 (sink block, about 1 MiB, estimate) | +about 1 MiB total | yes | small | Only if the region breakdown shows the first positions dominate (estimate: unlikely, Code facts item 4) | **Not implemented** |
+| 6 | V rotation (`v128`, `v16`) | 10 KiB | yes: rotate back in three reader epilogues before the gate | writer | Expected small: values are RMS-normalised (estimate) | **Not implemented**; measured as `v128` / `v16` |
+| 7 | Outlier sidecar in the 8 pad bytes (4 largest abs values per row in FP8) | 10 KiB | yes | writer | Unknown (estimate: helps rows with one dominant element) | **Not implemented**; measured as `sidecar4` |
+| 8 | K in FP8 for the most sensitive visits or all (`k8v4`) | 13 KiB (+30 %) | yes: mixed-format path | writer | Removes the K share of the error (estimate; the per-visit table shows whether a few visits carry it) | **Not implemented**; measured as `k8v4` |
+| 9 | Literature: KIVI / KVQuant per-channel key scales and QuaRot-style rotation. Rotation is covered by 2. Per-channel K scaling needs a calibration table per visit | n/a | yes | n/a | n/a | Out of scope |
+
+Row 3's constant (estimate): 1,040 positions x 8 visits x 2 (K and V) x 8 kv heads x 128 channels x 1 B FP8 = 17.0 MB, about 16 MiB; FP8 scale bytes not counted.
+
+Quantizer registry in `tools/nvfp4-accuracy/nvfp4_eval.py`:
 
 | name | rule | bytes K+V / position / kv head | reader change |
 |---|---|---|---|
@@ -84,21 +99,33 @@ Filled by FEAT-003 from the offline tool run. Quantizer registry in `tools/nvfp4
 Reference formats: `fp16` (exact), `fp8` (unit-scale E4M3, 256 B), `legacy`.
 
 ## What the offline tool decides
+Tool: `uv run --with numpy python tools/nvfp4-accuracy/nvfp4_eval.py --dump DIR --out OUT`. After the dump run (run plan step 1), the report decides the points below. **The thresholds are proposals for the user and are fixed here, before any number exists, so they cannot be tuned after seeing the report.**
 
-Filled by FEAT-003. Tool: `uv run --with numpy python tools/nvfp4-accuracy/nvfp4_eval.py --dump DIR --out OUT`.
+| Decision | Rule (proposal) |
+|---|---|
+| (a) Recommended default writer mode | The mode with the lowest median attention-output error across the 8 visits, if its median error is at least 5 % lower than `legacy` and its p95 is not higher than `legacy`'s. Otherwise keep `legacy` |
+| (b) `r16` or `r0` against `r128` for K | Per visit, by the same median/p95 rule against `mse+r128` (or the mode chosen in (a)) |
+| (c) Hybrid near tail | Go if the near region (last 1,024 positions) carries at least 50 % of the `legacy` output error at 32K. No-go otherwise |
+| (d) K in FP8 on some visits | Go for a visit if its K error share is clearly above the others in the per-visit table (proposal: more than twice the median visit's share); no-go if the shares are even |
+| (e) A reader change (`fp16scale`, `v128`, `sidecar4`) | Open a reader-change item only if a candidate gives a further reduction of at least 10 % over the best writer-only mode |
 
 Attention model (also in `--help`): for query head h of kv head h//3 at sampled position p,
 `logit_j = (1/sqrt 128) q.k_j + (p-j < 1024 ? sum_d r[d] table[d][p-j] : 0)` over keys j <= p, softmax over those keys and the
 per-head sink logit (denominator only), `o = sum p_j v_j`. q and r already carry the qk_clip/rel_clip and tau scaling. The output
 gate (elementwise sigmoid) is omitted: it scales reference and test the same way. Q is not rotated in the dump; the tool rotates q
 and k together with the rotation of the format under test.
-
 Metrics: NMSE of K (in the rotated domain) and V per (visit, kv head); per (visit, query head, sampled position) relative
 output error, mean absolute logit error and KL(p_ref || p) over keys plus sink; medians and p95 over positions; region oracle
 substitution (first 64 positions, near = last 1024, rest) to decide the hybrid-tail question. Reference is fp16 (the dump);
-fp8 and legacy are also used as references. fp16 storage of the dump adds <= 2^-11 relative error, three orders below the NVFP4
-error.
+fp8 and legacy are also used as references.
 
+**Limits of the offline decision.**
+- The dump covers one prompt of 32K coding tokens and 64 sampled query positions per visit (default `from=1024,every=508`). Depth effects at 128K and 256K are not covered; the tau factor grows from x1.14 at 32K to x1.35 at 256K (computed), so the key error matters more deeper.
+- The output gate is omitted.
+- The dump is fp16 (rounding adds up to 2^-11 relative error, three orders below the NVFP4 error).
+- The offline metric is the attention-output error of single layers, not KLD of the model's logits. A mode that wins offline can still fail on KLD: steps 3 and 4 of the run plan are the check.
+- The wikitext 512 metric is blind to depth effects, and a near tail would drive its gap to about zero without saying anything about depth. Judge a hybrid tail with the teacher-forced test at 128K and 256K.
+- Synthetic-data numbers from the selftest are not model results.
 Implementation notes and deviations (verified by the selftest):
 - E4M3 and E2M1 are implemented in numpy without ml_dtypes (126 positive finite E4M3 values, nearest, ties to even code).
   The WHT uses the CUDA butterfly order, so the rotated values are reproducible in float32.
@@ -115,5 +142,10 @@ Dump size check: 8 visits x (K+V 2 x 32768 x 8 x 128 x 2 B) = 1,073,741,824 B; Q
 table 524,288 B; qpos 256 B; total 1,078,247,680 B (about 1.00 GiB), checked in `--selftest`.
 
 ## Open points for the user
+Not decided here.
+1. **Bytes for accuracy.** How many bytes per position will you trade? Today fp8 is 16 KiB, NVFP4 10 KiB, K8V4 13 KiB (+30 %). A hybrid near tail adds a constant of about 16 MiB (estimate), not a per-position cost. Writer-only candidates (1 and 2) cost nothing.
+2. **Accuracy target.** Either wikitext KLD near fp8's 0.00431 (NVFP4 today 0.00665), or a teacher-forced (test 7) KLD at depth below a value you name. Today NVFP4 against fp8 is 0.00636 / 0.00862 / 0.00509 / 0.01002 at 32K / 64K / 128K / 256K (`results/2026-11-27-quality-full`, measured; the gate there is 0.01).
+3. **Hybrid tail.** Is it acceptable even though it makes the 512-token wikitext metric uninformative (all keys would sit in the FP8 ring)? Without it, only the writer-only candidates can be validated.
+4. **Thresholds.** Are the proposals in `What the offline tool decides` (5 % / 10 % / 50 %) acceptable?
 
-Filled by FEAT-003.
+The GPU steps that produce the numbers are in `nvfp4-accuracy-run-plan.md`. **Nothing ran on a GPU** for patches 0010 and 0011 or this file.
