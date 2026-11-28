@@ -1,0 +1,2351 @@
+{
+ "total_bytes": 3773774,
+ "cap_bytes": 4194304,
+ "repos": {
+  "basalt": {
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "license": "MIT",
+   "copyright": "Copyright (c) 2026 Jes\u00fas Gulfo",
+   "license_file": "LICENSES/basalt-LICENSE"
+  },
+  "qwen": {
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "license": "MIT",
+   "copyright": "Copyright (c) 2026 Masahiro Kiyota",
+   "license_file": "LICENSES/qwen-LICENSE"
+  }
+ },
+ "files": [
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/__init__.py",
+   "license": "MIT",
+   "sha256": "0513464b13dc476c3d4804735efee9dfc634dbd1da2499ae3c931329aaf73b4d",
+   "bytes": 157,
+   "file": "basalt/serve/__init__.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/__init__.py",
+   "license": "MIT",
+   "sha256": "5273da09459ed0151d7f02563ef71d637d7b6ab06ddec47d34ceeae071a6d116",
+   "bytes": 89,
+   "file": "basalt/serve/api/__init__.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/anthropic.py",
+   "license": "MIT",
+   "sha256": "b02e2934a95f2f955ea5ec6cba8b0b7b876a0af2372b4de2accc9ca89191adc6",
+   "bytes": 8793,
+   "file": "basalt/serve/api/anthropic.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/documents.py",
+   "license": "MIT",
+   "sha256": "699de840669ab1350712d2418cb57d6b8d5eeea8dfcc7ec78f89a9bb8daa6613",
+   "bytes": 26126,
+   "file": "basalt/serve/api/documents.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/grammar.py",
+   "license": "MIT",
+   "sha256": "66e7d1e44281d734821526ec60bccb3ea076ba66d4095990c883bb79d06fad0a",
+   "bytes": 3945,
+   "file": "basalt/serve/api/grammar.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/logit_bias.py",
+   "license": "MIT",
+   "sha256": "fe31ab3ebead6d3340c9caae1e38e8bd7fe6752c8c1b9fa2374148765cb1d004",
+   "bytes": 3108,
+   "file": "basalt/serve/api/logit_bias.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/logprobs.py",
+   "license": "MIT",
+   "sha256": "ea14bfaa292f17409cfaa1a51a4b0aa29130f83ecb22715771dd4c16e9eb0496",
+   "bytes": 8204,
+   "file": "basalt/serve/api/logprobs.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/logs.py",
+   "license": "MIT",
+   "sha256": "c0d2a9108cd5c77620b011311a939ae2979e20f3158877eb8c3a3dc20e5689ab",
+   "bytes": 2051,
+   "file": "basalt/serve/api/logs.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/openai.py",
+   "license": "MIT",
+   "sha256": "0cfa531248bcf381b771973b74193b21654917bc5973e71b90b51ad141eaa42f",
+   "bytes": 9028,
+   "file": "basalt/serve/api/openai.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/responses.py",
+   "license": "MIT",
+   "sha256": "369657a3d371a1600b23d0e803fd7b4633ec66300afecf9adeae9ea1eaa1a1f3",
+   "bytes": 34837,
+   "file": "basalt/serve/api/responses.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/api/structured.py",
+   "license": "MIT",
+   "sha256": "725c8fee3eb4ce7b9fe2c746fd22ec0e3b0fe1e7c66fcc8279ef38a7fc58f3e5",
+   "bytes": 2842,
+   "file": "basalt/serve/api/structured.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/config.py",
+   "license": "MIT",
+   "sha256": "86098399811d23acb5da01328e56c7d3b12a4bce9bb9fd8c18cd6bc31f06a1c3",
+   "bytes": 39095,
+   "file": "basalt/serve/config.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/__init__.py",
+   "license": "MIT",
+   "sha256": "7116c4ae3d120b0b7c867db930adbe8b495e7e01153daab322565d76b15dae95",
+   "bytes": 118,
+   "file": "basalt/serve/engine/__init__.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/console.py",
+   "license": "MIT",
+   "sha256": "99d02a9622a3cb2858e550eec125861f117119af2291308557abad0d7c60d35b",
+   "bytes": 12612,
+   "file": "basalt/serve/engine/console.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/errors.py",
+   "license": "MIT",
+   "sha256": "f3a97496c511cfbe751f841838715edc59db830d5b5ed20955d88e1ea720162b",
+   "bytes": 2343,
+   "file": "basalt/serve/engine/errors.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/flags.py",
+   "license": "MIT",
+   "sha256": "6e5b583472852835006262dfc68370988a962ff41c75b745652bd9cb2ffbc8d6",
+   "bytes": 598,
+   "file": "basalt/serve/engine/flags.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/image_source.py",
+   "license": "MIT",
+   "sha256": "6ac6516e1cddebd0a88e0fa509b6fd9e36a52b1da5268a1e0a02653ae17c773c",
+   "bytes": 26540,
+   "file": "basalt/serve/engine/image_source.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/lifeline.py",
+   "license": "MIT",
+   "sha256": "403fc2bf720328a8dedf6f02ca31a7e828f3ec92e26ca3ea6200c971323413a4",
+   "bytes": 5565,
+   "file": "basalt/serve/engine/lifeline.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/mock.py",
+   "license": "MIT",
+   "sha256": "1415bd833794eda2c5738c4e2d584be63c8f5a7e26468d951ae88b418f7e1848",
+   "bytes": 3492,
+   "file": "basalt/serve/engine/mock.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/modelfile.py",
+   "license": "MIT",
+   "sha256": "15cf0414dba827efffc660046d65e9199336864e29cf95ba311daf1d422a1052",
+   "bytes": 6048,
+   "file": "basalt/serve/engine/modelfile.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/process.py",
+   "license": "MIT",
+   "sha256": "c6e83aa883f230227c9cae119567e718be0a26d4e147fdd0a3425e18d0210982",
+   "bytes": 110045,
+   "file": "basalt/serve/engine/process.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/progress.py",
+   "license": "MIT",
+   "sha256": "c2f874c98933b0993aad7de3cea88ed893039046443bd7717b8dc251082a1f9f",
+   "bytes": 28486,
+   "file": "basalt/serve/engine/progress.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/slots.py",
+   "license": "MIT",
+   "sha256": "71d309460f9268ef3db83a90f6f25ce38023559767b3337f07ffec64ffbe444f",
+   "bytes": 3149,
+   "file": "basalt/serve/engine/slots.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/suspend.py",
+   "license": "MIT",
+   "sha256": "3e02e68b241cbd6ab293db08c323b8acab4c9b8e69d5d75e6ceb7b3c6aefda88",
+   "bytes": 2781,
+   "file": "basalt/serve/engine/suspend.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/vision.py",
+   "license": "MIT",
+   "sha256": "ef44d97bbf98913e8673d3578294e37358722b9701fc84bfb0c5b7abf7f87462",
+   "bytes": 31775,
+   "file": "basalt/serve/engine/vision.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/frontend.py",
+   "license": "MIT",
+   "sha256": "1afdb1a62cd135dda5341365112e118490fa80cf627bf6688c3cb3517ec595dd",
+   "bytes": 74255,
+   "file": "basalt/serve/frontend.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/handler.py",
+   "license": "MIT",
+   "sha256": "70fa028c3476df5a5b23cb3cf83b3179e46ce1233d67d858ea6931b0d9148fd6",
+   "bytes": 64945,
+   "file": "basalt/serve/handler.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/live.py",
+   "license": "MIT",
+   "sha256": "7fa5d9670489575a0bc40b7b2902852efebf4ea80f291d09127bbdae009c6b63",
+   "bytes": 4762,
+   "file": "basalt/serve/live.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/models/__init__.py",
+   "license": "MIT",
+   "sha256": "e7f45e9f4ca7f8a245332c156850826751023791626fe3220972ea3188bc49f9",
+   "bytes": 4799,
+   "file": "basalt/serve/models/__init__.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/models/deepseek41.py",
+   "license": "MIT",
+   "sha256": "5abf8ba0f5b20a6a0f0b13bf1353cd3c5bcb95cc4237be0232e0d254bcd47489",
+   "bytes": 12647,
+   "file": "basalt/serve/models/deepseek41.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/models/deepseek41_encoding.py",
+   "license": "MIT",
+   "sha256": "6f9f9bb49c56d3d828ed40a9aa4b50802c73649ece6dbc286b2a54f7d4005680",
+   "bytes": 37076,
+   "file": "basalt/serve/models/deepseek41_encoding.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/models/ernie55.py",
+   "license": "MIT",
+   "sha256": "bfda1bfad7b17061f29d913d92aaceca6ba96e67cc3a445de4aff758579c31aa",
+   "bytes": 15677,
+   "file": "basalt/serve/models/ernie55.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/models/hy4flash.py",
+   "license": "MIT",
+   "sha256": "c759af049677c25ae1a1bba8c19da4391b026e0e3b808819ed543215b0ac28b5",
+   "bytes": 14645,
+   "file": "basalt/serve/models/hy4flash.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/models/inkling2.py",
+   "license": "MIT",
+   "sha256": "5ce083b39350397c49f5e41c84d69eaa5403172bad9525f97740f533b4f1d1bb",
+   "bytes": 26307,
+   "file": "basalt/serve/models/inkling2.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/models/qwen.py",
+   "license": "MIT",
+   "sha256": "9626fac25887f34742c04d3100904b28c72d3eb263ecdbec0fdaa46a4fcf3ab1",
+   "bytes": 1670,
+   "file": "basalt/serve/models/qwen.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/monitor.py",
+   "license": "MIT",
+   "sha256": "34753903132d09f884865c39e6abfdf120614ffb62bbb96614b388c5ed16c07f",
+   "bytes": 16971,
+   "file": "basalt/serve/monitor.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/parking.py",
+   "license": "MIT",
+   "sha256": "38d3c05f62a3ddae279e4b67d9b34e4d918b9a59f572f99df7dfe2e897b8b9ac",
+   "bytes": 2880,
+   "file": "basalt/serve/parking.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/prometheus.py",
+   "license": "MIT",
+   "sha256": "4afa26519682cb0b966cd6648624d44d2e6ed7bf72f90b402474ce7a239bcb6d",
+   "bytes": 12364,
+   "file": "basalt/serve/prometheus.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/prompt.py",
+   "license": "MIT",
+   "sha256": "2a5370e34844e674289943c8a1b4e2ddee89eb95ec0bc2cd9fa85f5545c16299",
+   "bytes": 6639,
+   "file": "basalt/serve/prompt.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/router.py",
+   "license": "MIT",
+   "sha256": "70b3806ddd808e6c5582599ee265cb7be71f8eddbb3785cf99e43f369dbf9f0a",
+   "bytes": 19509,
+   "file": "basalt/serve/router.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/security.py",
+   "license": "MIT",
+   "sha256": "8f1920f33d804be76825401073dfc24aae97669d5a17624d2fcfd2f7b02363d8",
+   "bytes": 10503,
+   "file": "basalt/serve/security.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/server.py",
+   "license": "MIT",
+   "sha256": "32d0bf4efb50c7b0ae6027b962f736a19abc78825a839ff560b5e1cf862e4392",
+   "bytes": 29336,
+   "file": "basalt/serve/server.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/service.py",
+   "license": "MIT",
+   "sha256": "9495e36c44371a29d2d84158413ed9fe79279c9a30b99865ec83151adb1bb4f6",
+   "bytes": 133757,
+   "file": "basalt/serve/service.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/__init__.py",
+   "license": "MIT",
+   "sha256": "b5029ee91b5f804f4c7e88863a6809b25576bfc880b4b7daa9d78f3003bc6c8e",
+   "bytes": 76,
+   "file": "basalt/serve/tests/__init__.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_answer_now.py",
+   "license": "MIT",
+   "sha256": "c9c0832c6a046882928c50a9ee63574cd065eac149c2bc9e25c897ca634482c8",
+   "bytes": 22635,
+   "file": "basalt/serve/tests/test_answer_now.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_auto_flags_line.py",
+   "license": "MIT",
+   "sha256": "2609ca710de33ac536fafdf1e5b92e539d833da7f66009be6a1703b4d2c6d021",
+   "bytes": 3323,
+   "file": "basalt/serve/tests/test_auto_flags_line.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_billing_stamp.py",
+   "license": "MIT",
+   "sha256": "a292fb5b1f8d1a50f968223713e08a9805c95829c45ad702616caa6840c828aa",
+   "bytes": 4669,
+   "file": "basalt/serve/tests/test_billing_stamp.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_body_timeout.py",
+   "license": "MIT",
+   "sha256": "0b05104f6a61de953fde1152c443eb9423819dcc3c9e39f3c8820f56605aeec1",
+   "bytes": 4307,
+   "file": "basalt/serve/tests/test_body_timeout.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_budget_wrap.py",
+   "license": "MIT",
+   "sha256": "4ae92a02bda41f0d80d94939f988d491fd6163667f124828e262c3dab029f36f",
+   "bytes": 8769,
+   "file": "basalt/serve/tests/test_budget_wrap.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_chat_tool_results.py",
+   "license": "MIT",
+   "sha256": "b812eef61146326ea009ca54ec6637d11d880a29e26a6741826a2feaad5e91a4",
+   "bytes": 6083,
+   "file": "basalt/serve/tests/test_chat_tool_results.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_chunked_body.py",
+   "license": "MIT",
+   "sha256": "e6f000a7b2c57d59ef98f405b0bdb36133d55506d3e93b88c2dba36513efaba8",
+   "bytes": 6274,
+   "file": "basalt/serve/tests/test_chunked_body.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_concurrency.py",
+   "license": "MIT",
+   "sha256": "fa376b2b56862ea885569adad5bba47777ae2f08a59ac8d3bebad7c9bd0b00b3",
+   "bytes": 17047,
+   "file": "basalt/serve/tests/test_concurrency.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_config.py",
+   "license": "MIT",
+   "sha256": "eff4aedd0418eb16ca45b0b3d1e88f7e414f02942387da1b52674b333359c884",
+   "bytes": 42301,
+   "file": "basalt/serve/tests/test_config.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_console_figures.py",
+   "license": "MIT",
+   "sha256": "de97801212eb9ef36bb739c04b227a33b937c8ee147138a603e6e15cdf48504b",
+   "bytes": 7809,
+   "file": "basalt/serve/tests/test_console_figures.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_console_lines.py",
+   "license": "MIT",
+   "sha256": "1307ecb57ec4a96d33c89bd299403b84c3cf49c37b90614541c5bf0ef3312152",
+   "bytes": 10747,
+   "file": "basalt/serve/tests/test_console_lines.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_console_page.py",
+   "license": "MIT",
+   "sha256": "ffcd804b9916b73667681a445a6fd06fafd6a258c4edb6e285160d278a6b1151",
+   "bytes": 30163,
+   "file": "basalt/serve/tests/test_console_page.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_content_fences.py",
+   "license": "MIT",
+   "sha256": "6a78c56ea1bbadc25a50d4917a946500a72c3f64366a536bb95af67c1ec3884c",
+   "bytes": 6285,
+   "file": "basalt/serve/tests/test_content_fences.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_context_overflow.py",
+   "license": "MIT",
+   "sha256": "eaf2b2a7f08ad2c280150b8729d78a971a6710fa7cc385964a3ac5ee107a1105",
+   "bytes": 3762,
+   "file": "basalt/serve/tests/test_context_overflow.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_control_cancel.py",
+   "license": "MIT",
+   "sha256": "37c72bff14dbec78d694480d04ae5d921a897ea5df1ec87a89b58cee724c3b48",
+   "bytes": 1712,
+   "file": "basalt/serve/tests/test_control_cancel.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_death_note.py",
+   "license": "MIT",
+   "sha256": "af80352bf37f2cdc165586d05ad5ee1c0a9a28adb3879333ef145573ef12a11e",
+   "bytes": 7680,
+   "file": "basalt/serve/tests/test_death_note.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_deepseek41_dialect.py",
+   "license": "MIT",
+   "sha256": "210a34af9c8019107181d4b8027843c801cc0521c8d4975b712bb9a9cdc28fd0",
+   "bytes": 25103,
+   "file": "basalt/serve/tests/test_deepseek41_dialect.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_deepseek_context.py",
+   "license": "MIT",
+   "sha256": "529828fe58766af801857a476dfe301e9d4d7e72f87af40e52a15d0abc800378",
+   "bytes": 5937,
+   "file": "basalt/serve/tests/test_deepseek_context.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_detok.py",
+   "license": "MIT",
+   "sha256": "ea4dcfa798bff85ac132d4b47ed969fe8bd83e00fc55bf6341537160547a4ad9",
+   "bytes": 10992,
+   "file": "basalt/serve/tests/test_detok.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_documents.py",
+   "license": "MIT",
+   "sha256": "7e3b28d4cd6c28abe8a8642689ec93ff8f140902aed6cd7f27a63297d6cb312a",
+   "bytes": 30761,
+   "file": "basalt/serve/tests/test_documents.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_encode_timeout.py",
+   "license": "MIT",
+   "sha256": "a66048ad6eb7fe7374ef2ce416e84ad81410e75e559f903a09e3a910512c49ef",
+   "bytes": 3947,
+   "file": "basalt/serve/tests/test_encode_timeout.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_engine_err_status.py",
+   "license": "MIT",
+   "sha256": "cbbf6625895ceecb0722d4bff25df541daf7d0281eb6ebcf24d526ac23cafdd2",
+   "bytes": 4223,
+   "file": "basalt/serve/tests/test_engine_err_status.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_engine_info.py",
+   "license": "MIT",
+   "sha256": "3bc779e5efc4425656bde310c74c2a7ea3ffceb6876755bb9695c1c8a81ad28b",
+   "bytes": 2773,
+   "file": "basalt/serve/tests/test_engine_info.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_engine_stdout_log.py",
+   "license": "MIT",
+   "sha256": "b4a8dca10c5b5c71f0a15cfe130a0f6d74c5083f65e61fa1bebbae2b3b9da9f4",
+   "bytes": 4008,
+   "file": "basalt/serve/tests/test_engine_stdout_log.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_ernie55_dialect.py",
+   "license": "MIT",
+   "sha256": "51c40c68a9dd974ada7deb3a88c4f4208636692d5917e1a2a29c04f73227eb16",
+   "bytes": 13781,
+   "file": "basalt/serve/tests/test_ernie55_dialect.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_error_line_not_failure.py",
+   "license": "MIT",
+   "sha256": "59e82548583148462f06590befbbc28e75f193be383e26d8fab85281e7b6f0e6",
+   "bytes": 2663,
+   "file": "basalt/serve/tests/test_error_line_not_failure.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_exif_orientation.py",
+   "license": "MIT",
+   "sha256": "8674d657817af22249391da9155bed973a07d8311b4304269bf0c44e44304c90",
+   "bytes": 1595,
+   "file": "basalt/serve/tests/test_exif_orientation.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_fatal_recovery.py",
+   "license": "MIT",
+   "sha256": "686e56f9a3431176293b6c026bf3ff6dc842a032e7fb97bbe7c21a1261b2fc17",
+   "bytes": 6196,
+   "file": "basalt/serve/tests/test_fatal_recovery.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_grammar.py",
+   "license": "MIT",
+   "sha256": "b555f8ec543e69a158b10504ab47e063a7d2e9da4cbc6e1282fa17c4e201b577",
+   "bytes": 22957,
+   "file": "basalt/serve/tests/test_grammar.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_hy4flash_dialect.py",
+   "license": "MIT",
+   "sha256": "c13e56333c0685c78f7e674827d8b0fa365e265deb321901dad8be5fca7b8d1e",
+   "bytes": 26809,
+   "file": "basalt/serve/tests/test_hy4flash_dialect.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_image_scan.py",
+   "license": "MIT",
+   "sha256": "0cb7bbfdbee4371a16e163ff3e7d2752b599ea1f642458cdea1506f4df9f930b",
+   "bytes": 1374,
+   "file": "basalt/serve/tests/test_image_scan.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_image_sources.py",
+   "license": "MIT",
+   "sha256": "eddd466b5cc2c048b96263668383abf855fc67c06740a04e0b8a4234c624348b",
+   "bytes": 94227,
+   "file": "basalt/serve/tests/test_image_sources.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_inkling2_calls.py",
+   "license": "MIT",
+   "sha256": "b2e9adeef6199132529d018dcbc60d73d0def6d0dee6087b81de2c3573a7314f",
+   "bytes": 25110,
+   "file": "basalt/serve/tests/test_inkling2_calls.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_inkling2_dialect.py",
+   "license": "MIT",
+   "sha256": "3bb2caaf40496aae84386fa97f11f6895a5318e450687ca33708c520994d37d1",
+   "bytes": 13572,
+   "file": "basalt/serve/tests/test_inkling2_dialect.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_inkling2_vision.py",
+   "license": "MIT",
+   "sha256": "76de97c83e506cf5c71c2d69c61aa8c75ef92aeca2e396091b3182e1cf0f0e89",
+   "bytes": 5162,
+   "file": "basalt/serve/tests/test_inkling2_vision.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_late_system.py",
+   "license": "MIT",
+   "sha256": "56ed7f07e56189bf65ab95ea4fc8f5dc9f5aa0b1a04d822d2885a18f6ba88711",
+   "bytes": 2283,
+   "file": "basalt/serve/tests/test_late_system.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_lazy_vision.py",
+   "license": "MIT",
+   "sha256": "e7f8f315f94ac340a2072c1480f6dea704b0cf3f9e4eb594177affff5cdeaf5c",
+   "bytes": 1205,
+   "file": "basalt/serve/tests/test_lazy_vision.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_lifecycle.py",
+   "license": "MIT",
+   "sha256": "43af0b1c3122e87484aff6aa694a056ae83d29edf795d67ced88ee3c4b744bd2",
+   "bytes": 9716,
+   "file": "basalt/serve/tests/test_lifecycle.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_lifeline.py",
+   "license": "MIT",
+   "sha256": "35efa6b1ce25a6f0c489e2bf1c3f85a481819547e87222fb19181638fb4a0b5a",
+   "bytes": 6645,
+   "file": "basalt/serve/tests/test_lifeline.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_listen_backlog.py",
+   "license": "MIT",
+   "sha256": "3171b728fb30a3d065c990cb49e5469f0372fb52911bcab0735ad0a5a9c59f76",
+   "bytes": 893,
+   "file": "basalt/serve/tests/test_listen_backlog.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_load_heartbeat_bars.py",
+   "license": "MIT",
+   "sha256": "ac3a4eba05544e15f5d8989042a4b8a4e737427b3765e56284657d4640922772",
+   "bytes": 16611,
+   "file": "basalt/serve/tests/test_load_heartbeat_bars.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_loading.py",
+   "license": "MIT",
+   "sha256": "9d7bd86bd886b6e0e5ddc3e7ef8787ca8b3d0df0999a083fb530b37e9451b3f0",
+   "bytes": 12619,
+   "file": "basalt/serve/tests/test_loading.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_logbuf.py",
+   "license": "MIT",
+   "sha256": "2f010578f3b265113f71903a8e287ec69529e8213af548008598a311e5a8d188",
+   "bytes": 15137,
+   "file": "basalt/serve/tests/test_logbuf.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_logit_bias.py",
+   "license": "MIT",
+   "sha256": "5356deecb91b20b070f86844949b8352e17f5a856a7a9d94a341dfd5eba19791",
+   "bytes": 6138,
+   "file": "basalt/serve/tests/test_logit_bias.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_logprobs.py",
+   "license": "MIT",
+   "sha256": "4192417395a9f4799f271d3085dd42dc1e2737c6dd0a3f26719a39a6bcc5639e",
+   "bytes": 25299,
+   "file": "basalt/serve/tests/test_logprobs.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_metrics.py",
+   "license": "MIT",
+   "sha256": "f03084decdea6762790d6918493391d98dabce28e7b423582712c734161e02cf",
+   "bytes": 32568,
+   "file": "basalt/serve/tests/test_metrics.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_model_name.py",
+   "license": "MIT",
+   "sha256": "46f0e2d868ebb605e1294aca4bb57b9a92ebb663523f2e731ca8fa07f006ec71",
+   "bytes": 6348,
+   "file": "basalt/serve/tests/test_model_name.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_modelfile.py",
+   "license": "MIT",
+   "sha256": "d34a6537c01cefd3401e7397fa16ec52458e6d7ac2ea217d556c63d6228eab98",
+   "bytes": 13606,
+   "file": "basalt/serve/tests/test_modelfile.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_monitor.py",
+   "license": "MIT",
+   "sha256": "2c2737fb736d1bdf7a44cd029c288b38eb103d5b847b95683c79bbfb8db03e43",
+   "bytes": 12933,
+   "file": "basalt/serve/tests/test_monitor.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_parallel.py",
+   "license": "MIT",
+   "sha256": "caa317e6c50899711666aef5471b99deefea8b582f35172f18bd97f1b9044949",
+   "bytes": 88505,
+   "file": "basalt/serve/tests/test_parallel.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_parking.py",
+   "license": "MIT",
+   "sha256": "3264b1c28555c72f408f69a83d25fc2dd7b44fa501eb1a909e3317ec96d85f42",
+   "bytes": 17326,
+   "file": "basalt/serve/tests/test_parking.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_pipe_framing.py",
+   "license": "MIT",
+   "sha256": "94ab97979a190813a64633823aeb7e6f77fa9b177624a77a1d8046680dd06dd0",
+   "bytes": 2002,
+   "file": "basalt/serve/tests/test_pipe_framing.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_prometheus.py",
+   "license": "MIT",
+   "sha256": "fec7443b5426dd6e83fcf1b07e9037a6849f3983eafc83967789a5148f257c75",
+   "bytes": 11810,
+   "file": "basalt/serve/tests/test_prometheus.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_prompt_progress.py",
+   "license": "MIT",
+   "sha256": "971c2d14c92aafd3dd83c993e634279f90984b51583edbf92b7d0e9ee89950ae",
+   "bytes": 9396,
+   "file": "basalt/serve/tests/test_prompt_progress.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_protocol_facts.py",
+   "license": "MIT",
+   "sha256": "1b856f6b293bf521389193594307885b9860daac7a366ca43b0b2e613855edf2",
+   "bytes": 4864,
+   "file": "basalt/serve/tests/test_protocol_facts.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_queue_keepalive.py",
+   "license": "MIT",
+   "sha256": "66961f40c3d8279223f837bab35222208b465044169856aa8402dff2901b0467",
+   "bytes": 2928,
+   "file": "basalt/serve/tests/test_queue_keepalive.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_quiet_cancel.py",
+   "license": "MIT",
+   "sha256": "29845cc1fc51d37e4d90fc60a6e3c193308ec0ee65f4d2a7d68b5c1e21e261ec",
+   "bytes": 10755,
+   "file": "basalt/serve/tests/test_quiet_cancel.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_quoted_call_values.py",
+   "license": "MIT",
+   "sha256": "ec3e9490e79accf57c33b5e3ff4c7cb33bc71348d00cc4e2a7454839bc08c00e",
+   "bytes": 12375,
+   "file": "basalt/serve/tests/test_quoted_call_values.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_quoted_think_end.py",
+   "license": "MIT",
+   "sha256": "83bb917ef87f57e76bf6191967266770735879c1bb25974a0ab57764f460b11b",
+   "bytes": 5151,
+   "file": "basalt/serve/tests/test_quoted_think_end.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_quoted_tool_tags.py",
+   "license": "MIT",
+   "sha256": "a1c92223c3f300c38d1d31574976d4cbfacd40190ffbf91a9dbb0435cf57082b",
+   "bytes": 8173,
+   "file": "basalt/serve/tests/test_quoted_tool_tags.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_reasoning_effort.py",
+   "license": "MIT",
+   "sha256": "94128891aa62e15547b51e59a6f7401b768f4097573817404bb202f7d4cd7799",
+   "bytes": 17029,
+   "file": "basalt/serve/tests/test_reasoning_effort.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_reasoning_enabled.py",
+   "license": "MIT",
+   "sha256": "dffa4d2a5eef350cd2e6742585f726e571b78b14388c8dac8ce88a28be203625",
+   "bytes": 2147,
+   "file": "basalt/serve/tests/test_reasoning_enabled.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_response_generation.py",
+   "license": "MIT",
+   "sha256": "8aaeaa25779df9520993a1dc996a29a737392cb3b1eea201b718d1382e234695",
+   "bytes": 3048,
+   "file": "basalt/serve/tests/test_response_generation.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_responses.py",
+   "license": "MIT",
+   "sha256": "7a9ce166bdbc897fee6c95226a55c0d65bc362271dc6238ccf0072e254c5192b",
+   "bytes": 26093,
+   "file": "basalt/serve/tests/test_responses.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_restart_waiters.py",
+   "license": "MIT",
+   "sha256": "364f48d58957217db222f5d825b9903853de680ca91b553fd65910a79ca66d58",
+   "bytes": 8086,
+   "file": "basalt/serve/tests/test_restart_waiters.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_router.py",
+   "license": "MIT",
+   "sha256": "9bb633a8b3a93669dda647aacd2d48cb6edef94b4a33e97a3b1022826f43b0d5",
+   "bytes": 34917,
+   "file": "basalt/serve/tests/test_router.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_security.py",
+   "license": "MIT",
+   "sha256": "cf29cd2505007244c347e31a9fd07d66b5dcb4321d2199e0e845e04aa7ce3c7d",
+   "bytes": 28192,
+   "file": "basalt/serve/tests/test_security.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_server.py",
+   "license": "MIT",
+   "sha256": "96efbb0d7601c3a5bebf069e7acbe90ebd702df8e0e6b199d2a3a0135bf5fc32",
+   "bytes": 222235,
+   "file": "basalt/serve/tests/test_server.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_sleep.py",
+   "license": "MIT",
+   "sha256": "7833c8873103fdcf397d9d641e433b3c85169a617a2b9cfa0d18a9f6b81e53f8",
+   "bytes": 8513,
+   "file": "basalt/serve/tests/test_sleep.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_sse_streams.py",
+   "license": "MIT",
+   "sha256": "bb034d87253a68fd739187f76d7fb57d82a2e268b803bd709428665e41ddbb7a",
+   "bytes": 9165,
+   "file": "basalt/serve/tests/test_sse_streams.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_start_lines.py",
+   "license": "MIT",
+   "sha256": "d2369f05b54f8eb932aca577244f54015a11784cf204c989722e148309adf32b",
+   "bytes": 1883,
+   "file": "basalt/serve/tests/test_start_lines.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_stopping.py",
+   "license": "MIT",
+   "sha256": "b4afe98e2b7be9a3f2c429b28335765b609ca499d9428b8da98c7731bc3e1525",
+   "bytes": 3390,
+   "file": "basalt/serve/tests/test_stopping.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_stray_backtick.py",
+   "license": "MIT",
+   "sha256": "f9d65b2c209bba67da0a9e4ec68df7573dc8af6cb8697709c5c85c5cb836a151",
+   "bytes": 4636,
+   "file": "basalt/serve/tests/test_stray_backtick.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_structured.py",
+   "license": "MIT",
+   "sha256": "40c35c4ff924ca97af6d79b5d79be660b7768cf210366c33059d527ad68ba8cb",
+   "bytes": 7312,
+   "file": "basalt/serve/tests/test_structured.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_text_prompt.py",
+   "license": "MIT",
+   "sha256": "f53f8eb50dbb23e14e6954cbd3326f80ae781265d8d581d855f655d033cfb1cd",
+   "bytes": 6616,
+   "file": "basalt/serve/tests/test_text_prompt.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_text_service.py",
+   "license": "MIT",
+   "sha256": "969c84e123f96f80eec84f2955f7597fece9be41451fb9e29723f2e22a03f73e",
+   "bytes": 5206,
+   "file": "basalt/serve/tests/test_text_service.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_thinking_budget_dialects.py",
+   "license": "MIT",
+   "sha256": "bb87d1f8c8a1bb8b2ed196df2570ab07ee3f90f90327b1804b0df9c7d07835fb",
+   "bytes": 14077,
+   "file": "basalt/serve/tests/test_thinking_budget_dialects.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_tokenize.py",
+   "license": "MIT",
+   "sha256": "c4aab99b0669e7b6d063c5629ad3e06138cb29bd002b6c5500c000977d14b45d",
+   "bytes": 2144,
+   "file": "basalt/serve/tests/test_tokenize.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_tool_choice.py",
+   "license": "MIT",
+   "sha256": "539a15e38279705ecef6fd24d1f7499b747b60f424434da6982b29b79b7fbf7a",
+   "bytes": 22871,
+   "file": "basalt/serve/tests/test_tool_choice.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_tool_order.py",
+   "license": "MIT",
+   "sha256": "cefa7a840240fbc44abbaef39cd2e6c6c6239b9dfe2df49927b32c02a46e4372",
+   "bytes": 4941,
+   "file": "basalt/serve/tests/test_tool_order.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_tool_param_decode.py",
+   "license": "MIT",
+   "sha256": "c495c1ca2b4ad604f9a7c2d6faa16454bd4b7c054fdab16211cd1f1a0d66523a",
+   "bytes": 5758,
+   "file": "basalt/serve/tests/test_tool_param_decode.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_tool_result_images.py",
+   "license": "MIT",
+   "sha256": "9bdfef52c7a50ce72900110a801a5453e771c5765eda124433d0a1ae2070f67d",
+   "bytes": 24406,
+   "file": "basalt/serve/tests/test_tool_result_images.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_totals_paths.py",
+   "license": "MIT",
+   "sha256": "7b78e7bcd13d65408d7ee61ac1f3830b87a2838ccb5e541baea82377eb613f7f",
+   "bytes": 2113,
+   "file": "basalt/serve/tests/test_totals_paths.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_untimed_reads.py",
+   "license": "MIT",
+   "sha256": "95b989753cba3112d1675e9a8e803b35a39ab61f01e8cbaf50734fe4b73b5f30",
+   "bytes": 4139,
+   "file": "basalt/serve/tests/test_untimed_reads.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_video.py",
+   "license": "MIT",
+   "sha256": "0ceab9ac1b305f5c15b5155cdef1903460dd5dc693cf403bc8dfc7723a340a48",
+   "bytes": 11085,
+   "file": "basalt/serve/tests/test_video.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_vision_cache.py",
+   "license": "MIT",
+   "sha256": "78efcdd78ae2c8e5298ec1c04b7c4bf8423b92eb3526130d6e40c235055bce81",
+   "bytes": 9766,
+   "file": "basalt/serve/tests/test_vision_cache.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_vision_pixel_budget.py",
+   "license": "MIT",
+   "sha256": "c034c622f3b3603d0d3599702c6e42e2687e683d3a7f82cbfa070e4e4dec43c9",
+   "bytes": 2445,
+   "file": "basalt/serve/tests/test_vision_pixel_budget.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_vision_workdir.py",
+   "license": "MIT",
+   "sha256": "b5e42a7799e7d150fcac44980d348754567c26c2f050abfff7420ad5a204abbf",
+   "bytes": 3939,
+   "file": "basalt/serve/tests/test_vision_workdir.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_vram.py",
+   "license": "MIT",
+   "sha256": "e94a95df6fea8b90deddec0f06ff4625c39dd3d73a3309bebeaa888a57f3d869",
+   "bytes": 1722,
+   "file": "basalt/serve/tests/test_vram.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/tests/test_vram_queue.py",
+   "license": "MIT",
+   "sha256": "1e01b52c6be6474ba187132d68f389d07318f9d6464d928ec6a120b2d4132d0d",
+   "bytes": 7066,
+   "file": "basalt/serve/tests/test_vram_queue.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/totals.py",
+   "license": "MIT",
+   "sha256": "1b809febf5c4c717f5d15c0477fbd5c7a9656458ce1537159d77ea4d954fafeb",
+   "bytes": 5850,
+   "file": "basalt/serve/totals.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/__init__.py",
+   "license": "MIT",
+   "sha256": "006a3a6107872c644a9daa04c09e88a53028aeafd099d1b4a085620811b4eaf2",
+   "bytes": 100,
+   "file": "basalt/serve/util/__init__.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/console.py",
+   "license": "MIT",
+   "sha256": "8711eaa68f720813296c30855c6ca51cee5b8b43b0485a9454ca146cd90ab99e",
+   "bytes": 482,
+   "file": "basalt/serve/util/console.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/logbuf.py",
+   "license": "MIT",
+   "sha256": "8bf67093c131ec3809f13da3dd526149ae62b2e5b9f99543628ecab119941582",
+   "bytes": 6874,
+   "file": "basalt/serve/util/logbuf.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/loglevel.py",
+   "license": "MIT",
+   "sha256": "edee8af23de314ee925236ca1d1ee1ca4e2efca6fb7516d643c233176eedb131",
+   "bytes": 3337,
+   "file": "basalt/serve/util/loglevel.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/telemetry.py",
+   "license": "MIT",
+   "sha256": "fb756c2593b69ac70757e8b234d2edaefbc4404176d8c50d6f68a9541c4f73f1",
+   "bytes": 15351,
+   "file": "basalt/serve/util/telemetry.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/text.py",
+   "license": "MIT",
+   "sha256": "8f346e1ef3fea81ff97daa7363d6862ed13b358ee1041a8053f946e09f50f5e9",
+   "bytes": 4990,
+   "file": "basalt/serve/util/text.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/ui_state.py",
+   "license": "MIT",
+   "sha256": "5907383ab1c3d104d5cc99cf84b84515fede85241af77f2993321d446e106965",
+   "bytes": 3749,
+   "file": "basalt/serve/util/ui_state.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/util/vram.py",
+   "license": "MIT",
+   "sha256": "f9b512794a3a747bfe8e49c2fdb19c2ff8fa81c807cc7336480d9ed11ddd5d13",
+   "bytes": 3694,
+   "file": "basalt/serve/util/vram.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/batch_identity.py",
+   "license": "MIT",
+   "sha256": "36b177e1d1f0b296a5ac6cc6aaddb2d28e736c5ae22d50c3b2208eb8209b69d3",
+   "bytes": 7395,
+   "file": "basalt/tools/batch_identity.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/check_benchmarks.py",
+   "license": "MIT",
+   "sha256": "d14c396b2c1f98a06a012764c5a990a7cdfedff9ed787b911c49f5f1cc22643b",
+   "bytes": 14777,
+   "file": "basalt/tools/check_benchmarks.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/check_isa_isolation.py",
+   "license": "MIT",
+   "sha256": "8a66ae6f71d6bbd4685bb7380bb7ce2dc5735e8dadf9391ec08a7ac5ad93c97a",
+   "bytes": 3726,
+   "file": "basalt/tools/check_isa_isolation.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/check_model_layering.py",
+   "license": "MIT",
+   "sha256": "1fdc29adff6027b4c0a054aefbb2cdb2913b3f17bf28b696825426282a40e07a",
+   "bytes": 4984,
+   "file": "basalt/tools/check_model_layering.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/code_review.py",
+   "license": "MIT",
+   "sha256": "e1cf98b22568b758f971edc3361ff57e7e2d2a81e1376dd936db97ec960129d7",
+   "bytes": 17144,
+   "file": "basalt/tools/code_review.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/community_apply.py",
+   "license": "MIT",
+   "sha256": "aca4d1c512c210322b80225b349f372c66f07c079fc44dc19f8a5583f5bf9b55",
+   "bytes": 2539,
+   "file": "basalt/tools/community_apply.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/community_calibrate.py",
+   "license": "MIT",
+   "sha256": "e6fb9e4abaf6b56094693c20f50fbcbebdb73ad665e32c9e6eae5c0b0fed9ce3",
+   "bytes": 4624,
+   "file": "basalt/tools/community_calibrate.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/community_gate.py",
+   "license": "MIT",
+   "sha256": "73042ecb349fd5f7a0fb7501c1c9a844388377961c6f8dfbb04b09ac0ac5f750",
+   "bytes": 13844,
+   "file": "basalt/tools/community_gate.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/community_sync.py",
+   "license": "MIT",
+   "sha256": "311afb54b421e88f9018a5a2892f8f9022a751daa611b6772c9c69c89e17302e",
+   "bytes": 9853,
+   "file": "basalt/tools/community_sync.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/arch/__init__.py",
+   "license": "MIT",
+   "sha256": "d80454e52f5d3f9b75c07cfa263107c145d78bc5f80bb3e523f8c5a93883d46a",
+   "bytes": 3602,
+   "file": "basalt/tools/convert/arch/__init__.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/arch/deepseek41.py",
+   "license": "MIT",
+   "sha256": "90e0a3af0b817cd339847c28c1307e21d5083c996c7bb6b15f9d412f41ee6da3",
+   "bytes": 7493,
+   "file": "basalt/tools/convert/arch/deepseek41.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/arch/hy4flash.py",
+   "license": "MIT",
+   "sha256": "934bf700a9fa78eddbd5875932cf4c55a1ec9a766e604e2ae243f213639fb2f2",
+   "bytes": 6671,
+   "file": "basalt/tools/convert/arch/hy4flash.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/arch/qwen4exp.py",
+   "license": "MIT",
+   "sha256": "c98a98bda9b98afd05f6174823ce89b9de4402f694402eb9a60cf762a7df551a",
+   "bytes": 3126,
+   "file": "basalt/tools/convert/arch/qwen4exp.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/checkpoint.py",
+   "license": "MIT",
+   "sha256": "f3fef5b794954214feb4e158ee92adb4dee29b2dd06b59667870d1e6b0cb44f9",
+   "bytes": 45496,
+   "file": "basalt/tools/convert/checkpoint.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/checkpoint_deepseek41.py",
+   "license": "MIT",
+   "sha256": "65919325f5b26cd68ac7eaff90dfe3a9f077280911928e0224162ada3e6a6cd8",
+   "bytes": 34323,
+   "file": "basalt/tools/convert/checkpoint_deepseek41.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/checkpoint_ernie55.py",
+   "license": "MIT",
+   "sha256": "66fa7cf7cb59ffe144e4c6aabf4e5d91aece615f558e0a897122797151a89d0a",
+   "bytes": 40310,
+   "file": "basalt/tools/convert/checkpoint_ernie55.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/checkpoint_inkling2.py",
+   "license": "MIT",
+   "sha256": "87c96cc8a34766acbc110a3c6e543d2b7d67fbdb1ac661220e0ed150e3fea78b",
+   "bytes": 48287,
+   "file": "basalt/tools/convert/checkpoint_inkling2.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/checkpoint_qwen35.py",
+   "license": "MIT",
+   "sha256": "758f16606995c01d7506c4f9325622e0f37eb90196a7205c05f1b623be159267",
+   "bytes": 47668,
+   "file": "basalt/tools/convert/checkpoint_qwen35.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/convert.py",
+   "license": "MIT",
+   "sha256": "15700925b5a7e3f70a229f03cb2fc6d49c3b027a14350595eb905d7eda72d978",
+   "bytes": 57229,
+   "file": "basalt/tools/convert/convert.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/dfly_attach.py",
+   "license": "MIT",
+   "sha256": "f9fcbed1d53783fa6764b814d6566a0efcf4851ec340d0a58abd7793465cd7a4",
+   "bytes": 6857,
+   "file": "basalt/tools/convert/dfly_attach.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/dspark_ernie55_attach.py",
+   "license": "MIT",
+   "sha256": "582d180534884a3f9fbad1c710509e727a5f83198882f5e3d57bb5327a55e018",
+   "bytes": 26060,
+   "file": "basalt/tools/convert/dspark_ernie55_attach.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/dspark_graft.py",
+   "license": "MIT",
+   "sha256": "6573022b0593a4577ceae3246adb4114b5134401bfccd3034d53f4965fadf34e",
+   "bytes": 10902,
+   "file": "basalt/tools/convert/dspark_graft.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/hc8.py",
+   "license": "MIT",
+   "sha256": "638f66a9eaee9e0ac93e99d16a7eab812cb8a91d6745e64b9fe63ecb94fb1ef6",
+   "bytes": 6437,
+   "file": "basalt/tools/convert/hc8.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/hy4flash_bf16.py",
+   "license": "MIT",
+   "sha256": "5d6d486d0ba40cd10cdbd1c1331f1bf03849fa6c459cecafff2cf35d51c4d7d3",
+   "bytes": 28378,
+   "file": "basalt/tools/convert/hy4flash_bf16.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/model_sections.py",
+   "license": "MIT",
+   "sha256": "f7849ee67a69de0de57504e6e086903641067026835e223801ed11f5b275c7ed",
+   "bytes": 43481,
+   "file": "basalt/tools/convert/model_sections.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/mtp_fetch.py",
+   "license": "MIT",
+   "sha256": "36fb27568f480ed93fadf2adc3c7c0b6cf1a9e3a3c6a34ea132f776a172b21e4",
+   "bytes": 15650,
+   "file": "basalt/tools/convert/mtp_fetch.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/pack_vision.py",
+   "license": "MIT",
+   "sha256": "0ae72b3c4ade5ee39f8dd923d664c8c0b28fb26332ceb86fdcad25651339db20",
+   "bytes": 3603,
+   "file": "basalt/tools/convert/pack_vision.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_checkpoint.py",
+   "license": "MIT",
+   "sha256": "ca564c8f763c93fc6243a24d2bcd1c2bc8cf00b96a3f3a01a29af7eae0ba3f83",
+   "bytes": 38305,
+   "file": "basalt/tools/convert/test_checkpoint.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_checkpoint_deepseek41.py",
+   "license": "MIT",
+   "sha256": "76f6b9061f21a344a809435001cfaf91fee14bdcad66ffbc75d8ad7f23b6a24b",
+   "bytes": 19720,
+   "file": "basalt/tools/convert/test_checkpoint_deepseek41.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_checkpoint_ernie55.py",
+   "license": "MIT",
+   "sha256": "6063957646c4d5b01add455682e916e59f10a8dafcaa2cdd396c50a120970b19",
+   "bytes": 18951,
+   "file": "basalt/tools/convert/test_checkpoint_ernie55.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_checkpoint_inkling2.py",
+   "license": "MIT",
+   "sha256": "d578fad54ba24aee027d447221a66fd436694d67410b583a28e4ca4a5d11695d",
+   "bytes": 28991,
+   "file": "basalt/tools/convert/test_checkpoint_inkling2.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_checkpoint_qwen35.py",
+   "license": "MIT",
+   "sha256": "5d65a1b094670137f1ba1a32a345d4cc02918f3749344c86cd578d6f034d673b",
+   "bytes": 44072,
+   "file": "basalt/tools/convert/test_checkpoint_qwen35.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_convert.py",
+   "license": "MIT",
+   "sha256": "b963a11af997f342de0ad44dda386fd55aecea00bdf9b9f11ce9f705ebd46ee4",
+   "bytes": 51141,
+   "file": "basalt/tools/convert/test_convert.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_convert_deepseek41.py",
+   "license": "MIT",
+   "sha256": "a68f14c716b8831275307a87a94a5d4b28c81b8235bea40ea573ddcaf92b382d",
+   "bytes": 20488,
+   "file": "basalt/tools/convert/test_convert_deepseek41.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_convert_hy4flash.py",
+   "license": "MIT",
+   "sha256": "707c66c3d28569b840feff4c621750ed374e249d65f5b6bd62f4938b642bfe8b",
+   "bytes": 14442,
+   "file": "basalt/tools/convert/test_convert_hy4flash.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_convert_hy4flash_bf16.py",
+   "license": "MIT",
+   "sha256": "0ee09283d4ff529661c9926b0d088b86517cd62ebb98be95a84f07364029acb4",
+   "bytes": 21920,
+   "file": "basalt/tools/convert/test_convert_hy4flash_bf16.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_dfly_attach.py",
+   "license": "MIT",
+   "sha256": "73a4b8b6ed71a6e66663c69ef447bbcdd61a2d61c5682fd6ecf7be336956b6a6",
+   "bytes": 5377,
+   "file": "basalt/tools/convert/test_dfly_attach.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_dspark_ernie55_attach.py",
+   "license": "MIT",
+   "sha256": "3ae3159c4159c8e48c95c606ee195621f07aabf1558d5adad3993e07088263c3",
+   "bytes": 11334,
+   "file": "basalt/tools/convert/test_dspark_ernie55_attach.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_dspark_graft.py",
+   "license": "MIT",
+   "sha256": "6045c3006c07a30e009896c5c9a8d9ca0022ddf2aa4c639e45ea4b1edcb552a6",
+   "bytes": 7463,
+   "file": "basalt/tools/convert/test_dspark_graft.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_format_and_perf.py",
+   "license": "MIT",
+   "sha256": "ca5536ea6392d42f99c10356c862375363bada562c2e67d71303a81dbfb4fe18",
+   "bytes": 13441,
+   "file": "basalt/tools/convert/test_format_and_perf.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_hc8.py",
+   "license": "MIT",
+   "sha256": "1909dec0b6c9658c9f071a62e171cbd68fc45b99747b0f9fb0732e8f5888bd1a",
+   "bytes": 5469,
+   "file": "basalt/tools/convert/test_hc8.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_mtp_fetch.py",
+   "license": "MIT",
+   "sha256": "02a5d36dde2286e023ac1badf2bd3bbb3257ac56d8bc74a20da619693d8f4b70",
+   "bytes": 9312,
+   "file": "basalt/tools/convert/test_mtp_fetch.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/test_pack_vision.py",
+   "license": "MIT",
+   "sha256": "a8aa3f93ccc9d8155800b21522e56e82c6b40638b65ce5cb20bcd6e805870b11",
+   "bytes": 6035,
+   "file": "basalt/tools/convert/test_pack_vision.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/verify_pack.py",
+   "license": "MIT",
+   "sha256": "b165bca9b10feb095cf30e353d16e53a1ff21b4f0a0c0d6dc43426ee74e29054",
+   "bytes": 14965,
+   "file": "basalt/tools/convert/verify_pack.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/gguf_reader.py",
+   "license": "MIT",
+   "sha256": "630064672b02a04814d74aac01ba6de575af38ba9138a7bb2112a259f08cf7c7",
+   "bytes": 6272,
+   "file": "basalt/tools/gguf_reader.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/gguf_writer.py",
+   "license": "MIT",
+   "sha256": "07c7f95697ebae40cbfaac38d5136daf5ad33436566e173a35a0c9d34588a623",
+   "bytes": 9714,
+   "file": "basalt/tools/gguf_writer.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/ggufq.py",
+   "license": "MIT",
+   "sha256": "18f6de079774a0ad4ec16cc1158e85a700449a3311d90d2364199023cd942e33",
+   "bytes": 53952,
+   "file": "basalt/tools/ggufq.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/gpu_identity.py",
+   "license": "MIT",
+   "sha256": "8852714c8092e7597323cbb9048507f2f455ec618376087901c0e4520939ea99",
+   "bytes": 5383,
+   "file": "basalt/tools/gpu_identity.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/greedy_identity.py",
+   "license": "MIT",
+   "sha256": "6ec848d8ab3b59826c5774e677372f7461bd63ef3b7498662d4ba27a465bb964",
+   "bytes": 6377,
+   "file": "basalt/tools/greedy_identity.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/iq_fixture.py",
+   "license": "MIT",
+   "sha256": "eb226968149ad1aa1ad33daa9dc9384ddfe83d31d8df8b3116cb14417ccefa16",
+   "bytes": 5882,
+   "file": "basalt/tools/iq_fixture.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/llm_review.py",
+   "license": "MIT",
+   "sha256": "eee127d01f3b41936f1b1c5a75617eed4188d8d7f941d039547a9ee5ceb37268",
+   "bytes": 10547,
+   "file": "basalt/tools/llm_review.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/migrations/basalt_v1_to_v2.py",
+   "license": "MIT",
+   "sha256": "825beced8cced2526fcf440e3c9be0ad5a73e45642430b0ffb417aa5f4dcbb8f",
+   "bytes": 5050,
+   "file": "basalt/tools/migrations/basalt_v1_to_v2.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/migrations/config_v1_to_v2.py",
+   "license": "MIT",
+   "sha256": "7ee480e33452770522a5302bf191b1c794571a281f5eee3d53105912057ec3d1",
+   "bytes": 3768,
+   "file": "basalt/tools/migrations/config_v1_to_v2.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/migrations/test_basalt_v1_to_v2.py",
+   "license": "MIT",
+   "sha256": "b63af96ac9233eeb54b145f59a8b4fa5cc5f06fd1ffca0f5ab7e88c686967ca4",
+   "bytes": 6365,
+   "file": "basalt/tools/migrations/test_basalt_v1_to_v2.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/migrations/test_config_v1_to_v2.py",
+   "license": "MIT",
+   "sha256": "56ebbc9154ea249a760daa108188c785d82a6e169d0cb02216747c88ca5c052d",
+   "bytes": 6270,
+   "file": "basalt/tools/migrations/test_config_v1_to_v2.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/model_file.py",
+   "license": "MIT",
+   "sha256": "246843fab28c77944beccbc7335f11afd2306bdf7de3cdfa82316abde29a8c2d",
+   "bytes": 12469,
+   "file": "basalt/tools/model_file.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/package_release.py",
+   "license": "MIT",
+   "sha256": "9cfbc44a91998553fe492169f059be8504b6b6e43046aadebe57c8dc59d99f3b",
+   "bytes": 4215,
+   "file": "basalt/tools/package_release.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/port/extract_ggml_neon.py",
+   "license": "MIT",
+   "sha256": "5518b0d2df16a27e7a9dcf27a7164302b5db76b40627506839a2de113691bf7c",
+   "bytes": 6836,
+   "file": "basalt/tools/port/extract_ggml_neon.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/ppl_gate.py",
+   "license": "MIT",
+   "sha256": "85c4d6c09d9548afdcd4d442c7c67afba3cb7e7f6ea0e6ac9c9865c28aa47816",
+   "bytes": 11629,
+   "file": "basalt/tools/ppl_gate.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/analysis.py",
+   "license": "MIT",
+   "sha256": "cad6bd74e8d29aeb628e8f89840a9e0020d125fb5239ca55b811fe5d394d44ff",
+   "bytes": 2978,
+   "file": "basalt/tools/quality_suite/analysis.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/basalt_score.py",
+   "license": "MIT",
+   "sha256": "56aaf3886bcc85b0953d48ad8e36b38beed7288974f12082375c05a45e2a8a69",
+   "bytes": 3127,
+   "file": "basalt/tools/quality_suite/basalt_score.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/common.py",
+   "license": "MIT",
+   "sha256": "92786534db5bf8a5a965acc9229ec43415704630963612ab9f3476f13fa905fa",
+   "bytes": 2653,
+   "file": "basalt/tools/quality_suite/common.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/extract.py",
+   "license": "MIT",
+   "sha256": "29b6b3c9f16965ac9b639c40cb93d16f02a4627f6f04fceb73226392d1a7c929",
+   "bytes": 6109,
+   "file": "basalt/tools/quality_suite/extract.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/gen.py",
+   "license": "MIT",
+   "sha256": "25a2c2b8ca776fe969d28c5258a951ef3a5fa1eb89ee8b1d51d13810376fea5e",
+   "bytes": 9314,
+   "file": "basalt/tools/quality_suite/gen.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/make_req.py",
+   "license": "MIT",
+   "sha256": "c4237658b52e8e970550da1d088174ee74dfa982f07e518fe6c84e126ff3a3fa",
+   "bytes": 992,
+   "file": "basalt/tools/quality_suite/make_req.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/score.py",
+   "license": "MIT",
+   "sha256": "f199607bc184d19b8197cb84c798db4577e24153cf66fc98d64d5a8a91ac6e40",
+   "bytes": 12011,
+   "file": "basalt/tools/quality_suite/score.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/slim_ref.py",
+   "license": "MIT",
+   "sha256": "b1a35827ffb93e19b7610cfc26c5c21d55050a59e89d40b2fe53eadaf08211b5",
+   "bytes": 1758,
+   "file": "basalt/tools/quality_suite/slim_ref.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/quality_suite/test_score.py",
+   "license": "MIT",
+   "sha256": "e2e5ab197fbfe1c5821d275eaec9558add5165d8ed20a673cfc65094fff05ca8",
+   "bytes": 7428,
+   "file": "basalt/tools/quality_suite/test_score.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/serve_soak.py",
+   "license": "MIT",
+   "sha256": "800325f3df9ac9ccaa223f590cdec0450d91250fd6f1dd7ab74b2b62c9c086f0",
+   "bytes": 17871,
+   "file": "basalt/tools/serve_soak.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_bench_fixtures.py",
+   "license": "MIT",
+   "sha256": "a7f657792efd9e1b0f238085a7efe9428ded42c4b52f6b75c792bf51835211d6",
+   "bytes": 1540,
+   "file": "basalt/tools/test_bench_fixtures.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_bench_flags.py",
+   "license": "MIT",
+   "sha256": "2cdd378bf80af0f7698cb5d21f6032cfd9186792dcbd03412c12d046073b04a6",
+   "bytes": 7915,
+   "file": "basalt/tools/test_bench_flags.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_community_gate.py",
+   "license": "MIT",
+   "sha256": "9ee2d49e03cd6f3ad27634ddd91cd4c05c4fb93fb10dae1d6c31103213bb199b",
+   "bytes": 20205,
+   "file": "basalt/tools/test_community_gate.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_community_sync.py",
+   "license": "MIT",
+   "sha256": "7b0088b19191a7ea7cea18dfbc5411d90f92b32c1d9e81a5c499be1ad1a2647e",
+   "bytes": 14398,
+   "file": "basalt/tools/test_community_sync.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_iq_fixture.py",
+   "license": "MIT",
+   "sha256": "c429fcb957afd48379ca2914e7867dfe87b065835a1a2541333554f6e8bc8469",
+   "bytes": 3180,
+   "file": "basalt/tools/test_iq_fixture.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_llm_review.py",
+   "license": "MIT",
+   "sha256": "8fa35e33e52813cab63c86390d120df59cfc4a66953d9fd6df081c68d0ce716f",
+   "bytes": 17576,
+   "file": "basalt/tools/test_llm_review.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_serve_launcher.py",
+   "license": "MIT",
+   "sha256": "49c48ecaf00d8ac6fa07d2e19daf4fdbe4dbe4065b2cdfbfeb1f93e2dddf5ae8",
+   "bytes": 2123,
+   "file": "basalt/tools/test_serve_launcher.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_tokenizer.py",
+   "license": "MIT",
+   "sha256": "7d0ea04d8d9a5a8890ed189fb0f69eea673b2a8e1afeadaef4c6087281511ff4",
+   "bytes": 6133,
+   "file": "basalt/tools/test_tokenizer.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/test_tools_fixes.py",
+   "license": "MIT",
+   "sha256": "d3e46508ee571ea813628800a998e2dbece37ed712a03a0b411ab18d9b34a171",
+   "bytes": 19841,
+   "file": "basalt/tools/test_tools_fixes.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/tokenizer.py",
+   "license": "MIT",
+   "sha256": "55805da5c8263ac2b2f200e8e083c17c3aa83e019b8503d64ed34fa52f276985",
+   "bytes": 17599,
+   "file": "basalt/tools/tokenizer.py"
+  },
+  {
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/zero_doorbell_check.py",
+   "license": "MIT",
+   "sha256": "f957b6b55e87df701ee693afa50b04ea0c5155c5ac89177ffaa4d1e67485f883",
+   "bytes": 5117,
+   "file": "basalt/tools/zero_doorbell_check.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/ab_decode.py",
+   "license": "MIT",
+   "sha256": "c940b02180be970c9476ce8840da8a6e0d8d1fd8aced83976a68148fa369a8dc",
+   "bytes": 3349,
+   "file": "qwen/scripts/ab_decode.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/api_test.py",
+   "license": "MIT",
+   "sha256": "bc4da260dfdb09681c628e32ed843eb86d4a3083cf2e748696cba506eb584d2f",
+   "bytes": 32715,
+   "file": "qwen/scripts/api_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/batch_test.py",
+   "license": "MIT",
+   "sha256": "280e43db4007ed3123b30111a665bf33df5cefd4ab6b96987b53582c017feeac",
+   "bytes": 21195,
+   "file": "qwen/scripts/batch_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/bench_agentic.py",
+   "license": "MIT",
+   "sha256": "46a09f7597ea1b53bff5018d0972f902ae05edce533c4fc3fed9598e78b81389",
+   "bytes": 17782,
+   "file": "qwen/scripts/bench_agentic.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/bench_concurrent.py",
+   "license": "MIT",
+   "sha256": "9b3c6791591cedec29ca3bcb2fd91f6d173a6079b81fa6a4d30f9bdedbcef6f5",
+   "bytes": 5953,
+   "file": "qwen/scripts/bench_concurrent.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/bench_decode.py",
+   "license": "MIT",
+   "sha256": "a654362ed3fd90201399b41fab5e8334b92778592c9a7fa11b0a8c900bdc390b",
+   "bytes": 4285,
+   "file": "qwen/scripts/bench_decode.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/bench_energy.py",
+   "license": "MIT",
+   "sha256": "486467db0de1b620a9d1afc3c2323a4f8410a39268dc8221fdbb99cd38e06013",
+   "bytes": 5907,
+   "file": "qwen/scripts/bench_energy.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/bench_roofline.py",
+   "license": "MIT",
+   "sha256": "a7747e97106247e97799d6e41b49e189bf7f31cc029d2eeba3f7535dd96bf0d5",
+   "bytes": 9294,
+   "file": "qwen/scripts/bench_roofline.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/bench_spec.py",
+   "license": "MIT",
+   "sha256": "a0b4a5dbc3c801da6bfa33c6829e2fc97bf3bba2cb597c8bc17aa2890f1f37ff",
+   "bytes": 11889,
+   "file": "qwen/scripts/bench_spec.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/bias_test.py",
+   "license": "MIT",
+   "sha256": "b3cb6ec06ddda7d3579c38c767f43dd83aceccaa161fe1fdd0f540d8684917c4",
+   "bytes": 12360,
+   "file": "qwen/scripts/bias_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/decode_consistency.py",
+   "license": "MIT",
+   "sha256": "24ace2215dbef3b9392f382bcd3515350dae6c6b347b503bf815810af04b849d",
+   "bytes": 2623,
+   "file": "qwen/scripts/decode_consistency.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/download_weights.py",
+   "license": "MIT",
+   "sha256": "4cbed2eac4e3d0bc6605421eadeda5b19cf576cc4a315ab9262a74e26e180c42",
+   "bytes": 14779,
+   "file": "qwen/scripts/download_weights.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/export_gdnfp4.py",
+   "license": "MIT",
+   "sha256": "39ba237f4cffdf7044dfee0727379100b051ce6c237fd7ce1aa91da02561470e",
+   "bytes": 6273,
+   "file": "qwen/scripts/export_gdnfp4.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/lend_test.py",
+   "license": "MIT",
+   "sha256": "907e0b3e5665b946581e7c0838d0f8782c35b6742908b8dbdcadd4bf261702e1",
+   "bytes": 5589,
+   "file": "qwen/scripts/lend_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/logprobs_test.py",
+   "license": "MIT",
+   "sha256": "d1d798f1b8f688659f09e43a00dc2734fe0a7ecffbce6175adb70e91b4301b88",
+   "bytes": 8066,
+   "file": "qwen/scripts/logprobs_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/loop_test.py",
+   "license": "MIT",
+   "sha256": "678968d05763082f46a723b1e07dba47f571c3f70e765849f5883e7e2f446fdf",
+   "bytes": 4271,
+   "file": "qwen/scripts/loop_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/multiseq_test.py",
+   "license": "MIT",
+   "sha256": "3435190ee37d5aaee29a43ad8d6ecfc9f303d5bf0ff663ba38df967bd2ffdf04",
+   "bytes": 10675,
+   "file": "qwen/scripts/multiseq_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/needle_test.py",
+   "license": "MIT",
+   "sha256": "6cbc18a2761d41b1feda40d958d9b58cb2e183635c1ab1218be3e9e3635e73dc",
+   "bytes": 4271,
+   "file": "qwen/scripts/needle_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/park_test.py",
+   "license": "MIT",
+   "sha256": "9bc5d1ba6031d0264490170bb6c3c1a996e5d8e905f6b608f23c7f235e094563",
+   "bytes": 3482,
+   "file": "qwen/scripts/park_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/penalty_test.py",
+   "license": "MIT",
+   "sha256": "6f46bc4a3b318bc7ed92de3e0135f00e093ef16263b2bb0af500ac021aa737a9",
+   "bytes": 5924,
+   "file": "qwen/scripts/penalty_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/plot_decode.py",
+   "license": "MIT",
+   "sha256": "3c3b79fc1454d59c77a107f9c8ac2041854ac8f053e15ba798e57cbac739264e",
+   "bytes": 5943,
+   "file": "qwen/scripts/plot_decode.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/plot_prefill_depth.py",
+   "license": "MIT",
+   "sha256": "73f30e539f3b6c45770af0fa4e9ae62dc71e69c6e22520efa644a604b0dcf073",
+   "bytes": 5694,
+   "file": "qwen/scripts/plot_prefill_depth.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/prefix_cache_test.py",
+   "license": "MIT",
+   "sha256": "27d5e043b50bf7940a0e107d3398964f47a01c55a5e06472fef560cb8b110d8f",
+   "bytes": 6361,
+   "file": "qwen/scripts/prefix_cache_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/quality_gsm8k.py",
+   "license": "MIT",
+   "sha256": "f0009f34ac179052527153168187436af1aed3a2fb458f86241342f04a952a7c",
+   "bytes": 3924,
+   "file": "qwen/scripts/quality_gsm8k.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/quality_ja.py",
+   "license": "MIT",
+   "sha256": "015100a16ab0133d24869d55396b74d36480c17c4773cd6934f5cbd64a95717c",
+   "bytes": 18200,
+   "file": "qwen/scripts/quality_ja.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/quality_tools.py",
+   "license": "MIT",
+   "sha256": "44c3fb14b3e9471fa4f8040ba6187867bc05f4d13923285a02f3fda789ece18d",
+   "bytes": 14452,
+   "file": "qwen/scripts/quality_tools.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/quantize_proj.py",
+   "license": "MIT",
+   "sha256": "6ed78295c17133810a5130fb24db6de822ea6df440c604c316535281ca887d8f",
+   "bytes": 18265,
+   "file": "qwen/scripts/quantize_proj.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/smoke_test.py",
+   "license": "MIT",
+   "sha256": "b86cef2af2ffbe4d167d901c780886d2bde88de2b13c9848add4ef8b0a5cbc1a",
+   "bytes": 4601,
+   "file": "qwen/scripts/smoke_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/soak_test.py",
+   "license": "MIT",
+   "sha256": "c2305b405c862650e0cacacd94f262c0ff4cbd0cf6e01cfe3905a07996257a31",
+   "bytes": 23790,
+   "file": "qwen/scripts/soak_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/spec_sampling_test.py",
+   "license": "MIT",
+   "sha256": "4cfb86119993ebacbd4f023caa383ca7a0debbcc4f99b50c617f1f480b4eb58e",
+   "bytes": 7709,
+   "file": "qwen/scripts/spec_sampling_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/structured_test.py",
+   "license": "MIT",
+   "sha256": "87d5a824b899acac79e885118af07faec855245c3af94531a7b63459fbce305a",
+   "bytes": 14651,
+   "file": "qwen/scripts/structured_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/video_check.py",
+   "license": "MIT",
+   "sha256": "12b66db2c4c394116c467e4a5d5e75ff08d4eace65a3d3984b0b04a5caf69505",
+   "bytes": 16700,
+   "file": "qwen/scripts/video_check.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/vision_api_test.py",
+   "license": "MIT",
+   "sha256": "fad7da12225fc3f6eb84967df02a781fbb848072653762ab9b9677838df11a7f",
+   "bytes": 7069,
+   "file": "qwen/scripts/vision_api_test.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/vision_check.py",
+   "license": "MIT",
+   "sha256": "2a689bb335272f877db2a8407a81eee943c7bdc5de10bad4c51c7724d2f9a21d",
+   "bytes": 11833,
+   "file": "qwen/scripts/vision_check.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/vision_quality.py",
+   "license": "MIT",
+   "sha256": "8b57d64dedf49a443e03339f93de5fde5fae5e1855f48bcafdac22dc1bdff305",
+   "bytes": 10696,
+   "file": "qwen/scripts/vision_quality.py"
+  },
+  {
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/windows/start_package.py",
+   "license": "MIT",
+   "sha256": "2917fbe9245b344553668daf604cf0ba28d49bd7d1e02002f371c917780a7d7d",
+   "bytes": 2668,
+   "file": "qwen/scripts/windows/start_package.py"
+  }
+ ]
+}
