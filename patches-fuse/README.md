@@ -21,6 +21,5 @@ Read once at first use (set it per process). An unparsable value gives 0. Bit 4 
 - Known: mode-0 SASS of the controller kernels equals 0201's apart from one shared-address mask instruction in `ctrl_down_kernel`; the non-TAIL `attn_mma_kernel` instantiations keep their register counts but their SASS is not identical to 0202's (same source arithmetic).
 - Not known: bit equality on a device, speed, occupancy of `ctrl_fused_kernel` (167 registers: one CTA per SM, arithmetic, not measured), graph-capture behaviour. `inkling2_decode_fuse_parity` checks equality and exits 77 without a device. GPU plan: `docs/decode-fusion-run-plan.md`.
 - Window rings hold at most 17 slices of a row (window 1024 keys of 64), never 32.
-- Stale comment: `decode_fuse.hpp` still describes `kFuseTail` as "reserved" in the 0203 tree.
 ## Apply
 `git am` (or `git apply` in name order) after `patches/0001..0006`. Regenerate with `git format-patch --start-number 201` if the base moves.
