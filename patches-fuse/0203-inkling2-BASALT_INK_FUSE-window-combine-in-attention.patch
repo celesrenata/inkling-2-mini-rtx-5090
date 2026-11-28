@@ -1,9 +1,10 @@
-From 40c27e25e1a88f91eb21662b55efe3ab770ccde2 Mon Sep 17 00:00:00 2001
+From c1333fb3f60bb62fa12deb0ac90436fcfb2af0b9 Mon Sep 17 00:00:00 2001
 From: Celes Hillyerd <celes@celestium.life>
 Date: Sat, 28 Nov 2026 10:47:58 -0800
 Subject: [PATCH] inkling2: BASALT_INK_FUSE window combine in attention tail
 
 ---
+ .../basalt/models/inkling2/decode_fuse.hpp    |  2 +-
  include/basalt/models/inkling2/kernels.hpp    |  3 +
  src/models/inkling2/kernels/attn.cu           | 57 ++++++++++-
  .../inkling2/kernels/decode_fuse_parity.cu    | 96 ++++++++++++-------
@@ -12,9 +13,22 @@ Subject: [PATCH] inkling2: BASALT_INK_FUSE window combine in attention tail
  src/models/inkling2/kernels/kv_int8_parity.cu |  7 +-
  .../inkling2/kernels/kv_nvfp4_parity.cu       |  6 +-
  src/models/inkling2/session.cpp               |  2 +
- 8 files changed, 219 insertions(+), 108 deletions(-)
+ 9 files changed, 220 insertions(+), 109 deletions(-)
  create mode 100644 src/models/inkling2/kernels/fuse_merge.cuh
 
+diff --git a/include/basalt/models/inkling2/decode_fuse.hpp b/include/basalt/models/inkling2/decode_fuse.hpp
+index 586970a6..38ca27ce 100644
+--- a/include/basalt/models/inkling2/decode_fuse.hpp
++++ b/include/basalt/models/inkling2/decode_fuse.hpp
+@@ -6,7 +6,7 @@ namespace basalt::models::inkling2 {
+ /// BASALT_INK_FUSE is a bit mask, 0 (default): the decode glue kernels as before.
+ constexpr int kFuseCombine = 1;   ///< attn_combine_v2_kernel merges the slices of the MMA readers (bit-identical to attn_combine_kernel)
+ constexpr int kFuseCtrl = 2;      ///< controllers(): ctrl_down + ctrl_up_rows + ctrl_blend as one ctrl_fused_kernel (bit-identical; rank 64, up to 16 rows)
+-constexpr int kFuseTail = 4;      ///< reserved: window-ring combine in the attention kernel's tail
++constexpr int kFuseTail = 4;      ///< attn_mma_kernel merges the fp8 window ring's slices in its tail (bit-identical; one launch, no separate combine)
+ /// The mask is read once on the host (strtol, & 7, unparsable -> 0), so a CUDA graph capture sees one fixed kernel.
+ int decode_fuse_mode();
+ /// Overwrites the mode read from the environment. A CUDA graph captured earlier keeps its kernel: call before capture.
 diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
 index 680dcd34..c32bca81 100644
 --- a/include/basalt/models/inkling2/kernels.hpp
