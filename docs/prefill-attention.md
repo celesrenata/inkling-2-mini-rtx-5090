@@ -295,3 +295,25 @@ The task says: if the default variant's error against the same-cache reference e
 
 ### Not run
 Real K/V/Q dumps (the GPU dump patch is not written; `proto.py --dump DIR` reads the `nvfp4_eval.py` format and is tested only on a generated dump), any GPU code, any speed measurement. Qwen's engine (MIT) is the source of the recipe; its layout comment is `mma.cuh:39-41`.
+
+## GPU result, 2026-11-28 (`results/2026-11-28-prefill-fp8/`)
+Build `basalt-prefill` / `-tests`, `--kv nvfp4`, `BASALT_NVFP4_READER=d1`. One run each.
+
+Parity: `inkling2_prompt_parity --attention-only` 0 failures. FP8 kernel vs its CPU emulation rel L2 1e-5 to 9e-5 (limit 2e-3); chunk invariance bitwise; vs the f16 kernel rel L2 0.025 (fp8 cache) and 0.033 to 0.035 (nvfp4 cache), reported only.
+
+Kernel (2,048 rows, one full visit): f16 about 145 to 152 TFLOP/s at every depth; fp8 296 to 327 TFLOP/s. Speedup 2.08x to 2.15x at 32K, 128K and 256K, both cache formats.
+
+End to end:
+
+| | f16 prompt attention | fp8 prompt attention | change |
+|---|---:|---:|---:|
+| 131K random prompt | 11.48 s | 8.72 s | -24% |
+| 262K random prompt | 34.50 s | 23.08 s | -33% (7,600 to 11,360 tok/s) |
+| bench pp16384 | 19,684 tok/s | 20,361 | +3% |
+| bench pp65536 | 16,352 | 18,580 | +14% |
+| bench pp131072 | 11,488 | 15,074 | +31% |
+| wikitext KLD mean (100 x 512) | 0.00665 | 0.00689 | +3.6% |
+| wikitext top-1 | 96.43% | 96.27% | -0.16 pp |
+| wikitext max row KLD | 1.085 | 2.127 | |
+
+The speed gain matches the survey estimate. The short-context KLD cost is small. Not yet measured: long-context quality (teacher-forced KLD at depth and the G1-G4 suite with `BASALT_PROMPT_ATTN=fp8` against f16), which is where Q/P rounding could compound. Default stays f16 until that run.

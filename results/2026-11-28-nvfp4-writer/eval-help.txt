@@ -1,0 +1,56 @@
+usage: nvfp4_eval.py [-h] [--dump DUMP] [--out OUT] [--formats FORMATS]
+                     [--visits VISITS] [--chunk CHUNK] [--synthetic-dump DIR]
+                     [--synthetic-n-pos SYNTHETIC_N_POS] [--selftest]
+
+Offline NVFP4 K/V accuracy evaluation for Inkling 2 Mini (CPU only, numpy, no CUDA, no GPU).
+
+Reads a K/V/Q dump (format below), applies each candidate quantizer and reports reconstruction error and attention-output
+error per visit and per KV/query head, against fp16 (the dump), the fp8 format and the legacy NVFP4 format.
+
+Run:   nvfp4_eval.py --dump DIR --out OUTDIR [--formats a,b,c] [--visits 0,1]
+       nvfp4_eval.py --synthetic-dump DIR [--synthetic-n-pos 300]
+       nvfp4_eval.py --selftest
+
+options:
+  -h, --help            show this help message and exit
+  --dump DUMP           dump directory to evaluate
+  --out OUT             output directory for report.md and report.csv
+  --formats FORMATS     comma list; default fp16,fp8,legacy,mse,f6,fp16scale,s
+                        idecar4,legacy+r16,legacy+r0,mse+r16,legacy+v128,legac
+                        y+v16,k8v4
+  --visits VISITS       comma list of visit ids (default all)
+  --chunk CHUNK         keys per quantization chunk (RAM bound)
+  --synthetic-dump DIR  write a small synthetic dump to DIR and exit
+  --synthetic-n-pos SYNTHETIC_N_POS
+  --selftest
+
+DUMP FORMAT (written by the GPU patch 0010, read here). A directory with manifest.json
+  {n_pos, n_visits=8, kv_heads=8, head_dim=128, heads=24, rel=16, extent=1024, scale, qk_clip, rel_clip, log_floor,
+   log_alpha, qpos:[<=64 ints], visits:[{visit, layer, full:true}]}
+and, per visit v (all little-endian, row-major):
+  visit{v}_k.f16     fp16 [n_pos][8][128]   the value store_kv_nvfp4 receives (val*f), before the key rotation
+  visit{v}_v.f16     fp16 [n_pos][8][128]
+  visit{v}_q.f16     fp16 [n_q][24][128]    clipped and tau-scaled, NOT rotated
+  visit{v}_r.f32     fp32 [n_q][24][16]     relative state, clipped and tau-scaled
+  visit{v}_sink.f32  fp32 [n_q][24]
+  visit{v}_table.f32 fp32 [16][1024]
+For n_pos=32768, n_q=64, 8 visits the dump is 1,078,247,680 B (about 1.00 GiB): K+V 1,073,741,824 + Q 3,145,728 + r 786,432
++ sink 49,152 + table 524,288 + qpos 256. fp16 storage adds <= 2^-11 relative error, three orders below the NVFP4 error.
+
+ATTENTION MODEL. For query head h (kv head h//3) at sampled position p:
+  logit_j = (1/sqrt(128)) q.k_j + (p-j < 1024 ? sum_d r[d]*table[d][p-j] : 0)    for keys j <= p
+  softmax over the keys j<=p AND the per-head sink logit (the sink only enters the denominator), o = sum_j p_j v_j.
+q and r already carry qk_clip/rel_clip and the log-scale tau. OMITTED: the output gate (elementwise sigmoid); it scales the
+reference and the tested output identically. Q is not rotated in the dump: the tool applies the rotation of the format
+under test to q and k together (rot(q).rot(k) = q.k up to float error). The fp16 format is the reference.
+
+FORMATS: base[+krot][+vrot]. bases: fp16 (exact), fp8 (unit-scale E4M3 per element, 128 B), legacy (amax/6 -> E4M3, 80 B),
+mse (best of 6 scale codes c0, c0-1, c0+1, c4, c4-1, c4+1 by block SSE), f6 (best of c0, c4: Four Over Six), fp16scale
+(fp16 block scale, evaluation only), sidecar4 (4 largest |x| per row kept as FP8, evaluation only), k8v4 (K fp8, V legacy).
+krot: r128 (default, today), r16, r0. vrot: v0 (default, today), v128, v16 (evaluation only).
+
+METRICS. K/V NMSE per (visit, kv head) in the stored domain (K rotated). Per (visit, query head, sampled position):
+relative output error ||o-o_ref||/||o_ref||, mean absolute logit error, KL(p_ref||p) over keys+sink; medians and p95 over
+positions. Region breakdown by oracle substitution: the format is applied only to keys (and their values) in the region,
+fp16 elsewhere; regions: first 64 positions, near (the last 1024 positions before the query, excluding the first 64), rest.
+Outputs OUTDIR/report.md and OUTDIR/report.csv.
