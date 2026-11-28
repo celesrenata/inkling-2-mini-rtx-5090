@@ -16,6 +16,7 @@ CHUNK = 64
 SLOT = CHUNK * ROW                  # 5120
 TILE_ROW = 64 * 4                   # 64 floats per row, probabilities (fp16) alias the first half
 PANEL = 16 * 40 * 2                 # 16 keys x 40 halves, one per warp
+MEASURED_REGS = {32: 168, 24: 168, 16: 127}   # cuobjdump REG of attn_nvfp4_d_kernel<BM, 3>
 LIMIT = 24576                       # 102400 / 4 - 1024
 
 
@@ -47,6 +48,10 @@ def main():
         parts = " + ".join(f"{k} {v}" for k, v in lay.items() if k not in ("total", "q_stage"))
         print(f"d3 BM{bm} {lay['total']} B, {n} blocks/SM: {'PASS' if ok else 'FAIL'}   ({parts}; Q stage {lay['q_stage']} B aliased; "
               f"by smem {by_smem}, by regs@{regs} {by_regs})")
+    # informational: registers ptxas gave the built classes (results/*-nvfp4-reader-d-static/d3.txt); not part of the exit code
+    for bm, r in MEASURED_REGS.items():
+        n, by_smem, by_regs = blocks_per_sm(layout(bm)["total"], r)
+        print(f"measured d3 BM{bm}: {r} regs, {layout(bm)['total']} B -> {n} blocks/SM (by smem {by_smem}, by regs {by_regs})")
     print(f"limit {LIMIT} B = {SM_SMEM} / 4 - {BLOCK_RESERVED}; 4 x 170 SMs = 680 slots >= 512 blocks")
     return 0 if ok_all else 1
 
