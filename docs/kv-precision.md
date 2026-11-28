@@ -28,5 +28,17 @@ The NVFP4 reader in PR #702 shows no decode speed gain at 262K (3.7% slower, wit
 ## Capacity
 With `--max-context 526336` the engine sized the KV pool at 10,248 MiB in both runs. fp8 reported 524,288 positions and refused the 524,416-token request ("3 MiB free, 40 MiB needed"). NVFP4 reported 526,336 positions and ran the request; the 114 s prompt time includes 524K prefill. This shows NVFP4 fits at least about 0.4% more positions than fp8 in this pool. It does not show maximum capacity for either format, because the pool size appears to follow the requested context. Next: run both with `--max-context 1048576` and read the reported positions.
 
+## Capacity at `--max-context 1048576` (second window)
+Same card plan in both runs: 27.84 GiB free, experts 14.62 GiB resident, KV pool 10,248 MiB (`cap1m-*.txt`).
+
+| KV | Positions in the pool |
+|---|---:|
+| fp8 | 524,288 |
+| nvfp4 (PR #702) | 747,110 |
+
+NVFP4 gives 1.425x the positions in the same pool. Neither reaches 1,048,576 with all experts resident. Reaching 1M needs either elastic expert spill, or a larger pool at the cost of resident experts. Neither was tested. The 747,110 figure is the pool size the engine reports. No request was run at that depth.
+
+`--kv k8v4` and `--kv q4_0` are rejected for Inkling 2 ("the attention caches are fp16, fp8, int8 or nvfp4"), so a K8:V4 split is not available without new code.
+
 ## Not done
 Long-context retrieval and coding quality for NVFP4, drafter KV format, PCIe under load, concurrency, a variance estimate on any timing.
