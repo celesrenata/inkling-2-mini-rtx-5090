@@ -1,0 +1,32 @@
+# KV precision: fp8 vs NVFP4
+
+Evidence: `results/2026-11-27-kv-fp8-vs-nvfp4/`. Hardware: RTX 5090, 575 W limit, driver 620.70.06. Pack `Inkling-2-Mini-NVFP4-MX8.basalt`. The NVFP4 runs use the PR #702 patch series on the pinned Basalt (flake attr `basalt-nvfp4kv`, hand-merged, 13 hunks in 6 files). fp8 was run on both the pinned and the patched build.
+
+## Quality: wikitext KLD, 100 chunks of 512, T=1
+Base: `inkling2-bf16-base.kld` (sha256 `918fc09a...`, matches the published SHA256SUMS). That base is the official release's experts dequantized to BF16, not a true BF16 model.
+
+| Build | KV | PPL | KLD mean | KLD p99 | KLD max | top-1 same |
+|---|---|---:|---:|---:|---:|---:|
+| pinned | fp8 | 7.0701 | 0.00431 | 0.0421 | 0.4993 | 97.05% |
+| patched | fp8 | 7.0701 | 0.00431 | 0.0421 | 0.4993 | 97.05% |
+| patched | nvfp4 | 7.0803 | 0.00665 | 0.0606 | 1.0847 | 96.43% |
+
+Patched fp8 matches pinned fp8 exactly, so the patch does not change the fp8 path. NVFP4 raises mean KLD by 54% and doubles the worst-row KLD. Context here is 512 tokens, so this measures per-token KV rounding error only. It says nothing about long-context retrieval or coding. Basalt's own int8 KV KLD reference is 0.00402 to 0.00413 (PR #626 text), not measured by us.
+
+## Decode cost per verify window at depth
+One-shot CLI (`basalt --tokens-file`), random-token prompt, default speculation, 128 new tokens, single run each. The text is degenerate, so acceptance (and tokens per window) is not meaningful. Compare only "verify ms per window" between rows of the same depth.
+
+| Depth | fp8 verify ms | nvfp4 verify ms |
+|---:|---:|---:|
+| 32,768 | 9.50 | 9.56 |
+| 131,072 | 9.59 | 9.54 |
+| 262,144 | 13.87 | 14.39 |
+| 524,288 | fp8 did not fit (below) | 19.08 |
+
+The NVFP4 reader in PR #702 shows no decode speed gain at 262K (3.7% slower, within unmeasured noise). No variance estimate yet. Reading the 4-bit cache should save bandwidth, so the expected win is not showing; it is not explained yet.
+
+## Capacity
+With `--max-context 526336` the engine sized the KV pool at 10,248 MiB in both runs. fp8 reported 524,288 positions and refused the 524,416-token request ("3 MiB free, 40 MiB needed"). NVFP4 reported 526,336 positions and ran the request; the 114 s prompt time includes 524K prefill. This shows NVFP4 fits at least about 0.4% more positions than fp8 in this pool. It does not show maximum capacity for either format, because the pool size appears to follow the requested context. Next: run both with `--max-context 1048576` and read the reported positions.
+
+## Not done
+Long-context retrieval and coding quality for NVFP4, drafter KV format, PCIe under load, concurrency, a variance estimate on any timing.
