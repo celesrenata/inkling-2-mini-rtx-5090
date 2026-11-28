@@ -45,6 +45,9 @@
         # reader C: NVFP4 KH=32 staged variant + launch rule (patch 0005, cumulative on A+B); BASALT_NVFP4_READER=legacy|a|b2|b3|c
         basalt-nvfp4kv-readerC = mk { patches = patchSet "0005"; pname = "basalt-inkling2-nvfp4kv-readerC"; };
         basalt-nvfp4kv-readerC-tests = mk { patches = patchSet "0005"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerC-tests"; };
+        # reader D1: quad-softmax kernel in its own sm_120a unit (patch 0006, cumulative on A+B+C); BASALT_NVFP4_READER=legacy|a|b2|b3|c|d1
+        basalt-nvfp4kv-readerD1 = mk { patches = patchSet "0006"; pname = "basalt-inkling2-nvfp4kv-readerD1"; };
+        basalt-nvfp4kv-readerD1-tests = mk { patches = patchSet "0006"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerD1-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
