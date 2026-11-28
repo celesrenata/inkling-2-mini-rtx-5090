@@ -9,7 +9,7 @@ from .. import rng as rngmod
 from .common import corpus, insert_blocks, make_case, text_of
 
 NAME = "contradiction"
-MAX_TOKENS = 3072
+MAX_TOKENS = 8192
 SUBJECTS = ["the ingest queue", "the export job", "the session cache", "the audit log", "the mail relay",
             "the search index", "the billing sync", "the thumbnail worker", "the auth gateway", "the backup task",
             "the metrics agent", "the webhook sender", "the report builder", "the cleanup daemon"]

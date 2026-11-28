@@ -114,6 +114,13 @@ def _save(res: dict, out: str) -> None:
     report.write_summary(res, out)
 
 
+def _answer_text(r: dict) -> str:
+    """The reply text for results.json; a tool-call reply with no content is stored as its tool_calls JSON."""
+    if r.get("content"):
+        return r["content"]
+    if r.get("tool_calls"):
+        return json.dumps(r["tool_calls"])
+    return ""
 def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> None:
     done = report.done_hashes(res)
     errors = 0
@@ -139,7 +146,9 @@ def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> N
                     if not r["ok"]:
                         m["http_error"] = True
                     report.add_item(res, test=test, ctx=ctx, item_id=it["item_id"], cluster=case.cluster,
-                                    prompt_hash=case.prompt_hash, score=it["score"], metrics=m)
+                                    prompt_hash=case.prompt_hash, score=it["score"], metrics=m,
+                                    answer=_answer_text(r), finish_reason=r.get("finish_reason"),
+                                    completion_tokens=r.get("completion_tokens"))
             _save(res, out)
 
 
@@ -157,6 +166,14 @@ def _score_kld(rs, a, counter, res: dict, out: str, t0: float) -> None:
                       rows_path=os.path.join(kdir, "engine-rows.raw"), engine_args=a.engine_arg,
                       log_path=os.path.join(out, "engine.log"))
     sc.start()
+    pool = sc.kv_pool()
+    if pool:
+        print(f"kld: engine KV pool {pool['positions']} positions ({pool['mib']:.0f} MiB), one slot reaches "
+              f"{pool['slot_reach']}; streams longer than that are refused by the engine")
+        short = [c for c in todo if c > pool["slot_reach"]]
+        if short:
+            print(f"kld: WARNING contexts {short} exceed the pool; expect capacity_refused (free VRAM, see "
+                  "docs/quality.md 'KLD capacity_refused')", file=sys.stderr)
     try:
         for c in todo:
             if rs["budget_seconds"] and time.time() - t0 > rs["budget_seconds"]:

@@ -32,10 +32,20 @@ def new_results(run: dict) -> dict:
     return {"schema": 1, "run": run, "items": [], "capacity_refused": [], "kld": {}, "complete": False}
 
 
+ANSWER_MAX_CHARS = 4000
+def truncated(item: dict) -> bool:
+    """A reply that ended with finish=length hit the harness max_tokens cap: a harness-limit event."""
+    return item.get("finish_reason") == "length"
 def add_item(res: dict, *, test: str, ctx: int, item_id: str, cluster: str, prompt_hash: str, score: float,
-             metrics: dict | None = None) -> None:
+             metrics: dict | None = None, answer: str | None = None, finish_reason: str | None = None,
+             completion_tokens: int | None = None) -> None:
     it = {"test": test, "ctx": ctx, "item_id": item_id, "cluster": cluster, "prompt_hash": prompt_hash,
           "score": float(score)}
+    if answer is not None:
+        it["answer"] = answer[:ANSWER_MAX_CHARS]
+        it["answer_truncated"] = len(answer) > ANSWER_MAX_CHARS
+    it["finish_reason"] = finish_reason
+    it["completion_tokens"] = completion_tokens
     if metrics:
         it["metrics"] = metrics
     res["items"].append(it)
@@ -68,10 +78,25 @@ def load_results(path: str) -> dict:
 
 
 def per_test_means(res: dict) -> dict:
+    """Per test: n, mean over all items, count of finish=length items, and n/mean excluding them (None if none left)."""
     acc = defaultdict(list)
     for i in res["items"]:
-        acc[i["test"]].append(i["score"])
-    return {t: {"n": len(v), "mean": sum(v) / len(v)} for t, v in sorted(acc.items())}
+        acc[i["test"]].append(i)
+    out = {}
+    for t, v in sorted(acc.items()):
+        keep = [i["score"] for i in v if not truncated(i)]
+        out[t] = {"n": len(v), "mean": sum(i["score"] for i in v) / len(v), "truncated": len(v) - len(keep),
+                  "n_excl": len(keep), "mean_excl": sum(keep) / len(keep) if keep else None}
+    return out
+def truncation_counts(res: dict) -> dict:
+    """{"total": n finish=length items, "by_test": {test: n}}. Items with several scores per reply (needle) each count."""
+    by = defaultdict(int)
+    for i in res["items"]:
+        if truncated(i):
+            by[i["test"]] += 1
+    return {"total": sum(by.values()), "by_test": dict(sorted(by.items()))}
+def _pct(x) -> str:
+    return "n/a" if x is None else f"{100 * x:.1f}%"
 
 
 def summary_md(res: dict) -> str:
@@ -84,9 +109,13 @@ def summary_md(res: dict) -> str:
              f"- prompt hashes: {sum(len(v) for v in (run.get('prompt_hashes') or {}).values())}, digest "
              + hashlib.sha256(json.dumps(run.get('prompt_hashes') or {}, sort_keys=True).encode()).hexdigest()[:16],
              f"- token counts approximate: {run.get('tokens', {}).get('approx')}",
-             f"- complete: {res.get('complete')}", "", "| test | items | mean score |", "|---|---|---|"]
+             f"- complete: {res.get('complete')}", "", "| test | items | mean score | finish=length | mean excl. truncated (n) |", "|---|---|---|---|---|"]
     for t, s in per_test_means(res).items():
-        lines.append(f"| {t} | {s['n']} | {100 * s['mean']:.1f}% |")
+        lines.append(f"| {t} | {s['n']} | {100 * s['mean']:.1f}% | {s['truncated']} | "
+                     f"{_pct(s['mean_excl'])} ({s['n_excl']}) |")
+    tc = truncation_counts(res)
+    lines += ["", f"finish=length replies (hit max_tokens, a harness limit, not retrieval evidence): {tc['total']} items"
+              + (f" {tc['by_test']}" if tc["total"] else "")]
     if res["capacity_refused"]:
         lines += ["", f"capacity_refused: {len(res['capacity_refused'])} items (not counted as failures)"]
     if res.get("kld"):
@@ -152,6 +181,20 @@ def _boot(pairs, metric=None) -> dict:
     return r
 
 
+def _mean(ps, k) -> float | None:
+    return sum(p[k]["score"] for p in ps) / len(ps) if ps else None
+def _truncation(a: dict, b: dict, by_test: dict) -> dict:
+    """Per test, the paired score of a and b over all pairs and over pairs where neither reply hit finish=length,
+    plus each format's count of finish=length items. Informational; the gates still use all items."""
+    out = {"a": truncation_counts(a), "b": truncation_counts(b), "tests": {}}
+    for t, ps in sorted(by_test.items()):
+        keep = [(x, y) for x, y in ps if not truncated(x) and not truncated(y)]
+        def pair(q):
+            return {"n": len(q), "a": (sum(x["score"] for x, _ in q) / len(q)) if q else None,
+                    "b": (sum(y["score"] for _, y in q) / len(q)) if q else None}
+        out["tests"][t] = {"all": pair(ps), "excl_truncated": pair(keep),
+                           "truncated_a": sum(truncated(x) for x, _ in ps), "truncated_b": sum(truncated(y) for _, y in ps)}
+    return out
 def _gate(ok: bool | None) -> str:
     return "n/a" if ok is None else ("pass" if ok else "FAIL")
 
@@ -180,6 +223,7 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
             r["fp8_mean"] = sum(x["score"] for x, _ in by_test[t]) / len(by_test[t])
             g2[t] = r
     out["gates"]["G2"] = g2
+    out["truncation"] = _truncation(a, b, by_test)
     for t, ps in by_test.items():
         if t not in g2:
             r = _boot(ps)
@@ -204,7 +248,9 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
             be = b["kld"][str(c)]
             ae = (a.get("kld") or {}).get(str(c), {})
             if be.get("status", "ok") != "ok" or ae.get("status", "ok") != "ok":
-                g4["contexts"][c] = {"capacity_refused": True}
+                g4["contexts"][c] = {"capacity_refused": True,
+                                     **{k: e[k] for e in (ae, be) for k in ("message", "kv_pool_positions", "cause")
+                                        if k in e}}
                 continue
             r = kld_fn(c, ae, be) if kld_fn else be.get("vs_ref")
             if not r:
@@ -271,6 +317,14 @@ def compare_md(c: dict) -> str:
         L.append("G3 contradiction: n/a")
     for t, r in c["tests"].items():
         L.append(f"{t} (reported, not gated): n={r['n_items']} delta {r['delta_pp']:+.2f} pp, lower {r['lower']:+.2f}")
+    tr = c.get("truncation")
+    if tr:
+        L.append(f"finish=length replies (max_tokens hit; a harness limit, not retrieval evidence): "
+                 f"{c['a_kv']} {tr['a']['total']} {tr['a']['by_test']}, {c['b_kv']} {tr['b']['total']} {tr['b']['by_test']}")
+        for t, r in tr["tests"].items():
+            al, ex = r["all"], r["excl_truncated"]
+            L.append(f"  {t}: all n={al['n']} {_pct(al['a'])} vs {_pct(al['b'])}; excluding truncated n={ex['n']} "
+                     f"{_pct(ex['a'])} vs {_pct(ex['b'])}; finish=length {r['truncated_a']} vs {r['truncated_b']}")
     g4 = c["gates"]["G4"]
     L.append(f"G4 teacher-forced (need mean KLD <= {G4_MAX_KLD}, top-1 >= {G4_MIN_TOP1}, KLD growth <= "
              f"{G4_DEPTH_GROWTH}x): {g4['gate']}")

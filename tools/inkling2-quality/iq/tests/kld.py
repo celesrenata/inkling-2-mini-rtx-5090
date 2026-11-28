@@ -192,7 +192,18 @@ def score_to_files(scorer, stream: dict, rows_out: str, ids_out: str) -> dict:
     with open(ids_out, "w") as f:
         json.dump(stream["ids"], f)
     if status != "ok":
-        return {"status": status, "ids_path": ids_out, "first": stream["first"], "ids_sha256": stream["ids_sha256"]}
+        entry = {"status": status, "ids_path": ids_out, "first": stream["first"], "ids_sha256": stream["ids_sha256"],
+                 "n_tokens": len(stream["ids"])}
+        msg = getattr(scorer, "last_message", None)
+        entry["message"] = msg or "(the engine's refusal text was not captured)"
+        pool = scorer.kv_pool() if hasattr(scorer, "kv_pool") else None
+        if pool:
+            entry["kv_pool_positions"] = pool["positions"]
+            if len(stream["ids"]) > pool["slot_reach"]:
+                entry["cause"] = (f"the engine's KV pool holds {pool['positions']} positions (start log `KV pool` line, "
+                                  f"sized from the VRAM left after the weights); the stream is {len(stream['ids'])} "
+                                  "tokens, so the engine refuses it. Free VRAM on the card or score a shorter stream.")
+        return entry
     with open(rows_out, "w") as f:
         for r in rows:
             f.write(f"{r.pos} {r.target} {r.lp_target!r} {r.lse!r} "

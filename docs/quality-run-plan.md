@@ -49,8 +49,8 @@ flock --exclusive --nonblock $LOCK $PY $IQ run --profile smoke --kv fp8   --engi
 flock --exclusive --nonblock $LOCK $PY $IQ run --profile smoke --kv nvfp4 --engine-bin $NVFP4_ROOT/bin/basalt --model $PACK --basalt-root $NVFP4_ROOT --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/smoke-nvfp4
 $PY $IQ compare $OUT/smoke-fp8 $OUT/smoke-nvfp4 --out $OUT/compare-smoke
 ```
-Stop here and read `$OUT/smoke-*/summary.md` if either smoke run aborts, shows `http_error`, or lists `capacity_refused`. Extra engine words go in with `--engine-arg=--word` (the `=` is required for words starting with `-`); do not invent flags, record whatever the engine reports.
-Full profile (about 2.7 h per format by the estimate in `quality.md`; `results.json` is saved after every prompt and a rerun with the same `--out` resumes):
+Stop here and read `$OUT/smoke-*/summary.md` if either smoke run aborts, shows `http_error`, or lists `capacity_refused`. Before the KLD stage check the engine log `KV pool` line: the pool must hold the largest KLD context (the smoke run's pool held 8,192 to 12,280 positions with about 8.7 GiB of VRAM free, so 32K was refused); free the card first. Extra engine words go in with `--engine-arg=--word` (the `=` is required for words starting with `-`); do not invent flags, record whatever the engine reports.
+Full profile (about 35 min per format by the estimate in `quality.md` (speeds from the smoke run at 32K; up to about 55 min if deep contexts are slower); `results.json` is saved after every prompt and a rerun with the same `--out` resumes):
 ```
 flock --exclusive --nonblock $LOCK $PY $IQ run --profile full --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-fp8
 flock --exclusive --nonblock $LOCK $PY $IQ run --profile full --kv nvfp4 --engine-bin $NVFP4_ROOT/bin/basalt --model $PACK --basalt-root $NVFP4_ROOT --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-nvfp4
@@ -70,6 +70,6 @@ Prints Delta with bounds per test, G1 to G4, validity and the verdict (PASS, FAI
 |---|---|---|
 | `selftest` (66 tests, all groups) | full pass | Mac py3.13, host CPU py3.14 |
 | `list`, `calibrate` (approximate mode), `power` | ran | Mac |
-| `run --dry-run --profile smoke|full --kv fp8|nvfp4 --engine-bin /nonexistent --model /nonexistent` | ran, estimate 790 s smoke, nothing started | Mac; smoke also on host CPU |
+| `run --dry-run --profile smoke|full --kv fp8|nvfp4 --engine-bin /nonexistent --model /nonexistent` | ran, estimate 209 s smoke, nothing started | Mac; smoke also on host CPU |
 | `run` (smoke and small full) and `compare` | selftest e2e against the mock server and fake engine | Mac, host CPU |
 | `nix build`, `flock`, `$PY` discovery, real `run`, exact tokenizer | not exercised | none |

@@ -8,10 +8,10 @@ MANDATORY = MANDATORY_ACC + ("kld",)
 OPTIONAL = ("retention",)
 ALL_TESTS = ("needle", "crossfile", "contradiction", "retention", "toolcall", "codeedit", "kld")
 
-PREFILL_TOK_S = 4000.0
-DECODE_TOK_S = 150.0
-ANSWER_TOKENS = 1000
-OVERHEAD_S = 5.0
+PREFILL_TOK_S = 18800.0  # smoke run, 33K prompts: 18,300 to 19,400 t/s; deeper contexts are unmeasured
+DECODE_TOK_S = 450.0  # smoke run server.log, per-request 420 to 560 t/s
+ANSWER_TOKENS = 800  # smoke run mean 590 tg per request at a 2,048 cap; headroom for the longer caps
+OVERHEAD_S = 0.5  # smoke run: 133 to 143 s for 37 prompts incl. start, about 3.6 s per prompt
 
 
 def parse_context(s: str) -> list[int]:
@@ -55,7 +55,7 @@ RUN_ORDER = ("needle", "crossfile", "contradiction", "retention", "toolcall", "c
 SMOKE_KLD_ROWS = 1024
 SMOKE_BUDGET_SECONDS = 900
 ENGINE_START_SECONDS = 30.0  # estimate per engine/server start (docs: about 5-60 s)
-MAX_CONTEXT_HEADROOM = 5120  # default --max-context = largest context + answer room (max_tokens up to 4096)
+MAX_CONTEXT_HEADROOM = 9216  # default --max-context = largest context + answer room (max_tokens up to 8192, plus margin)
 def plan_items(profile: str, tests=None, contexts=None) -> dict:
     """{test: {ctx: n}} for a profile, optionally restricted to tests and contexts. A context outside the profile
     table uses the largest count of that test."""

@@ -8,7 +8,7 @@ from .. import rng as rngmod
 from .common import corpus, insert_blocks, make_case, text_of
 
 NAME = "crossfile"
-MAX_TOKENS = 2048
+MAX_TOKENS = 6144
 VERBS = ["plan", "route", "pack", "merge", "split", "ship", "scan", "queue"]
 NOUNS = ["shard", "ledger", "chunk", "batch", "frame", "lease", "token", "window"]
 PARAMS = ["window", "quota", "budget", "limit", "margin", "stride", "ttl", "slots"]

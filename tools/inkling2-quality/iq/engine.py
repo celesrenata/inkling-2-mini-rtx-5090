@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import subprocess
 import threading
 import time
@@ -55,6 +56,18 @@ def pos_shift(rows: list[Row], tokens: list[int]) -> int:
     raise ValueError("cannot align engine pos/target with the stream tokens")
 
 
+KV_POOL_RE = re.compile(r"KV pool: ([0-9.]+) (MiB|GiB), (\d+) positions across the (\d+) slots?"
+                        r"(?:.*?one slot can reach (\d+))?")
+def parse_kv_pool(log_text: str) -> dict | None:
+    """The engine start log's `KV pool` line: {"mib", "positions", "slots", "slot_reach"}, or None when absent.
+    The pool is sized from the VRAM left after the weights, so it can be far below --max-context."""
+    for line in log_text.splitlines():
+        m = KV_POOL_RE.search(line)
+        if m:
+            mib = float(m.group(1)) * (1024 if m.group(2) == "GiB" else 1)
+            return {"mib": mib, "positions": int(m.group(3)), "slots": int(m.group(4)),
+                    "slot_reach": int(m.group(5)) if m.group(5) else int(m.group(3))}
+    return None
 def check_stream(ids: list[int], first: int) -> None:
     """Limits from ppl_gate.hpp: ids < n_vocab, FIRST < n-2."""
     if any(i < 0 or i >= N_VOCAB for i in ids):
@@ -79,7 +92,14 @@ class EngineScorer:
         self._q: queue.Queue = queue.Queue()
         self._prev = 0
         self._log = subprocess.DEVNULL
+        self.last_message: str | None = None  # the engine's ERR line of the last refused score request
 
+    def kv_pool(self) -> dict | None:
+        """KV pool size from the engine's start log (None without a log file or without the line)."""
+        if not self.log_path or not os.path.exists(self.log_path):
+            return None
+        with open(self.log_path, "r", errors="replace") as f:
+            return parse_kv_pool(f.read())
     def _pump(self) -> None:
         for line in self.proc.stdout:
             self._q.put(line)
@@ -119,7 +139,9 @@ class EngineScorer:
         self.proc.stdin.write(f"GEN 1 score={first} score_top={top} {','.join(map(str, ids))}\n")
         self.proc.stdin.flush()
         line = self._wait_line(("DONE", "ERR"), timeout)
+        self.last_message = None
         if line.startswith("ERR"):
+            self.last_message = line
             return "capacity_refused", line
         size = os.path.getsize(self.rows_path) if os.path.exists(self.rows_path) else 0
         with open(self.rows_path, "rb") as f:
