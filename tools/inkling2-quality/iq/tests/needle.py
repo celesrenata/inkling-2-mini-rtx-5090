@@ -33,33 +33,35 @@ def _code(r, used: set) -> str:
             return c
 
 
-def build(ctx: int, seed: int, n: int, counter) -> list:
-    return [make_case(NAME, ctx, i, counter, lambda b, i=i: _one(ctx, seed, i, counter, b), MAX_TOKENS)
+def build(ctx: int, seed: int, n: int, counter, needles_per_prompt: int = 8) -> list:
+    """needles_per_prompt=8 reproduces the `full` profile exactly; the number of distractors equals the number of needles."""
+    return [make_case(NAME, ctx, i, counter, lambda b, i=i: _one(ctx, seed, i, counter, b, needles_per_prompt),
+                      MAX_TOKENS)
             for i in range(n)]
 
 
-def _one(ctx, seed, idx, counter, budget):
+def _one(ctx, seed, idx, counter, budget, k=8):
     r = rngmod.rng(seed, NAME, ctx, idx)
-    pairs = r.sample(PAIRS, 8)
+    pairs = r.sample(PAIRS, k)
     used: set = set()
     needles = [{"name": t, "code": _code(r, used), "lookalike": d, "distractor_code": _code(r, used)}
                for t, d in pairs]
-    fmts = list(FORMATS) * 2
+    fmts = (list(FORMATS) * -(-k // 4))[:k]
     r.shuffle(fmts)
-    t_dec = r.sample(range(10), 8)  # stratified: 8 distinct deciles of 10
-    d_dec = r.sample(range(10), 8)
+    t_dec = r.sample(range(10), k)  # stratified: k distinct deciles of 10
+    d_dec = r.sample(range(10), k)
     blocks = []
-    for k, nd in enumerate(needles):
-        nd["format"] = fmts[k]
-        blocks.append(((t_dec[k] + r.uniform(0.1, 0.9)) / 10, note(fmts[k], nd["name"], nd["code"])))
-    for k, nd in enumerate(needles):
-        blocks.append(((d_dec[k] + r.uniform(0.1, 0.9)) / 10, note(r.choice(FORMATS), nd["lookalike"],
+    for j, nd in enumerate(needles):
+        nd["format"] = fmts[j]
+        blocks.append(((t_dec[j] + r.uniform(0.1, 0.9)) / 10, note(fmts[j], nd["name"], nd["code"])))
+    for j, nd in enumerate(needles):
+        blocks.append(((d_dec[j] + r.uniform(0.1, 0.9)) / 10, note(r.choice(FORMATS), nd["lookalike"],
                                                                      nd["distractor_code"])))
     filler, _ = corpus().filler(counter, budget, r)
     doc, depths = insert_blocks(filler, blocks)
-    for k, nd in enumerate(needles):
-        nd["depth"] = round(depths[k], 4)
-        nd["distractor_depth"] = round(depths[8 + k], 4)
+    for j, nd in enumerate(needles):
+        nd["depth"] = round(depths[j], 4)
+        nd["distractor_depth"] = round(depths[k + j], 4)
         assert doc.count(nd["code"]) == 1 and doc.count(nd["distractor_code"]) == 1
     names = ", ".join(nd["name"] for nd in needles)
     q = ("The code above contains access-code notes for several projects, in different formats. Similarly named "
@@ -68,7 +70,7 @@ def _one(ctx, seed, idx, counter, budget):
          "Answer with exactly one line per project in the form `project: code`, in the order listed. "
          "Output nothing else.")
     return [{"role": "user", "content": doc + "\n\n" + q}], {"needles": needles}, {
-        "n_targets": 8, "n_distractors": 8, "target_deciles": sorted(t_dec)}
+        "n_targets": k, "n_distractors": k, "target_deciles": sorted(t_dec)}
 
 
 def score(case, response) -> dict:

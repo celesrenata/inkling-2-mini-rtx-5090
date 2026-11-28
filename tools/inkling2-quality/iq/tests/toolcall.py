@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from .. import rng as rngmod
 from .common import corpus, make_case
+from .needle import PAIRS
 
 NAME = "toolcall"
 MAX_TOKENS = 6144
@@ -45,8 +46,10 @@ SCENARIOS = ("run_tests", "read_file", "get_config")
 SUBSTRING_SLACK = 2  # an argument may be a verbatim substring of the source file up to this many times the truth
 
 
-def build(ctx: int, seed: int, n: int, counter) -> list:
-    return [make_case(NAME, ctx, i, counter, lambda b, i=i: _one(ctx, seed, i, counter, b), MAX_TOKENS)
+def build(ctx: int, seed: int, n: int, counter, variant: str = "v1") -> list:
+    """variant v1 = the `full` profile; v2 = multi-argument scenarios (see _one_v2)."""
+    one = {"v1": _one, "v2": _one_v2}[variant]
+    return [make_case(NAME, ctx, i, counter, lambda b, i=i: one(ctx, seed, i, counter, b), MAX_TOKENS)
             for i in range(n)]
 
 
@@ -112,6 +115,125 @@ def _one(ctx, seed, idx, counter, budget):
     return msgs, truth, {"scenario": scenario, "turns": turns, "tools": TOOLS, "asked_project": asked}
 
 
+# ------------------------------------------------------------------ variant v2
+# Each scenario plants TWO notes for the asked project (the arguments come from different early tool results) and
+# near-miss decoy notes of the same two kinds for three other projects (one of them a look-alike name).
+def _ids(r) -> tuple[str, str]:
+    return f"{r.randint(1000, 9999)}", f"{r.randint(1000, 9999)}"
+def _gen_run_tests(r, p):
+    tag, _ = _ids(r)
+    val = f"tests/{p}_{tag}_gate.py::Gate{tag}"
+    verbose = r.choice([True, False])
+    return ([f"# RELEASE-GATE: the release gate test target for project {p} is {val}",
+             f"# RELEASE-GATE-OUTPUT: project {p} gate runs are made with verbose output set to {str(verbose).lower()}"],
+            {"target": val, "verbose": verbose})
+def _gen_read_file(r, p):
+    tag, _ = _ids(r)
+    start = r.randint(10, 400)
+    end = start + r.randint(20, 90)
+    val = f"docs/runbooks/{p}-{tag}.md"
+    return ([f"# RUNBOOK: the on-call runbook for project {p} is stored at {val}",
+             f"# RUNBOOK-SECTION: the section of the {p} runbook that matters is lines {start} to {end}"],
+            {"path": val, "start_line": start, "end_line": end})
+def _gen_get_config(r, p):
+    tag, _ = _ids(r)
+    key = f"{p}.limits.q{tag}"
+    env = r.choice(["dev", "staging", "prod"])
+    return ([f"# CONFIG: the rate limit setting for project {p} is the key {key}",
+             f"# CONFIG-ENV: the {p} rate limit is read from the {env} environment"], {"key": key, "environment": env})
+def _gen_create_ticket(r, p):
+    tag, _ = _ids(r)
+    sev = r.choice(["low", "medium", "high", "critical"])
+    comp = f"{p}-{tag}-svc"
+    return ([f"# TRIAGE: incidents for project {p} are filed with severity {sev}",
+             f"# OWNER: incidents for project {p} belong to the component {comp}"],
+            {"severity": sev, "component": comp})
+def _gen_search_code(r, p):
+    tag, tag2 = _ids(r)
+    sym = f"{p}_retry_{tag}"
+    prefix = f"src/{p}_{tag2}/"
+    return ([f"# AUDIT: the symbol to search for in project {p} is {sym}",
+             f"# AUDIT-SCOPE: the audit of project {p} only covers the path prefix {prefix}"],
+            {"query": sym, "path_prefix": prefix})
+def _gen_http_request(r, p):
+    tag, _ = _ids(r)
+    url = f"https://{p}-{tag}.internal.example/api/v1/health"
+    method = r.choice(["GET", "POST", "PUT", "DELETE"])
+    return ([f"# HEALTH: the health endpoint of project {p} is {url}",
+             f"# HEALTH-METHOD: the {p} health endpoint is called with the HTTP method {method}"],
+            {"method": method, "url": url})
+GEN_V2 = {"run_tests": _gen_run_tests, "read_file": _gen_read_file, "get_config": _gen_get_config,
+          "create_ticket": _gen_create_ticket, "search_code": _gen_search_code, "http_request": _gen_http_request}
+SCENARIOS_V2 = tuple(GEN_V2)
+_ASK_V2 = {
+    "run_tests": "Run the release gate test target that was noted earlier for project {p}, with the verbose setting "
+                 "that was noted earlier for the same project.",
+    "read_file": "Open the on-call runbook that was noted earlier for project {p}, reading only the line range that "
+                 "was noted earlier for the same project.",
+    "get_config": "Look up the rate limit setting key that was noted earlier for project {p}, in the environment "
+                  "that was noted earlier for the same project.",
+    "create_ticket": "Open a ticket titled `{title}` for project {p}, with the severity and the component that were "
+                     "noted earlier for the same project.",
+    "search_code": "Search the code base for the symbol that was noted earlier for project {p}, limited to the path "
+                   "prefix that was noted earlier for the same project.",
+    "http_request": "Call the health endpoint that was noted earlier for project {p}, with the HTTP method that was "
+                    "noted earlier for the same project."}
+def _decoy_args(r, scenario: str, project: str, truth: dict) -> tuple[list, dict]:
+    """Notes for another project whose every argument value differs from the asked project's."""
+    for _ in range(50):
+        notes, args = GEN_V2[scenario](r, project)
+        if all(args[k] != v for k, v in truth.items()):
+            return notes, args
+    return notes, args
+def _one_v2(ctx, seed, idx, counter, budget):
+    r = rngmod.rng(seed, NAME + "-v2", ctx, idx)
+    scenario = SCENARIOS_V2[idx % len(SCENARIOS_V2)]
+    pair = r.choice(PAIRS)
+    others = r.sample([q for q in PROJECTS if q not in pair], 2)
+    asked, decoy_projects = pair[0], [pair[1]] + others  # first decoy is a look-alike spelling of the asked project
+    notes, args = GEN_V2[scenario](r, asked)
+    turns = max(8, min(60, budget // 2500))
+    early = max(2, turns // 4 + 1)
+    planted_turns = sorted(r.sample(range(early), 2))
+    extras: dict = {}
+    for t, note in zip(planted_turns, notes):
+        extras.setdefault(t, []).append(note)
+    decoys: dict = {k: [] for k in args}
+    for dp in decoy_projects:
+        dnotes, dargs = _decoy_args(r, scenario, dp, args)
+        for k, v in dargs.items():
+            decoys[k].append(v)
+        for note in dnotes:
+            extras.setdefault(r.randrange(turns), []).append(note)
+    per = max(200, (budget - 600) // turns)
+    msgs = [{"role": "system", "content": "You are a coding agent with repository tools. Call tools when needed."}]
+    source = ""
+    for t in range(turns):
+        text, used = corpus().filler(counter, per, r)
+        path = used[0] if used else "file"
+        lines = text.splitlines(keepends=True)
+        for note in extras.get(t, []):
+            lines.insert(r.randrange(1, max(2, len(lines))), note + "\n")
+        text = "".join(lines)
+        if t in planted_turns:
+            source += text
+        cid = f"call_{t:03d}"
+        msgs.append({"role": "user", "content": f"Step {t + 1}: open {path} and tell me what it does."})
+        msgs.append({"role": "assistant", "content": "", "tool_calls": [{
+            "id": cid, "type": "function", "function": {"name": "read_file", "arguments": json.dumps({"path": path})}}]})
+        msgs.append({"role": "tool", "tool_call_id": cid, "content": text})
+        msgs.append({"role": "assistant", "content": f"Read {path}; it is part of the code base. Ready for the next step."})
+    title = f"{asked} check {r.randint(100, 999)}"
+    full_args = dict(args)
+    if scenario == "create_ticket":
+        full_args["title"] = title
+        decoys["title"] = []
+    ask = _ASK_V2[scenario].format(p=asked, title=title)
+    msgs.append({"role": "user", "content": ask + " Make exactly one tool call with the exact values from the "
+                 "earlier notes; similarly named projects have different values, so match the project name exactly."})
+    truth = {"tool": scenario, "args": full_args, "value": notes[0], "source": source, "decoys": decoys}
+    return msgs, truth, {"scenario": scenario, "turns": turns, "tools": TOOLS, "asked_project": asked,
+                         "decoy_projects": decoy_projects, "variant": "v2"}
 def _tool_calls(response) -> list:
     if isinstance(response, dict):
         return response.get("tool_calls") or []
@@ -145,11 +267,23 @@ def _arg_ok(got, want, source: str) -> bool:
             and len(got) <= SUBSTRING_SLACK * len(want))
 
 
+def _v2_metrics(case, name, args, m: dict) -> None:
+    """v2 only: tool_ok, one arg_<name> flag per planted argument and decoy_arg (an argument equals the value that
+    a decoy project's note gave for the same argument)."""
+    t = case.truth
+    m["tool_ok"] = name == t["tool"]
+    got = args if isinstance(args, dict) and m["tool_ok"] else {}
+    for k, v in t["args"].items():
+        m[f"arg_{k}"] = bool(m["tool_ok"] and k in got and _arg_ok(got[k], v, t["source"]))
+    m["decoy_arg"] = any(k in got and any(type(got[k]) is type(d) and got[k] == d for d in ds)
+                         for k, ds in t["decoys"].items())
 def score(case, response) -> dict:
     calls = _tool_calls(response)
     finish = response.get("finish_reason") if isinstance(response, dict) else None
     m = {"finish_reason": finish, "n_calls": len(calls), "name_ok": False, "json_ok": False, "schema_ok": False,
          "args_ok": False}
+    if "decoys" in case.truth:
+        m.update({"tool_ok": False, "decoy_arg": False, **{f"arg_{k}": False for k in case.truth["args"]}})
     ok = 0.0
     if len(calls) == 1 and isinstance(calls[0], dict):
         fn = calls[0].get("function") or {}
@@ -165,6 +299,8 @@ def score(case, response) -> dict:
         if m["schema_ok"] and name == case.truth["tool"]:
             m["args_ok"] = all(_arg_ok(args.get(k), v, case.truth["source"]) for k, v in case.truth["args"].items())
         ok = 1.0 if m["name_ok"] and m["schema_ok"] and m["args_ok"] else 0.0
+        if "decoys" in case.truth:
+            _v2_metrics(case, name, args, m)
     return {"items": [{"item_id": case.case_id, "score": ok, "metrics": m}]}
 
 
