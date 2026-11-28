@@ -1,0 +1,9 @@
+basalt-bench: warning: NVML is unavailable: power limits and clocks are NOT recorded
+basalt-bench: starting the engine for the quality gate
+basalt-bench: engine: --kv k8v4: the attention caches are fp16 (the default), fp8, int8 or nvfp4
+basalt-bench: error: the engine exited before READY
+  basalt inkling2: error: --kv k8v4: the attention caches are fp16 (the default), fp8, int8 or nvfp4
+
+quality gate: 100 chunks asked, T=1
+quality gate failed: the engine exited before READY
+  basalt inkling2: error: --kv k8v4: the attention caches are fp16 (the default), fp8, int8 or nvfp4
