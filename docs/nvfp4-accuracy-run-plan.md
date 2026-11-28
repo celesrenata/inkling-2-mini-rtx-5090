@@ -132,7 +132,7 @@ Writer encode time per mode, and a check that the reader time is unchanged (the 
 ```
 flock --exclusive --nonblock $LOCK env BASALT_NVFP4_READER=d1 $P --bench --writer legacy --writer mse --writer f6 2>&1 | tee $OUT/bench-writers.txt
 grep "kv nvfp4 writer bench" $OUT/bench-writers.txt
-grep "depth 262144 nvfp4     8 rows" $OUT/bench-writers.txt
+grep "depth 262144 nvfp4  8 rows" $OUT/bench-writers.txt
 ```
 The `legacy` encode line should be close to `kv_nvfp4_parity bench: rows=4096 us/call=3.261` (verified, `results/2026-11-27-nvfp4-reader-d/bench-d1-1.txt`; that is the old writer-only bench line, a different harness, compare only the order of magnitude). The reader line at depth 262,144 with 8 rows should match the d1 figure recorded in `docs/kv-precision.md` (340 us at 262,144, verified: runs 340 / 342 / 342); a difference above run-to-run noise (two points) means a reader changed, stop. Repeat the bench three times (`bench-writers-1..3.txt`) as the d1 bench did.
 Engine-level verify ms per window, same random-token prompts as `results/2026-11-27-d1-e2e` and the loop of `results/2026-11-27-kv-fp8-vs-nvfp4/sweep.sh` (the prompt files `p32k.ids` and `p262144.ids` live in `/home/celes/inkling-evidence/kv`, where `sweep.sh` ran; the d1-e2e run used the same files):
