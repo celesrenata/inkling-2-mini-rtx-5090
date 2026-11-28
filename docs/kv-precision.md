@@ -38,7 +38,7 @@ Same card plan in both runs: 27.84 GiB free, experts 14.62 GiB resident, KV pool
 
 NVFP4 gives 1.425x the positions in the same pool. Neither reaches 1,048,576 with all experts resident. Reaching 1M needs either elastic expert spill, or a larger pool at the cost of resident experts. Neither was tested. The 747,110 figure is the pool size the engine reports. No request was run at that depth.
 
-`--kv k8v4` and `--kv q4_0` are rejected for Inkling 2 ("the attention caches are fp16, fp8, int8 or nvfp4"), so a K8:V4 split is not available without new code.
+`--kv k8v4` and `--kv q4_0` are rejected for Inkling 2 ("the attention caches are fp16, fp8, int8 or nvfp4"), so a K8:V4 split is not available without new code. That code now exists as patches 0013 to 0015 (E4M3 K, NVFP4 V, 208 B per head, accepted as `--kv k8v4`; compiled and CPU-tested only, not run on a GPU): `kv-k8v4.md`, GPU steps in `kv-k8v4-run-plan.md`.
 
 ## Not done
 Long-context retrieval and coding quality for NVFP4, drafter KV format, PCIe under load, concurrency, a variance estimate on any timing. Accuracy work on the NVFP4 writer (scale search, key rotation, near tail): `nvfp4-accuracy.md`, GPU steps in `nvfp4-accuracy-run-plan.md` (not run on a GPU).
