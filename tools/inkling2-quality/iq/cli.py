@@ -24,7 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--out", required=True)
     r.add_argument("--engine-bin", required=True)
     r.add_argument("--model", required=True, help="the .basalt pack")
-    r.add_argument("--profile", choices=("smoke", "full"), default="smoke")
+    r.add_argument("--profile", choices=tuple(profiles.PROFILES), default="smoke")
     r.add_argument("--seed", type=int, default=1234)
     r.add_argument("--basalt-root", default=None, help="Basalt tree (default dirname(dirname(--engine-bin)))")
     r.add_argument("--python", default=sys.executable, help="python with the Basalt serve deps (jinja2, regex, ...)")

@@ -252,4 +252,48 @@ class Full2ProfileTests(unittest.TestCase):
         self.assertEqual(profiles.max_context_headroom("full"), 9216)
         self.assertLessEqual(profiles.estimate_seconds(plan, "full2"), power.TARGET_SECONDS)
         self.assertEqual(round(profiles.estimate_seconds(profiles.plan_items("full"), "full")), 2077)
-CLASSES = [FixtureTests, PowerTests, NeedleKTests, ToolcallV2Tests, CodeeditV2Tests, Full2ProfileTests]
+class TruncationReportTests(unittest.TestCase):
+    """Plan item 7(f): operational split and the proposed truncation gate T on synthetic results."""
+    @staticmethod
+    def _res(kv, spec):
+        """spec: list of (score, truncated) for 40 single-item needle prompts."""
+        res = report.new_results({"kv": kv, "profile": "full", "seed": 1, "max_context": 1})
+        for i, (score, trunc) in enumerate(spec):
+            report.add_item(res, test="needle", ctx=32768, item_id=f"i{i}", cluster=f"p{i}", prompt_hash=f"h{i}",
+                            score=score, finish_reason="length" if trunc else "stop")
+        return res
+    def test_split_and_gate_t(self):
+        a = self._res("fp8", [(1, False)] * 4 + [(0, True)] * 2 + [(1, False)] * 34)
+        b = self._res("nvfp4", [(0, True)] * 4 + [(0, True)] * 2 + [(1, False)] * 34)
+        c = report.compare(a, b)
+        self.assertEqual(c["gates"]["G1"]["n_items"], 40)
+        self.assertAlmostEqual(c["gates"]["G1"]["delta_pp"], -10.0)
+        x = c["gates_excl_trunc"]
+        self.assertEqual((x["G1"]["n_items"], x["G2"]["needle"]["n_items"]), (34, 34))
+        self.assertEqual((x["G1"]["delta_pp"], x["G1"]["gate"]), (0.0, "pass"))
+        t = c["gates"]["T"]
+        self.assertAlmostEqual(t["rate_a_pp"], 5.0)
+        self.assertAlmostEqual(t["rate_b_pp"], 15.0)
+        self.assertAlmostEqual(t["delta_pp"], 10.0)
+        self.assertGreater(t["upper"], report.TRUNC_MARGIN_PP)
+        self.assertEqual((t["gate"], t["proposal"], t["enforced"]), ("FAIL", True, False))
+        self.assertIn("T finish=length rate (PROPOSAL, not in verdict)", report.compare_md(c))
+    def test_t_does_not_change_verdict(self):
+        a = self._res("fp8", [(1, False)] * 40)
+        b = self._res("nvfp4", [(1, True)] * 5 + [(1, False)] * 35)
+        c = report.compare(a, b)
+        self.assertEqual(c["gates"]["T"]["gate"], "FAIL")
+        self.assertEqual(c["gates"]["G1"]["gate"], "pass")
+        self.assertNotEqual(c["verdict"], "FAIL")
+        same = report.compare(a, self._res("nvfp4", [(1, False)] * 40))
+        self.assertEqual(same["gates"]["T"]["gate"], "pass")
+        self.assertEqual(same["verdict"], c["verdict"])
+    def test_summary_has_rate_per_test(self):
+        self.assertIn("finish=length rate per test (items): needle 5/40 (12.5%)",
+                      report.summary_md(self._res("fp8", [(1, True)] * 5 + [(1, False)] * 35)))
+    def test_margins_unchanged(self):
+        self.assertEqual((report.G1_MARGIN_PP, report.G2_MARGIN_PP, report.G3_RECALL_MARGIN_PP, report.G4_MAX_KLD),
+                         (5.0, 10.0, 10.0, 0.0100))
+        self.assertEqual((report.TRUNC_MARGIN_PP, report.TRUNC_GATE_ENFORCED), (2.0, False))
+CLASSES = [FixtureTests, PowerTests, NeedleKTests, ToolcallV2Tests, CodeeditV2Tests, Full2ProfileTests,
+           TruncationReportTests]
