@@ -29,7 +29,7 @@ def total(name: str, answer_fn, cs) -> float:
 
 class BuilderTests(unittest.TestCase):
     def test_registry(self):
-        self.assertEqual(set(REGISTRY), {"needle", "crossfile", "contradiction", "retention"})
+        self.assertEqual(set(REGISTRY), {"needle", "crossfile", "contradiction", "retention", "toolcall", "codeedit"})
         for m in REGISTRY.values():
             self.assertTrue(callable(m.build) and callable(m.score))
 
@@ -171,12 +171,16 @@ class ScorerTests(unittest.TestCase):
         self.assertEqual(S(t["prefix"] + f" It is un{t['banned']}ish. " + t["suffix"])["banned"], 1.0)
 
 
+def _as_response(x):
+    return x if isinstance(x, dict) else {"content": x}
+
+
 class RoundTripTests(unittest.TestCase):
     def test_http_oracle_matches_direct(self):
         for name, m in REGISTRY.items():
             cs = cases(name)
             by_hash = {c.prompt_hash: c for c in cs}
-            with mock.MockServer(lambda body: {"content": m.oracle(by_hash[prompt_hash(body["messages"])])}) as srv:
+            with mock.MockServer(lambda body: _as_response(m.oracle(by_hash[prompt_hash(body["messages"])]))) as srv:
                 client = ChatClient(srv.url, timeout=60)
                 got = []
                 for c in cs:

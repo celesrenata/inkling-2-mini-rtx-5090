@@ -1,0 +1,95 @@
+{
+ "license_of_tests": "MIT (authored for this repository, tests/test_<id>.py)",
+ "tasks": [
+  {
+   "id": "common_prefix",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/frontend.py",
+   "name": "_common_prefix",
+   "lineno": 252,
+   "function_sha256": "64e5405c22f9a0daf204ac2a47aa82c76f92f6c3aef22ca0f7d707f3ab841b48"
+  },
+  {
+   "id": "host_name",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/security.py",
+   "name": "host_name",
+   "lineno": 80,
+   "function_sha256": "7892cf8aaf28e0467fc529d410b851609ca051ade7959ae0dc0c830966ffa549"
+  },
+  {
+   "id": "budget_effort",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/frontend.py",
+   "name": "budget_effort",
+   "lineno": 109,
+   "function_sha256": "2dfe80efce19324f136a44cf3a240f39f688abe6e682ece5d8afbfd54c6e0242"
+  },
+  {
+   "id": "lcs",
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/quality_ja.py",
+   "name": "lcs",
+   "lineno": 135,
+   "function_sha256": "4deaaae0960b70b336eb26bc81fdb1a431fe6183d3b1ef7f0eddef5d8a58351f"
+  },
+  {
+   "id": "looping",
+   "repo": "qwen",
+   "rev": "3f259077600c616255d5326c2a84e36a2bbcf832",
+   "path": "scripts/loop_test.py",
+   "name": "looping",
+   "lineno": 31,
+   "function_sha256": "77ff4ddc2dadd9d2ca4fbd1f2c0470ea691b912554ef6a8cf4610319cb5922df"
+  },
+  {
+   "id": "check_range",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "tools/convert/mtp_fetch.py",
+   "name": "check_range",
+   "lineno": 124,
+   "function_sha256": "2c99ec5af72cfa4d128e05547cac14aa8ace94099a790db0bcde5d7de8216a84"
+  },
+  {
+   "id": "split_engine_extras",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/config.py",
+   "name": "split_engine_extras",
+   "lineno": 53,
+   "function_sha256": "573629af5a0a7177087c3d24b74253096efb11f49544b326e34f9be3fcf41997"
+  },
+  {
+   "id": "checked_max_tokens",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/handler.py",
+   "name": "_checked_max_tokens",
+   "lineno": 92,
+   "function_sha256": "3047e9315c3edaa081da17e80e9eae4647be061ce2710771e8234b05e0b76406"
+  },
+  {
+   "id": "url_host",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/server.py",
+   "name": "url_host",
+   "lineno": 81,
+   "function_sha256": "ff04eb367d2ded0792b1c2b671aee8cb4e666a4747b28c2816850219a204b0fc"
+  },
+  {
+   "id": "parse_xmap",
+   "repo": "basalt",
+   "rev": "6035661ec669231b1c94ff07544a9fe76282972c",
+   "path": "serve/engine/console.py",
+   "name": "parse_xmap",
+   "lineno": 40,
+   "function_sha256": "1077d168fc7f9ccf2fe9e2262140842fe5c47e584e4a5282ec2a7bb6a2c5964a"
+  }
+ ]
+}
