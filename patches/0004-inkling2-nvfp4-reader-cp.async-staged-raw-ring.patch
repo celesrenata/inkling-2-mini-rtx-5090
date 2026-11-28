@@ -1,0 +1,286 @@
+From 79a3317762a6cac1d08412da8b252a2c8ed0fdc3 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Fri, 27 Nov 2026 17:53:34 -0800
+Subject: [PATCH] inkling2: cp.async staged raw ring for the NVFP4 MMA reader
+ (reader B, RD 2 and 3)
+
+---
+ src/models/inkling2/kernels/attn.cu | 166 ++++++++++++++++++++++++----
+ 1 file changed, 144 insertions(+), 22 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index 2f3232c8..4273e530 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -428,12 +428,29 @@ __global__ void __launch_bounds__(kWarps * 32, 2) attn_split_kernel(AttnArgs a,
+     }
+ }
+ 
++// cp.async helpers for the staged NVFP4 reader (RD >= 2): 16 B .cg copies for codes, 8 B .ca copies for scales. A false
++// `valid` zero-fills the destination (src-size 0), which decodes to +0 exactly like the explicit zero stores of RD <= 1.
++__device__ __forceinline__ void nv_cp16(void* dst, const void* src, bool valid) {
++    asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::
++                 "r"(attn_mma::smem_u32(dst)), "l"(src), "r"(valid ? 16 : 0) : "memory");
++}
++__device__ __forceinline__ void nv_cp8(void* dst, const void* src, bool valid) {
++    asm volatile("cp.async.ca.shared.global [%0], [%1], 8, %2;" ::
++                 "r"(attn_mma::smem_u32(dst)), "l"(src), "r"(valid ? 8 : 0) : "memory");
++}
++__device__ __forceinline__ void nv_cp_commit() { asm volatile("cp.async.commit_group;" ::: "memory"); }
++template <int N>
++__device__ __forceinline__ void nv_cp_wait() { asm volatile("cp.async.wait_group %0;" :: "n"(N) : "memory"); }
++// Raw ring stage of the staged reader: K and V codes (64 cells x 64 B each), then K and V scales (64 cells x 8 B each).
++constexpr int kNvfp4StageBytes = 2 * 64 * (kHeadDim / 2) + 2 * 64 * 8;
++static_assert(kNvfp4StageBytes == 9216 && kKvNvfp4RowBytes >= kHeadDim / 2 + 8);
+ // Tensor-core shared-KV split kernel for full-attention decode windows (a.window == 0).
+ // One block handles up to BM query rows (BM=16: up to 5 verify rows; BM=32: up to 10 verify rows) per KV head and split,
+ // reading K and V once per chunk of 64 cells with coalesced 128-bit loads and pipelined prefetch.
+-// RD selects the NVFP4 reader variant: 0 is the original E2M1 decode, 1 the exact byte_perm decode (same fp16 words).
++// RD selects the NVFP4 reader variant: 0 is the original E2M1 decode, 1 the exact byte_perm decode (same fp16 words),
++// 2 and 3 add a cp.async raw ring of RD stages in dynamic shared memory (RD * kNvfp4StageBytes) with Q in registers.
+ template <bool FP8, int BM, int KH = 64, bool NVFP4 = false, int RD = 0>
+-__global__ void __launch_bounds__(128, KH == 32 ? (BM == 16 ? 5 : 3) : (BM == 16 ? 3 : 2))
++__global__ void __launch_bounds__(128, RD == 3 ? 1 : KH == 32 ? (BM == 16 ? 5 : 3) : (BM == 16 ? 3 : 2))
+ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
+                 float* __restrict__ part_ml, float* __restrict__ part_acc) {
+     constexpr int HD = kHeadDim;
+@@ -448,7 +465,7 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+         float s[CHUNK + 1];
+         __half p[CHUNK + 8];
+     };
+-    __shared__ __align__(16) __half qs[BM][LD];
++    __shared__ __align__(16) __half qs[RD >= 2 ? 1 : BM][LD];   // RD >= 2: Q is staged in the dynamic ring instead
+     __shared__ __align__(16) __half kvs[KH][LD];
+     __shared__ ScoreRow sp[BM];
+     __shared__ float rs[KH == 64 ? BM : 1][KH == 64 ? kRel : 1];
+@@ -499,11 +516,16 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+     if (first_chunk >= n_chunks) return;
+ 
+     const float qscale = a.scale * kLog2e;
+-    for (int idx = tid; idx < BM * HD; idx += 128) {
+-        const int i = idx / HD, d = idx - i * HD, m = m0 + i;
+-        const float v = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + d] * qscale : 0.0f;
+-        qs[i][d] = __float2half_rn(v);
+-    }
++    const auto load_q = [&](__half (*qd)[LD]) {
++        for (int idx = tid; idx < BM * HD; idx += 128) {
++            const int i = idx / HD, d = idx - i * HD, m = m0 + i;
++            const float v = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + d] * qscale : 0.0f;
++            qd[i][d] = __float2half_rn(v);
++        }
++    };
++    extern __shared__ __align__(16) unsigned char nv_ring[];
++    if constexpr (RD >= 2) load_q(reinterpret_cast<__half (*)[LD]>(nv_ring));
++    else load_q(qs);
+     if constexpr (KH == 64) {
+         for (int idx = tid; idx < BM * kRel; idx += 128) {
+             const int i = idx / kRel, k = idx - i * kRel, m = m0 + i;
+@@ -610,12 +632,84 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+             }
+         };
+ 
+-        fetch(first_chunk * CHUNK);
++        constexpr int NS = RD >= 2 ? RD : 1;
++        static_assert(RD < 2 || (NVFP4 && KH == 64), "the staged reader is NVFP4 KH=64 only");
++        unsigned qa[MT][RD >= 2 ? HD / 16 : 1][4];   // RD >= 2: Q A-fragments, loaded once from the aliased ring
++        if constexpr (RD >= 2) {
++            __syncthreads();   // qs (aliasing the ring) and rs are complete
++#pragma unroll
++            for (int t = 0; t < MT; ++t)
++#pragma unroll
++                for (int k = 0; k < HD; k += 16)
++                    ldsm_x4(qa[t][k / 16][0], qa[t][k / 16][1], qa[t][k / 16][2], qa[t][k / 16][3],
++                            &reinterpret_cast<__half (*)[LD]>(nv_ring)[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
++            __syncthreads();   // every thread has its Q fragments, so the ring may be overwritten
++        }
++        // stage layout: [K codes 64x4 uint4][V codes 64x4 uint4][K scales 64 uint2][V scales 64 uint2]
++        const auto stage_code = [&](int slot, int kv) {
++            return reinterpret_cast<uint4*>(nv_ring + (size_t) slot * kNvfp4StageBytes + (size_t) kv * 64 * 64);
++        };
++        const auto stage_sc = [&](int slot, int kv) {
++            return reinterpret_cast<uint2*>(nv_ring + (size_t) slot * kNvfp4StageBytes + 2 * 64 * 64 + (size_t) kv * 64 * 8);
++        };
++        const auto issue = [&](int slot, int c0) {
++            const uint32_t base_cell = a.window > 0 ? ((uint32_t) c0 % cap32) : (uint32_t) c0;
++#pragma unroll
++            for (int j = 0; j < NI; ++j) {
++                const int idx = tid + j * 128;
++                const int cell = idx / (HD / kElems), q = idx & 3;
++                const int key = c0 + cell;
++                const bool valid = key >= lo_min && key <= p_max;
++                uint32_t rkey = base_cell + (uint32_t) cell;
++                if (a.window > 0 && rkey >= cap32) rkey -= cap32;
++                const size_t row_off = valid ? (size_t) rkey * kKvHeads * kRowBytes : 0;
++                nv_cp16(&stage_code(slot, 0)[cell * 4 + q], kbase + row_off + (size_t) q * 16, valid);
++                nv_cp16(&stage_code(slot, 1)[cell * 4 + q], vbase + row_off + (size_t) q * 16, valid);
++                if (q == 0) {
++                    nv_cp8(&stage_sc(slot, 0)[cell], kbase + row_off + HD / 2, valid);
++                    nv_cp8(&stage_sc(slot, 1)[cell], vbase + row_off + HD / 2, valid);
++                }
++            }
++        };
++        // Decode one raw stage half (kv 0 = K, 1 = V) into kvs: the same fp16 words as the register-staged readers.
++        const auto commit_stage = [&](int slot, int kv) {
++#pragma unroll
++            for (int j = 0; j < NI; ++j) {
++                const int idx = tid + j * 128;
++                const int cell = idx / (HD / kElems), d0 = (idx - cell * (HD / kElems)) * kElems, q = idx & 3;
++                const uint4 p = stage_code(slot, kv)[cell * 4 + q];
++                const uint32_t sc2 = *reinterpret_cast<const unsigned short*>(
++                    reinterpret_cast<const unsigned char*>(&stage_sc(slot, kv)[cell]) + 2 * q);
++                unsigned s0_h2, s1_h2;
++                nvfp4_sc2_h2(sc2, s0_h2, s1_h2);
++                *reinterpret_cast<uint4*>(&kvs[cell][d0]) = decode8_nvfp4_h2_prmt(p.x, s0_h2);
++                *reinterpret_cast<uint4*>(&kvs[cell][d0 + 8]) = decode8_nvfp4_h2_prmt(p.y, s0_h2);
++                *reinterpret_cast<uint4*>(&kvs[cell][d0 + 16]) = decode8_nvfp4_h2_prmt(p.z, s1_h2);
++                *reinterpret_cast<uint4*>(&kvs[cell][d0 + 24]) = decode8_nvfp4_h2_prmt(p.w, s1_h2);
++            }
++        };
++        if constexpr (RD >= 2) {
++#pragma unroll
++            for (int i = 0; i < NS - 1; ++i) {
++                if (first_chunk + z * i < n_chunks) issue(i, (first_chunk + z * i) * CHUNK);
++                nv_cp_commit();
++            }
++            nv_cp_wait<NS - 2>();
++        } else {
++            fetch(first_chunk * CHUNK);
++        }
+         __syncthreads();
++        int it = 0;
+ 
+-        for (int chunk = first_chunk; chunk < n_chunks; chunk += z) {
++        for (int chunk = first_chunk; chunk < n_chunks; chunk += z, ++it) {
+             const int c0 = chunk * CHUNK;
+-            commit_buf(pk, ksc);
++            if constexpr (RD >= 2) {
++                if (chunk + z * (NS - 1) < n_chunks) issue((it + NS - 1) % NS, (chunk + z * (NS - 1)) * CHUNK);
++                nv_cp_commit();
++                commit_stage(it % NS, 0);
++            } else {
++                commit_buf(pk, ksc);
++            }
+             __syncthreads();
+ 
+             for (int nc = warp; nc < CHUNK / 8; nc += 4) {
+@@ -625,7 +719,11 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+ #pragma unroll
+                     for (int k = 0; k < HD; k += 16) {
+                         unsigned a0, a1, a2, a3, b0, b1;
+-                        ldsm_x4(a0, a1, a2, a3, &qs[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
++                        if constexpr (RD >= 2) {
++                            a0 = qa[t][k / 16][0], a1 = qa[t][k / 16][1], a2 = qa[t][k / 16][2], a3 = qa[t][k / 16][3];
++                        } else {
++                            ldsm_x4(a0, a1, a2, a3, &qs[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
++                        }
+                         ldsm_x2(b0, b1, &kvs[nc * 8 + (lane & 7)][k + ((lane >> 3) & 1) * 8]);
+                         mma16816(s4, a0, a1, a2, a3, b0, b1);
+                     }
+@@ -637,8 +735,12 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+             }
+             __syncthreads();
+ 
+-            commit_buf(pv, vsc);
+-            if (chunk + z < n_chunks) fetch((chunk + z) * CHUNK);
++            if constexpr (RD >= 2) {
++                commit_stage(it % NS, 1);
++            } else {
++                commit_buf(pv, vsc);
++                if (chunk + z < n_chunks) fetch((chunk + z) * CHUNK);
++            }
+ 
+             for (int i = warp; i < BM; i += 4) {
+                 const int p = rpos[i], lo = rlo[i];
+@@ -709,8 +811,10 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+                     for (int n = 0; n < NT; ++n) mma16816(acc[t][n], a0, a1, a2, a3, b0[n], b1[n]);
+                 }
+             }
++            if constexpr (RD >= 2) nv_cp_wait<NS - 2>();   // chunk it+1 has landed for this thread; the barrier publishes it
+             __syncthreads();
+         }
++        if constexpr (RD >= 2) nv_cp_wait<0>();
+     } else {
+         uint4 pbuf[NI];
+         unsigned pmask = 0;
+@@ -2056,18 +2160,28 @@ static bool mma_decode(const AttnArgs& a, int rows, int64_t max_keys) {
+     return a.int8 && a.window == 0 && rows <= limit && (kMmaSingleton || rows >= 2) && max_keys >= kMmaMinKeys;
+ }
+ 
+-// NVFP4 MMA reader variant. BASALT_NVFP4_READER=legacy|a overrides the compiled default; it is read once on the host, so
+-// a CUDA graph capture sees one fixed kernel. Unknown values keep the default.
+-constexpr int kNvfp4ReaderDefault = 1;
++// NVFP4 MMA reader variant. BASALT_NVFP4_READER=legacy|a|b2|b3 overrides the compiled default; it is read once on the host,
++// so a CUDA graph capture sees one fixed kernel. Unknown values keep the default. b2 and b3 stage the packed rows and scales
++// through a cp.async ring of 2 or 3 stages (patch 0004).
++constexpr int kNvfp4ReaderDefault = 2;
+ static int nvfp4_reader() {
+     static const int mode = [] {
+         const char* v = std::getenv("BASALT_NVFP4_READER");
+         if (v != nullptr && std::strcmp(v, "legacy") == 0) return 0;
+         if (v != nullptr && std::strcmp(v, "a") == 0) return 1;
++        if (v != nullptr && std::strcmp(v, "b2") == 0) return 2;
++        if (v != nullptr && std::strcmp(v, "b3") == 0) return 3;
+         return kNvfp4ReaderDefault;
+     }();
+     return mode;
+ }
++// Staged NVFP4 readers (RD 2 and 3): the ring lives in dynamic shared memory, RD stages of kNvfp4StageBytes.
++template <int BM>
++static void launch_nvfp4_staged(int rd, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
++                                float* part_ml, float* part_acc) {
++    if (rd >= 3) bk::launch_pdl(attn_mma_kernel<false, BM, 64, true, 3>, grid, dim3(128), 3 * kNvfp4StageBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    else bk::launch_pdl(attn_mma_kernel<false, BM, 64, true, 2>, grid, dim3(128), 2 * kNvfp4StageBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++}
+ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, float* out, void* stream,
+                                     bool mma, int mma_min_keys, bool scalar_prefix, Int8MmaPlan plan = Int8MmaPlan::Auto,
+                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
+@@ -2085,8 +2199,12 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         cudaFuncSetAttribute(attn_split_kernel<false, true>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem));
+         cudaFuncSetAttribute(attn_split_kernel<false, true, true>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem));
+         cudaFuncSetAttribute(attn_split_kernel<false, false, false, true>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem));
++        // opt-in to dynamic shared memory above 48 KiB (3 stages); done once per device like the split kernels above
++        cudaFuncSetAttribute(attn_mma_kernel<false, 32, 64, true, 2>, cudaFuncAttributeMaxDynamicSharedMemorySize, 2 * kNvfp4StageBytes);
++        cudaFuncSetAttribute(attn_mma_kernel<false, 16, 64, true, 2>, cudaFuncAttributeMaxDynamicSharedMemorySize, 2 * kNvfp4StageBytes);
++        cudaFuncSetAttribute(attn_mma_kernel<false, 32, 64, true, 3>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * kNvfp4StageBytes);
++        cudaFuncSetAttribute(attn_mma_kernel<false, 16, 64, true, 3>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * kNvfp4StageBytes);
+         set = true;
+-
+     }
+     const bool seg_mode = a.seg.at.n > 0 || a.seg.at_d != nullptr;
+     const bool use_mma = !a.int8;
+@@ -2115,24 +2233,28 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         const dim3 grid((unsigned) (nseg * tiles_per_seg), kKvHeads, (unsigned) mma_z);
+         if (bm == 32) {
+             if (half_kv) {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 32, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 32, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             } else {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<32>(nvfp4_reader(), grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 32, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 32, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             }
+         } else {
+             if (half_kv) {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<16>(nvfp4_reader(), grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 16, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 16, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             } else {
+-                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 2) launch_nvfp4_staged<16>(nvfp4_reader(), grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                     else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 16, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 16, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+-- 
+2.56.1
+
