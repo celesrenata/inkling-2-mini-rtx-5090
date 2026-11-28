@@ -76,6 +76,11 @@ def cmd_list(a) -> int:
     for label, n in profiles.CTX_LABELS.items():
         print(f"{label:>7} | {profiles.request_seconds(n):6.0f}")
     print("tests (mandatory: " + ",".join(profiles.MANDATORY) + "; optional: " + ",".join(profiles.OPTIONAL) + ")")
+    try:
+        from .tests import REGISTRY
+        print("builders registered: " + ", ".join(REGISTRY))
+    except ImportError:
+        print("builders registered: none")
     for name, prof in profiles.PROFILES.items():
         print(f"profile {name}: contexts {[x // 1024 for x in prof['contexts']]}K, budget {prof['budget_seconds']}, "
               f"prompts {prof['prompts']}")
