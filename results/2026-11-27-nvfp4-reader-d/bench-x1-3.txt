@@ -1,0 +1,196 @@
+kv_nvfp4_parity: rows=257 width=128 row_bytes=80 mismatches=0 max_abs=0.1991702 max_rel(|x|>=1e-2)=1
+kv nvfp4 decode selftest: words=68157440 mismatches=0
+kv nvfp4 d decode selftest: words=68157440 mismatches=0
+kv nvfp4 d fragment selftest: rows=65536 mismatches=0
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=1 full   max_abs=0.0006645568 max_rel(|ref|>=1e-2)=0.05069963 finite=1 invariant=1 launch_bound=1 batch=-1 hash=75fcf36e24940a68
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=1 window max_abs=0.0006690909 max_rel(|ref|>=1e-2)=0.04979815 finite=1 invariant=1 launch_bound=1 batch=-1 hash=6a5229dfc3370c11
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=2 full   max_abs=0.0007846444 max_rel(|ref|>=1e-2)=0.06026061 finite=1 invariant=1 launch_bound=1 batch=1 hash=2c9276071ff24a34
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=2 window max_abs=0.0007816044 max_rel(|ref|>=1e-2)=0.06076678 finite=1 invariant=1 launch_bound=1 batch=1 hash=db5d417d9995f840
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=3 full   max_abs=0.0007846444 max_rel(|ref|>=1e-2)=0.06275873 finite=1 invariant=1 launch_bound=1 batch=1 hash=23fdab71f30b63a7
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=3 window max_abs=0.0007816044 max_rel(|ref|>=1e-2)=0.06076678 finite=1 invariant=1 launch_bound=1 batch=1 hash=3abd5fa8051404bf
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=6 full   max_abs=0.0007846444 max_rel(|ref|>=1e-2)=0.06275873 finite=1 invariant=1 launch_bound=1 batch=1 hash=446ff95486021018
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=6 window max_abs=0.0007816044 max_rel(|ref|>=1e-2)=0.06076678 finite=1 invariant=1 launch_bound=1 batch=1 hash=e8cf4d6746c2a10e
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=8 full   max_abs=0.0007846444 max_rel(|ref|>=1e-2)=0.06275873 finite=1 invariant=1 launch_bound=1 batch=1 hash=81db49b95d1166bb
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=1024 T=8 window max_abs=0.0007816044 max_rel(|ref|>=1e-2)=0.06076678 finite=1 invariant=1 launch_bound=1 batch=1 hash=07e2fa3f649bf3b5
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=1 full   max_abs=0.0006761565 max_rel(|ref|>=1e-2)=0.05019254 finite=1 invariant=1 launch_bound=1 batch=-1 hash=cb2e6e767e3875fe
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=1 window max_abs=0.0006736679 max_rel(|ref|>=1e-2)=0.04095979 finite=1 invariant=1 launch_bound=1 batch=-1 hash=089ad253cab08ac9
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=2 full   max_abs=0.0007031447 max_rel(|ref|>=1e-2)=0.05019254 finite=1 invariant=1 launch_bound=1 batch=1 hash=d1d5a8cdf0ff6779
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=2 window max_abs=0.0007412064 max_rel(|ref|>=1e-2)=0.06785078 finite=1 invariant=1 launch_bound=1 batch=1 hash=c033b43b6a5c5c16
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=3 full   max_abs=0.0007031447 max_rel(|ref|>=1e-2)=0.05431354 finite=1 invariant=1 launch_bound=1 batch=1 hash=9d7ba4c249aef1bc
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=3 window max_abs=0.0007525896 max_rel(|ref|>=1e-2)=0.06785078 finite=1 invariant=1 launch_bound=1 batch=1 hash=0e33271a51263669
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=6 full   max_abs=0.0007031447 max_rel(|ref|>=1e-2)=0.05431354 finite=1 invariant=1 launch_bound=1 batch=1 hash=0375cef9f35a871f
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=6 window max_abs=0.000773188 max_rel(|ref|>=1e-2)=0.06785078 finite=1 invariant=1 launch_bound=1 batch=1 hash=d99a413dbd5e11a9
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=8 full   max_abs=0.0007031447 max_rel(|ref|>=1e-2)=0.05431354 finite=1 invariant=1 launch_bound=1 batch=1 hash=40277e9c71c23195
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=4096 T=8 window max_abs=0.000773188 max_rel(|ref|>=1e-2)=0.06785078 finite=1 invariant=1 launch_bound=1 batch=1 hash=2441caf88d872622
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=1 full   max_abs=0.0006921165 max_rel(|ref|>=1e-2)=0.05633476 finite=1 invariant=1 launch_bound=1 batch=-1 hash=a53e7fdf8846529b
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=1 window max_abs=0.0007295929 max_rel(|ref|>=1e-2)=0.05588891 finite=1 invariant=1 launch_bound=1 batch=-1 hash=ec3b0b5d422fe8aa
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=2 full   max_abs=0.000695389 max_rel(|ref|>=1e-2)=0.05633476 finite=1 invariant=1 launch_bound=1 batch=1 hash=79b4b8ad6afb323c
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=2 window max_abs=0.0007657571 max_rel(|ref|>=1e-2)=0.06218803 finite=1 invariant=1 launch_bound=1 batch=1 hash=5f062a8c06f2b721
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=3 full   max_abs=0.000695389 max_rel(|ref|>=1e-2)=0.05633476 finite=1 invariant=1 launch_bound=1 batch=1 hash=6bbd6de73bd2edea
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=3 window max_abs=0.0007657571 max_rel(|ref|>=1e-2)=0.06218803 finite=1 invariant=1 launch_bound=1 batch=1 hash=fdefb10b7bc8f059
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=6 full   max_abs=0.000695389 max_rel(|ref|>=1e-2)=0.05633476 finite=1 invariant=1 launch_bound=1 batch=1 hash=241c7262cfd42bd2
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=6 window max_abs=0.0009013529 max_rel(|ref|>=1e-2)=0.06218803 finite=1 invariant=1 launch_bound=1 batch=1 hash=fdb4e468f60cc0f2
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=8 full   max_abs=0.000695389 max_rel(|ref|>=1e-2)=0.05633476 finite=1 invariant=1 launch_bound=1 batch=1 hash=90845d621be9ef94
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=32768 T=8 window max_abs=0.0009013529 max_rel(|ref|>=1e-2)=0.06218803 finite=1 invariant=1 launch_bound=1 batch=1 hash=ed782b93af0631a7
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=1 full   max_abs=0.0006924809 max_rel(|ref|>=1e-2)=0.05750205 finite=1 invariant=1 launch_bound=1 batch=-1 hash=281898edf20e49d6
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=1 window max_abs=0.0007632147 max_rel(|ref|>=1e-2)=0.05126347 finite=1 invariant=1 launch_bound=1 batch=-1 hash=8791390102ae10da
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=2 full   max_abs=0.0006973432 max_rel(|ref|>=1e-2)=0.05750205 finite=1 invariant=1 launch_bound=1 batch=1 hash=cfb73412c8f9bf7e
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=2 window max_abs=0.0008264162 max_rel(|ref|>=1e-2)=0.05156794 finite=1 invariant=1 launch_bound=1 batch=1 hash=f5804104947e9d85
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=3 full   max_abs=0.0006973432 max_rel(|ref|>=1e-2)=0.05750205 finite=1 invariant=1 launch_bound=1 batch=1 hash=fd25159ddbaa2542
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=3 window max_abs=0.0008264162 max_rel(|ref|>=1e-2)=0.05716796 finite=1 invariant=1 launch_bound=1 batch=1 hash=936b7b8c745e0f9d
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=6 full   max_abs=0.0006973432 max_rel(|ref|>=1e-2)=0.05750205 finite=1 invariant=1 launch_bound=1 batch=1 hash=db651fb3d7127648
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=6 window max_abs=0.0008264162 max_rel(|ref|>=1e-2)=0.05716796 finite=1 invariant=1 launch_bound=1 batch=1 hash=e325ccea840a4d1f
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=8 full   max_abs=0.0006973432 max_rel(|ref|>=1e-2)=0.05750205 finite=1 invariant=1 launch_bound=1 batch=1 hash=a5d22f8250548908
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=65536 T=8 window max_abs=0.0008264162 max_rel(|ref|>=1e-2)=0.05806301 finite=1 invariant=1 launch_bound=1 batch=1 hash=43534170293067aa
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=1 full   max_abs=0.0006912617 max_rel(|ref|>=1e-2)=0.05753028 finite=1 invariant=1 launch_bound=1 batch=-1 hash=c01a3142350dfae7
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=1 window max_abs=0.0006641168 max_rel(|ref|>=1e-2)=0.04521512 finite=1 invariant=1 launch_bound=1 batch=-1 hash=fccbac15dfe9dbd2
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=2 full   max_abs=0.0006969417 max_rel(|ref|>=1e-2)=0.05753028 finite=1 invariant=1 launch_bound=1 batch=1 hash=4cd247a143dba034
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=2 window max_abs=0.0008395642 max_rel(|ref|>=1e-2)=0.04521512 finite=1 invariant=1 launch_bound=1 batch=1 hash=36e1351b00471bbe
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=3 full   max_abs=0.0006969417 max_rel(|ref|>=1e-2)=0.05753028 finite=1 invariant=1 launch_bound=1 batch=1 hash=fc470c771955ea74
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=3 window max_abs=0.0008395642 max_rel(|ref|>=1e-2)=0.04879627 finite=1 invariant=1 launch_bound=1 batch=1 hash=dadb5fd5d02a8645
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=6 full   max_abs=0.0006969417 max_rel(|ref|>=1e-2)=0.05753028 finite=1 invariant=1 launch_bound=1 batch=1 hash=0f976260481f6c92
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=6 window max_abs=0.0008395642 max_rel(|ref|>=1e-2)=0.05600284 finite=1 invariant=1 launch_bound=1 batch=1 hash=17f2fa50d815b441
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=8 full   max_abs=0.0006969417 max_rel(|ref|>=1e-2)=0.05753028 finite=1 invariant=1 launch_bound=1 batch=1 hash=5ac15bb8220dc6e8
+kv nvfp4 parity: mode=x1 EXPERIMENTAL depth=131072 T=8 window max_abs=0.0008395642 max_rel(|ref|>=1e-2)=0.05600284 finite=1 invariant=1 launch_bound=1 batch=1 hash=1397b80196605f30
+kv_nvfp4_parity bench: rows=4096 us/call=3.272 GB/s=741.0
+kv nvfp4 bench: device=NVIDIA GeForce RTX 5090 SMs=170
+kv bench: window ring fp16   1 rows:     10.9 us a window's attention,    386 GB/s of one row's K and V
+kv bench: window ring fp16   3 rows:     12.7 us a window's attention,    331 GB/s of one row's K and V
+kv bench: window ring fp16   8 rows:     17.7 us a window's attention,    237 GB/s of one row's K and V
+kv bench: full cache  fp16   1 rows:     16.1 us a window's attention,   2079 GB/s of one row's K and V
+kv bench: depth 8192   fp16   1 rows:     13.3 us the read alone,      2521 GB/s of one row's K and V
+kv bench: full cache  fp16   3 rows:     18.4 us a window's attention,   1827 GB/s of one row's K and V
+kv bench: depth 8192   fp16   3 rows:     15.7 us the read alone,      2136 GB/s of one row's K and V
+kv bench: full cache  fp16   8 rows:     35.2 us a window's attention,    953 GB/s of one row's K and V
+kv bench: depth 8192   fp16   8 rows:     32.5 us the read alone,      1032 GB/s of one row's K and V
+kv bench: full cache  fp16   1 rows:     91.6 us a window's attention,   1465 GB/s of one row's K and V
+kv bench: depth 32768  fp16   1 rows:     88.5 us the read alone,      1517 GB/s of one row's K and V
+kv bench: full cache  fp16   3 rows:     94.9 us a window's attention,   1414 GB/s of one row's K and V
+kv bench: depth 32768  fp16   3 rows:    122.7 us the read alone,      1094 GB/s of one row's K and V
+kv bench: full cache  fp16   8 rows:    131.4 us a window's attention,   1021 GB/s of one row's K and V
+kv bench: depth 32768  fp16   8 rows:    135.5 us the read alone,       991 GB/s of one row's K and V
+kv bench: full cache  fp16   1 rows:    173.3 us a window's attention,   1549 GB/s of one row's K and V
+kv bench: depth 65536  fp16   1 rows:    169.8 us the read alone,      1581 GB/s of one row's K and V
+kv bench: full cache  fp16   3 rows:    176.4 us a window's attention,   1522 GB/s of one row's K and V
+kv bench: depth 65536  fp16   3 rows:    173.9 us the read alone,      1543 GB/s of one row's K and V
+kv bench: full cache  fp16   8 rows:    268.5 us a window's attention,   1000 GB/s of one row's K and V
+kv bench: depth 65536  fp16   8 rows:    250.7 us the read alone,      1071 GB/s of one row's K and V
+kv bench: full cache  fp16   1 rows:    334.2 us a window's attention,   1606 GB/s of one row's K and V
+kv bench: depth 131072 fp16   1 rows:    331.1 us the read alone,      1621 GB/s of one row's K and V
+kv bench: full cache  fp16   3 rows:    358.0 us a window's attention,   1500 GB/s of one row's K and V
+kv bench: depth 131072 fp16   3 rows:    333.8 us the read alone,      1608 GB/s of one row's K and V
+kv bench: full cache  fp16   8 rows:    480.3 us a window's attention,   1118 GB/s of one row's K and V
+kv bench: depth 131072 fp16   8 rows:    500.2 us the read alone,      1073 GB/s of one row's K and V
+kv bench: full cache  fp16   1 rows:    654.1 us a window's attention,   1641 GB/s of one row's K and V
+kv bench: depth 262144 fp16 basalt inkling2: attention slices 63 (SMs 170, resident 2/3)
+basalt inkling2: INT8 MMA CUDA0 singleton/all plan=direct stages=0 shared=29888B resident=3 CTAs/SM slots=510
+basalt inkling2: INT8 MMA CUDA0 narrow/L2 plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 narrow/streaming plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 one-slab/L2 plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 one-slab/streaming plan=ping-pong-ring stages=2 shared=46784B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 two-slab/L2 plan=ring stages=2 shared=41728B resident=2 CTAs/SM slots=340
+basalt inkling2: INT8 MMA CUDA0 two-slab/streaming plan=ring stages=2 shared=41728B resident=2 CTAs/SM slots=340
+  1 rows:    651.1 us the read alone,      1649 GB/s of one row's K and V
+kv bench: full cache  fp16   3 rows:    690.8 us a window's attention,   1554 GB/s of one row's K and V
+kv bench: depth 262144 fp16   3 rows:    653.8 us the read alone,      1642 GB/s of one row's K and V
+kv bench: full cache  fp16   8 rows:    954.6 us a window's attention,   1125 GB/s of one row's K and V
+kv bench: depth 262144 fp16   8 rows:    953.9 us the read alone,      1126 GB/s of one row's K and V
+kv bench: window ring fp8    1 rows:     10.4 us a window's attention,    202 GB/s of one row's K and V
+kv bench: window ring fp8    3 rows:     12.3 us a window's attention,    171 GB/s of one row's K and V
+kv bench: window ring fp8    8 rows:     17.4 us a window's attention,    121 GB/s of one row's K and V
+kv bench: full cache  fp8    1 rows:     15.2 us a window's attention,   1106 GB/s of one row's K and V
+kv bench: depth 8192   fp8    1 rows:     12.5 us the read alone,      1345 GB/s of one row's K and V
+kv bench: full cache  fp8    3 rows:     17.5 us a window's attention,    959 GB/s of one row's K and V
+kv bench: depth 8192   fp8    3 rows:     14.8 us the read alone,      1130 GB/s of one row's K and V
+kv bench: full cache  fp8    8 rows:     35.7 us a window's attention,    470 GB/s of one row's K and V
+kv bench: depth 8192   fp8    8 rows:     32.8 us the read alone,       511 GB/s of one row's K and V
+kv bench: full cache  fp8    1 rows:     34.0 us a window's attention,   1973 GB/s of one row's K and V
+kv bench: depth 32768  fp8    1 rows:     31.3 us the read alone,      2142 GB/s of one row's K and V
+kv bench: full cache  fp8    3 rows:     36.5 us a window's attention,   1840 GB/s of one row's K and V
+kv bench: depth 32768  fp8    3 rows:     33.9 us the read alone,      1981 GB/s of one row's K and V
+kv bench: full cache  fp8    8 rows:     86.0 us a window's attention,    781 GB/s of one row's K and V
+kv bench: depth 32768  fp8    8 rows:     83.1 us the read alone,       807 GB/s of one row's K and V
+kv bench: full cache  fp8    1 rows:     93.0 us a window's attention,   1443 GB/s of one row's K and V
+kv bench: depth 65536  fp8    1 rows:    106.8 us the read alone,      1256 GB/s of one row's K and V
+kv bench: full cache  fp8    3 rows:     95.9 us a window's attention,   1400 GB/s of one row's K and V
+kv bench: depth 65536  fp8    3 rows:     94.2 us the read alone,      1424 GB/s of one row's K and V
+kv bench: full cache  fp8    8 rows:    188.6 us a window's attention,    711 GB/s of one row's K and V
+kv bench: depth 65536  fp8    8 rows:    186.7 us the read alone,       719 GB/s of one row's K and V
+kv bench: full cache  fp8    1 rows:    173.4 us a window's attention,   1548 GB/s of one row's K and V
+kv bench: depth 131072 fp8    1 rows:    184.8 us the read alone,      1453 GB/s of one row's K and V
+kv bench: full cache  fp8    3 rows:    176.2 us a window's attention,   1524 GB/s of one row's K and V
+kv bench: depth 131072 fp8    3 rows:    174.6 us the read alone,      1537 GB/s of one row's K and V
+kv bench: full cache  fp8    8 rows:    346.1 us a window's attention,    776 GB/s of one row's K and V
+kv bench: depth 131072 fp8    8 rows:    381.8 us the read alone,       703 GB/s of one row's K and V
+kv bench: full cache  fp8    1 rows:    332.8 us a window's attention,   1613 GB/s of one row's K and V
+kv bench: depth 262144 fp8    1 rows:    329.9 us the read alone,      1628 GB/s of one row's K and V
+kv bench: full cache  fp8    3 rows:    346.5 us a window's attention,   1549 GB/s of one row's K and V
+kv bench: depth 262144 fp8    3 rows:    339.7 us the read alone,      1581 GB/s of one row's K and V
+kv bench: full cache  fp8    8 rows:    657.0 us a window's attention,    817 GB/s of one row's K and V
+kv bench: depth 262144 fp8    8 rows:    677.0 us the read alone,       793 GB/s of one row's K and V
+kv bench: window ring int8   1 rows:      6.9 us a window's attention,    340 GB/s of one row's K and V
+kv bench: window ring int8   3 rows:     11.9 us a window's attention,    198 GB/s of one row's K and V
+kv bench: window ring int8   8 rows:     22.1 us a window's attention,    107 GB/s of one row's K and V
+kv bench: full cache  int8   1 rows:     19.5 us a window's attention,    970 GB/s of one row's K and V
+kv bench: depth 8192   int8   1 rows:     16.4 us the read alone,      1151 GB/s of one row's K and V
+kv bench: full cache  int8   3 rows:     43.1 us a window's attention,    438 GB/s of one row's K and V
+kv bench: depth 8192   int8   3 rows:     40.1 us the read alone,       470 GB/s of one row's K and V
+kv bench: full cache  int8   8 rows:     83.7 us a window's attention,    225 GB/s of one row's K and V
+kv bench: depth 8192   int8   8 rows:     81.1 us the read alone,       233 GB/s of one row's K and V
+kv bench: full cache  int8   1 rows:     62.4 us a window's attention,   1209 GB/s of one row's K and V
+kv bench: depth 32768  int8   1 rows:     59.3 us the read alone,      1273 GB/s of one row's K and V
+kv bench: full cache  int8   3 rows:    164.2 us a window's attention,    460 GB/s of one row's K and V
+kv bench: depth 32768  int8   3 rows:    161.4 us the read alone,       468 GB/s of one row's K and V
+kv bench: full cache  int8   8 rows:    303.7 us a window's attention,    249 GB/s of one row's K and V
+kv bench: depth 32768  int8   8 rows:    336.9 us the read alone,       224 GB/s of one row's K and V
+kv bench: full cache  int8   1 rows:    164.9 us a window's attention,    916 GB/s of one row's K and V
+kv bench: depth 65536  int8   1 rows:    160.6 us the read alone,       940 GB/s of one row's K and V
+kv bench: full cache  int8   3 rows:    194.4 us a window's attention,    777 GB/s of one row's K and V
+kv bench: depth 65536  int8   3 rows:    190.0 us the read alone,       795 GB/s of one row's K and V
+kv bench: full cache  int8   8 rows:    204.6 us a window's attention,    738 GB/s of one row's K and V
+kv bench: depth 65536  int8   8 rows:    215.7 us the read alone,       700 GB/s of one row's K and V
+kv bench: full cache  int8   1 rows:    229.3 us a window's attention,   1317 GB/s of one row's K and V
+kv bench: depth 131072 int8   1 rows:    218.8 us the read alone,      1380 GB/s of one row's K and V
+kv bench: full cache  int8   3 rows:    281.0 us a window's attention,   1075 GB/s of one row's K and V
+kv bench: depth 131072 int8   3 rows:    293.1 us the read alone,      1030 GB/s of one row's K and V
+kv bench: full cache  int8   8 rows:    309.9 us a window's attention,    975 GB/s of one row's K and V
+kv bench: depth 131072 int8   8 rows:    284.8 us the read alone,      1060 GB/s of one row's K and V
+kv bench: full cache  int8   1 rows:    411.9 us a window's attention,   1466 GB/s of one row's K and V
+kv bench: depth 262144 int8   1 rows:    430.0 us the read alone,      1405 GB/s of one row's K and V
+kv bench: full cache  int8   3 rows:    522.1 us a window's attention,   1157 GB/s of one row's K and V
+kv bench: depth 262144 int8   3 rows:    517.9 us the read alone,      1166 GB/s of one row's K and V
+kv bench: full cache  int8   8 rows:    536.3 us a window's attention,   1126 GB/s of one row's K and V
+kv bench: depth 262144 int8   8 rows:    567.5 us the read alone,      1064 GB/s of one row's K and V
+kv bench: window ring nvfp4  1 rows:     12.9 us a window's attention,    102 GB/s of one row's K and V
+kv bench: window ring nvfp4  3 rows:     13.3 us a window's attention,     99 GB/s of one row's K and V
+kv bench: window ring nvfp4  8 rows:     15.6 us a window's attention,     84 GB/s of one row's K and V
+kv bench: full cache  nvfp4  1 rows:     16.9 us a window's attention,    621 GB/s of one row's K and V
+kv bench: depth 8192   nvfp4  1 rows:     13.5 us the read alone,       778 GB/s of one row's K and V
+kv bench: full cache  nvfp4  3 rows:     17.5 us a window's attention,    600 GB/s of one row's K and V
+kv bench: depth 8192   nvfp4  3 rows:     14.1 us the read alone,       743 GB/s of one row's K and V
+kv bench: full cache  nvfp4  8 rows:     21.1 us a window's attention,    497 GB/s of one row's K and V
+kv bench: depth 8192   nvfp4  8 rows:     17.8 us the read alone,       590 GB/s of one row's K and V
+kv bench: full cache  nvfp4  1 rows:     28.6 us a window's attention,   1467 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     25.1 us the read alone,      1672 GB/s of one row's K and V
+kv bench: full cache  nvfp4  3 rows:     29.0 us a window's attention,   1446 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     25.7 us the read alone,      1634 GB/s of one row's K and V
+kv bench: full cache  nvfp4  8 rows:     37.2 us a window's attention,   1127 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     33.8 us the read alone,      1240 GB/s of one row's K and V
+kv bench: full cache  nvfp4  1 rows:     43.5 us a window's attention,   1927 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     40.2 us the read alone,      2088 GB/s of one row's K and V
+kv bench: full cache  nvfp4  3 rows:     44.3 us a window's attention,   1893 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     41.0 us the read alone,      2044 GB/s of one row's K and V
+kv bench: full cache  nvfp4  8 rows:     58.4 us a window's attention,   1436 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     55.1 us the read alone,      1524 GB/s of one row's K and V
+kv bench: full cache  nvfp4  1 rows:    146.2 us a window's attention,   1148 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    117.6 us the read alone,      1427 GB/s of one row's K and V
+kv bench: full cache  nvfp4  3 rows:    123.2 us a window's attention,   1362 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    118.8 us the read alone,      1412 GB/s of one row's K and V
+kv bench: full cache  nvfp4  8 rows:    129.6 us a window's attention,   1294 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    125.3 us the read alone,      1339 GB/s of one row's K and V
+kv bench: full cache  nvfp4  1 rows:    228.7 us a window's attention,   1467 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    223.6 us the read alone,      1501 GB/s of one row's K and V
+kv bench: full cache  nvfp4  3 rows:    242.8 us a window's attention,   1382 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    226.0 us the read alone,      1485 GB/s of one row's K and V
+kv bench: full cache  nvfp4  8 rows:    238.6 us a window's attention,   1406 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    233.7 us the read alone,      1436 GB/s of one row's K and V
