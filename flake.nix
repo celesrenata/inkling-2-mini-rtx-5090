@@ -21,6 +21,8 @@
       # PR #702 series (AD-1 option "pinned Basalt plus patches"); empty until patches/ holds the series
       series = lib.sort (a: b: a < b) (map (n: ./patches + "/${n}")
         (lib.filter (n: lib.hasSuffix ".patch" n) (builtins.attrNames (builtins.readDir ./patches))));
+      # cumulative series prefix: patchSet "0003" is 0001..0003
+      patchSet = last: lib.filter (p: builtins.substring 0 4 (baseNameOf p) <= last) series;
       basaltPkg = mk { };
       basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
       wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
@@ -32,8 +34,11 @@
         inherit inkling2 wrappers;
         basalt = basaltPkg;
         basalt-tests = basaltTests;
-        basalt-nvfp4kv = mk { patches = series; pname = "basalt-inkling2-nvfp4kv"; };
-        basalt-nvfp4kv-tests = mk { patches = series; withTests = true; pname = "basalt-inkling2-nvfp4kv-tests"; };
+        basalt-nvfp4kv = mk { patches = patchSet "0002"; pname = "basalt-inkling2-nvfp4kv"; };
+        basalt-nvfp4kv-tests = mk { patches = patchSet "0002"; withTests = true; pname = "basalt-inkling2-nvfp4kv-tests"; };
+        # reader A: exact byte_perm E2M1 decode (patch 0003); BASALT_NVFP4_READER=legacy|a
+        basalt-nvfp4kv-readerA = mk { patches = patchSet "0003"; pname = "basalt-inkling2-nvfp4kv-readerA"; };
+        basalt-nvfp4kv-readerA-tests = mk { patches = patchSet "0003"; withTests = true; pname = "basalt-inkling2-nvfp4kv-readerA-tests"; };
       };
       nixosModules = rec {
         default = import ./nix/module.nix { inherit self; };
