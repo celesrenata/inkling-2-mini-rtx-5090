@@ -58,3 +58,31 @@ In the pin, `--kv k8v4` exists only for qwen4exp (`src/models/qwen4exp/cli/optio
 Builds ran on the host with `nice -n 19 ionice -c3 nix build --builders "" --max-jobs 1 --cores 4`, about 10 minutes each at that priority. `pool_native_test` (CPU expert pool, untouched by these patches) failed once in the first 0014 run (MISMATCH, 96 experts) and passed on an unmodified second run; cause not investigated, treat as flaky. The parity binary `inkling2_kv_nvfp4_parity` is built and was never run. Gates in it (max_abs < 0.002, max_rel < 0.05, k8v4-vs-fp8 max_rel < 2e-3, graph-capture bit equality) are proposals; the nonzero-output assertion of the graph check is a guess.
 ## Limits
 No GPU result exists for quality, speed, occupancy or capacity. The decode lane map of the K slot was not analysed for shared-memory bank conflicts. The depth-0 k8v4 line of `--bench` reads a ring through the k8v4 reader and is not a production case.
+
+## GPU result, 2026-11-28 (`results/2026-11-28-k8v4/`)
+Builds `basalt-k8v4` / `-tests` and `basalt-nvfp4kv-writerfix-tests`, `BASALT_NVFP4_READER=d1`, official pack.
+
+Parity: `--k8v4 --extended` "kv k8v4 checks: pass", exit 0. Writer-fix `--all-writers --extended` exit 0, all `mismatches=0`.
+
+### Rotation bug (patch 0012) confirmed fixed
+Wikitext KLD (100 x 512) with the fix: legacy 0.00665 (unchanged), legacy+r0 0.00636, f6+r0 0.00597, legacy+r16 0.00666. Before the fix these modes gave 0.20 to 0.24. So the K rotation is not essential; dropping it is slightly better on wikitext, consistent with the offline tool. Rotation choice is now a minor knob.
+
+### k8v4 against fp8 and NVFP4
+| | fp8 | **k8v4** | nvfp4 (d1, legacy writer) |
+|---|---:|---:|---:|
+| bytes per position (8 full visits) | 16 KiB | 13 KiB | 10 KiB |
+| positions in the 10,248 MiB pool (`--max-context 1048576`) | 524,288 | **616,038** | 747,110 |
+| kernel, one full visit, 8 rows, 262K (3 runs) | 676 / 689 / 688 us | 594 / 593 / 592 us | 365 / 379 / 341 us |
+| wikitext KLD mean | 0.00431 | 0.00505 (legacy V) / 0.00502 (f6 V) | 0.00665 |
+| wikitext top-1 | 97.05% | 96.97% | 96.43% |
+| teacher-forced KLD vs fp8, 32K / 64K / 128K / 256K | 0 | 0.00481 / 0.00743 / 0.00371 / 0.00604 | 0.00636 / 0.00862 / 0.00509 / 0.01002 |
+| G1 composite vs fp8 | | **-0.25 pp, bound -4.96: pass** | -1.49 pp, bound -7.83: fail |
+| G2 needle | | +0.78 pp, bound -12.5: fail on width (8 worse / 9 better) | fail on width |
+| G2 crossfile / contradiction / toolcall / codeedit | | -0.83 / -1.39 / 0 / 0 pp: pass | |
+| G3, G4 | | pass / pass (growth 1.25x) | |
+| decode conv / struct / prose (tok/s, accept %) | 356 (63%) / 730 / 278 | 330 (60%) / 713 / 269 | 306 (55%) / 744 / 267 |
+| prefill 16K / 64K / 128K tok/s | 21,270 / 17,097 / 12,074 | 20,495 / 16,307 / 11,486 | 20,469 / 16,305 / 11,508 |
+
+The fp8 column is the pinned build (`results/2026-11-27-basalt-baseline/`), so decode differences mix binary and KV format; single runs.
+
+Reading: k8v4 recovers most of the NVFP4 accuracy gap (wikitext KLD 0.00505 vs fp8 0.00431 and NVFP4 0.00665; teacher-forced KLD 25 to 40% lower than NVFP4 at every depth). It passes G1, G3 and G4. The only failing gate is G2 needle on interval width with 8 worse and 9 better items, the same bound-width failure the fp8 rerun design cannot remove on 128 items. It holds 18% more positions than fp8 and its reader is 13% faster than fp8's at 262K, but slower than NVFP4 d1 (the V side is NVFP4, the K side reads 2x the bytes).
