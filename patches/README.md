@@ -1,0 +1,28 @@
+# Patch series: Basalt PR #702, `--kv nvfp4`
+Upstream: https://github.com/jesdga95/basalt/pull/702, "inkling2: add --kv nvfp4 (E2M1 + E4M3/16) KV cache mode". On 2026-11-27 GitHub reports it `open` with mergeable state `dirty` (conflicting), 20 changed files.
+- PR head: `76ff4da03d1431bfb8ed4aaa3a28a560e7bc7a4e` (2 commits: `23559446`, `76ff4da0`).
+- PR merge base: `5fe1928dcc82ad62286d2a622bcbb5d85ebfba2b`, which is 35 commits behind the pin.
+- This series is based on the pin `6035661ec669231b1c94ff07544a9fe76282972c`.
+- Method: a fresh local clone of `/tmp/inkling-up/basalt` (upstream clone untouched), `git cherry-pick` of the two PR commits, then `git format-patch 6035661e..HEAD`.
+## Patches
+| Patch | Status |
+|---|---|
+| `0001-inkling2-add-kv-nvfp4-E2M1-E4M3-16-KV-cache-mode.patch` | Cherry-pick conflicted in 6 files and 13 hunks, resolved by hand (below). The author is the PR's. |
+| `0002-inkling2-parenthesize-NVFP4-nibble-packing.patch` | Applied clean. |
+## Conflicts in 0001 and how they were resolved
+Upstream moved the Inkling KV memory model after the PR's base: the full visits' cells now come from a per-card elastic KV pool (`pool_bytes`, `kv_pool_`, `size_pool`, `visit_cells`, `core::ElasticArray`), where the PR sized one buffer per session.
+| File | Hunks | Resolution |
+|---|---|---|
+| `src/models/inkling2/model.cpp` | 6 | Kept the pin's pool-based planner. Added the PR's `nvfp4` argument to `visit_cache_bytes`, `session_bytes`, the locals of `split_spec` and to the pin's `pool_bytes` (new parameter, since the pin's pool sizing did not exist in the PR). Sliding-window rings stay FP8 and full visits are NVFP4, as in the PR. The PR's `bytes_at`/`avail` sizing block was dropped because the pin replaced it with `size_pool`. |
+| `src/models/inkling2/model.hpp` | 1 | Both declarations merged: `session_bytes(..., bool nvfp4 = false, int cut, int card)` and `pool_bytes(..., bool nvfp4, uint64_t gran, ...)`. |
+| `src/models/inkling2/session.cpp` | 3 | Kept the pin's `visit_cells` and elastic-pool paths and swapped `row_bytes` for the PR's `visit_row_bytes(ring)`. The PR's `m_.elastic()` branches do not exist at the pin and were not carried. |
+| `src/models/inkling2/kernels/attn.cu` | 1 | Pin's header comment (INT8 slice count) kept, PR's `#include "basalt/kernels/kv_fp4.cuh"` added. |
+| `docs/models/inkling2.md`, `docs/precision/inkling2.md` | 1 each | Both sides' text kept. |
+Everything else in the PR (kernels, `kv_nvfp4_parity.cu`, parity tests, `CMakeLists.txt`, `adapter.cpp`, `prompt.cpp`) merged without conflict.
+## What is and is not known
+- `git apply --check` of both patches against a pristine checkout of `6035661e` passes.
+- The patched tree compiles with `BASALT_MODELS=inkling2`, including `inkling2_kv_nvfp4_parity`; see `docs/build-log.md` for times and `ctest -L cpu` results.
+- **Not run on a GPU and not parity-tested.** The conflict resolution touches how the pool and the per-card planner size an NVFP4 position (a semantic merge, not a textual one), and the pin's `session_bytes`/`pool_bytes` calls were audited by reading, not by running. The sizing of NVFP4 cells in the elastic pool (`cell_bytes`, granule growth) is unchecked on hardware. The PR's performance and quality numbers (RTX 5070, in `docs/precision/inkling2.md` of the patch) are the PR author's, not ours.
+- Because the resolution is ours, it should be treated as a proposal to review, not as upstream's code.
+## Use
+`packages.x86_64-linux.basalt-nvfp4kv` (and `-tests`) in `flake.nix` apply every `*.patch` here in name order on top of the pin. `.#basalt` stays the pristine pin.
