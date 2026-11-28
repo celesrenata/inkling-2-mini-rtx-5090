@@ -4,7 +4,7 @@ Project Inkling: an inference engine for Thinking Machines Lab's Inkling 2 Mini 
 
 ## Status
 
-Phase I0, reconnaissance only. This repo holds documents. It has no code, no build, and no measurements of Inkling on the 5090. Everything in `docs/` comes from reading upstream source and from read-only host observations. Claims that were not verified are marked as such.
+Phase I0 (reconnaissance) plus a no-GPU build phase. The repo holds documents, a Nix flake that builds pinned Basalt for Inkling 2 Mini (sm_120) and a disabled-by-default NixOS module skeleton. It has no measurements of Inkling on the 5090: nothing here has used the GPU or loaded the model. Build results are in `docs/build-log.md`. Claims that were not verified are marked as such.
 
 ## Identity
 
@@ -19,11 +19,11 @@ Phase I0, reconnaissance only. This repo holds documents. It has no code, no bui
 | Parity checks against references | `inkling2-parity` |
 | Memory planner (no GPU needed) | `inkling2-memory-plan` |
 
-These names are planned. None of the executables or the service module exist yet.
+The flake provides `inkling2-infer`, `inkling2-api`, `inkling2-bench`, `inkling2-probe` and `inkling2-parity`, each a wrapper around a program Basalt really builds (`nix/wrappers.nix`). `inkling2-memory-plan` does not exist: Basalt has no memory planner for this model (see `docs/build-log.md`). `services.inkling2-rtx` is a skeleton: disabled by default, loopback only, not started on boot.
 
 ## Intended delivery path
 
-Planned, and nothing has been pushed or deployed yet: this repo is pushed to GitHub (`celesrenata/inkling-2-mini-rtx-5090`) and consumed as a NixOS flake input by `nix-flakes-refactored` on the 5090 host (`esnixi`), which would add a wrapper module for `services.inkling2-rtx`. The service would share the GPU with the Qwen service through the host's existing lock, so only one runs at a time. Each step needs the user's approval (see `docs/next-steps.md`).
+This repo is on GitHub (`celesrenata/inkling-2-mini-rtx-5090`) and is meant to be consumed as a NixOS flake input by `nix-flakes-refactored` on the 5090 host (`esnixi`). Nothing is deployed and `nix-flakes-refactored` is unchanged: the input and wrapper module are a patch for the user to apply (`docs/integration.md`). The service would share the GPU with the Qwen service through the host's existing lock, so only one runs at a time. Each further step needs the user's approval (see `docs/next-steps.md`).
 
 ## Documents
 
@@ -35,6 +35,10 @@ Planned, and nothing has been pushed or deployed yet: this repo is pushed to Git
 | `docs/hardware-characterization.md` | What was actually measured on the host, and what was not |
 | `docs/architecture-decisions.md` | Proposed decisions, including the open Basalt fork vs standalone question |
 | `docs/benchmark-plan.md` | Cold/warm, context sweep 1K to 1M, concurrency 1 to 32, quality evals, tasks per GPU-hour |
+| `docs/build-log.md` | Measured results of the host builds, CPU tests, the PR #702 build, and the before/after safety check |
+| `docs/integration.md`, `docs/nix-flakes-refactored-integration.patch` | The flake input and wrapper module for `nix-flakes-refactored`, as a patch to apply by hand |
+| `patches/` | PR #702 (`--kv nvfp4`) rebased onto the pin, with conflict notes. Not GPU-tested |
+| `flake.nix`, `nix/` | Pinned Basalt build, `inkling2-*` wrappers, `services.inkling2-rtx` module skeleton, flake checks |
 | `docs/next-steps.md` | What needs GPU access, what needs user authorization, and a first NVFP4 attention KV design sketch |
 
 ## Upstream sources (read-only reviewed)
