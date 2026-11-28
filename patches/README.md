@@ -9,6 +9,7 @@ Upstream: https://github.com/jesdga95/basalt/pull/702, "inkling2: add --kv nvfp4
 |---|---|
 | `0001-inkling2-add-kv-nvfp4-E2M1-E4M3-16-KV-cache-mode.patch` | Cherry-pick conflicted in 6 files and 13 hunks, resolved by hand (below). The author is the PR's. |
 | `0002-inkling2-parenthesize-NVFP4-nibble-packing.patch` | Applied clean. |
+| `0003-inkling2-nvfp4-reader-exact-prmt-E2M1-decode-and-reader-switch.patch` | Ours, not part of PR #702. Reader A: `attn_mma_kernel` gets a template parameter `RD`; `RD=1` decodes E2M1 with `byte_perm` lookups (new `nvfp4_decode.cuh`, decoders moved there verbatim) and returns the same fp16 words as the old decode. Host switch `BASALT_NVFP4_READER=legacy\|a` (default `a`), read once. The parity binary gains a decode self-test (`kv nvfp4 decode selftest: ... mismatches=0`) and a `hash=` field on each `kv nvfp4 parity:` line (equal across readers). Scale conversion stays once per 32 values. **Not run on a GPU**; only compiled (`ctest -L cpu`). |
 ## Conflicts in 0001 and how they were resolved
 Upstream moved the Inkling KV memory model after the PR's base: the full visits' cells now come from a per-card elastic KV pool (`pool_bytes`, `kv_pool_`, `size_pool`, `visit_cells`, `core::ElasticArray`), where the PR sized one buffer per session.
 | File | Hunks | Resolution |
@@ -25,4 +26,4 @@ Everything else in the PR (kernels, `kv_nvfp4_parity.cu`, parity tests, `CMakeLi
 - **Not run on a GPU and not parity-tested.** The conflict resolution touches how the pool and the per-card planner size an NVFP4 position (a semantic merge, not a textual one), and the pin's `session_bytes`/`pool_bytes` calls were audited by reading, not by running. The sizing of NVFP4 cells in the elastic pool (`cell_bytes`, granule growth) is unchecked on hardware. The PR's performance and quality numbers (RTX 5070, in `docs/precision/inkling2.md` of the patch) are the PR author's, not ours.
 - Because the resolution is ours, it should be treated as a proposal to review, not as upstream's code.
 ## Use
-`packages.x86_64-linux.basalt-nvfp4kv` (and `-tests`) in `flake.nix` apply every `*.patch` here in name order on top of the pin. `.#basalt` stays the pristine pin.
+`packages.x86_64-linux.basalt-nvfp4kv` (and `-tests`) in `flake.nix` apply patches 0001 and 0002 in name order on top of the pin. `basalt-nvfp4kv-readerA` (and `-readerA-tests`) apply 0001 to 0003. `.#basalt` stays the pristine pin.

@@ -1,0 +1,288 @@
+From 86aa9d749f3c8875c35f7f5afc7c62e18b26db32 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Fri, 27 Nov 2026 17:31:54 -0800
+Subject: [PATCH] inkling2: exact prmt E2M1 decode for the NVFP4 MMA reader,
+ reader switch, decode self-test
+
+---
+ src/models/inkling2/kernels/attn.cu           | 66 ++++++++++---------
+ .../inkling2/kernels/kv_nvfp4_parity.cu       | 50 +++++++++++++-
+ src/models/inkling2/kernels/nvfp4_decode.cuh  | 53 +++++++++++++++
+ 3 files changed, 136 insertions(+), 33 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/nvfp4_decode.cuh
+
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index 094f3d5f..2f3232c8 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -14,6 +14,7 @@
+ #include "basalt/log.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include "attn_mma.cuh"
++#include "nvfp4_decode.cuh"
+ #include "prep.cuh"
+ #include "slices.hpp"
+ 
+@@ -24,6 +25,8 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>
++#include <cstring>
+ #include <mutex>
+ #include <stdexcept>
+ #include <string>
+@@ -156,27 +159,6 @@ __device__ __forceinline__ uint2 nvfp4_scales(const uint8_t* row) {
+ __device__ __forceinline__ uint32_t nvfp4_sc2(uint2 s8, int i) {
+     return (i < 2 ? s8.x : s8.y) >> (16 * (i & 1));
+ }
+-// Vectorized E2M1x8 -> fp16x8 decode with broadcast fp16x2 group scale (exact: every E2M1 * E4M3 product fits fp16).
+-__device__ __forceinline__ uint4 decode8_nvfp4_h2(uint32_t codes, unsigned sc_h2) {
+-    const __half2 k16384 = __half2half2(__ushort_as_half(0x7400u));
+-    const __half2 sc = *reinterpret_cast<const __half2*>(&sc_h2);
+-    uint32_t r[4];
+-#pragma unroll
+-    for (int e = 0; e < 4; ++e) {
+-        const uint32_t b = (codes >> (8 * e)) & 0xffu;
+-        const uint32_t h14 = ((b & 0x08u) << 12) | ((b & 0x07u) << 9) |
+-                             ((b & 0x80u) << 24) | ((b & 0x70u) << 21);
+-        const __half2 v = __hmul2(__hmul2(*reinterpret_cast<const __half2*>(&h14), k16384), sc);
+-        r[e] = *reinterpret_cast<const uint32_t*>(&v);
+-    }
+-    return make_uint4(r[0], r[1], r[2], r[3]);
+-}
+-__device__ __forceinline__ void nvfp4_sc2_h2(uint32_t sc2, unsigned& s0_h2, unsigned& s1_h2) {
+-    const __half2_raw sh = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) (sc2 & 0xFFFFu), __NV_E4M3);
+-    const unsigned sh_u = *reinterpret_cast<const unsigned*>(&sh);
+-    s0_h2 = __byte_perm(sh_u, sh_u, 0x1010u);
+-    s1_h2 = __byte_perm(sh_u, sh_u, 0x3232u);
+-}
+ // 32 NVFP4 codes (two 16-value groups, scale bytes in sc2 bits 0..7 and 8..15) as fp32.
+ __device__ __forceinline__ void unpack32_nvfp4(const uint4 u, uint32_t sc2, float (&f)[32]) {
+     unsigned s0_h2, s1_h2;
+@@ -449,7 +431,8 @@ __global__ void __launch_bounds__(kWarps * 32, 2) attn_split_kernel(AttnArgs a,
+ // Tensor-core shared-KV split kernel for full-attention decode windows (a.window == 0).
+ // One block handles up to BM query rows (BM=16: up to 5 verify rows; BM=32: up to 10 verify rows) per KV head and split,
+ // reading K and V once per chunk of 64 cells with coalesced 128-bit loads and pipelined prefetch.
+-template <bool FP8, int BM, int KH = 64, bool NVFP4 = false>
++// RD selects the NVFP4 reader variant: 0 is the original E2M1 decode, 1 the exact byte_perm decode (same fp16 words).
++template <bool FP8, int BM, int KH = 64, bool NVFP4 = false, int RD = 0>
+ __global__ void __launch_bounds__(128, KH == 32 ? (BM == 16 ? 5 : 3) : (BM == 16 ? 3 : 2))
+ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
+                 float* __restrict__ part_ml, float* __restrict__ part_acc) {
+@@ -596,10 +579,17 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
+                     if ((pmask >> j) & 1u) {
+                         unsigned s0_h2, s1_h2;
+                         nvfp4_sc2_h2(sc2, s0_h2, s1_h2);
+-                        w0 = decode8_nvfp4_h2(p[j].x, s0_h2);
+-                        w1 = decode8_nvfp4_h2(p[j].y, s0_h2);
+-                        w2 = decode8_nvfp4_h2(p[j].z, s1_h2);
+-                        w3 = decode8_nvfp4_h2(p[j].w, s1_h2);
++                        if constexpr (RD >= 1) {
++                            w0 = decode8_nvfp4_h2_prmt(p[j].x, s0_h2);
++                            w1 = decode8_nvfp4_h2_prmt(p[j].y, s0_h2);
++                            w2 = decode8_nvfp4_h2_prmt(p[j].z, s1_h2);
++                            w3 = decode8_nvfp4_h2_prmt(p[j].w, s1_h2);
++                        } else {
++                            w0 = decode8_nvfp4_h2(p[j].x, s0_h2);
++                            w1 = decode8_nvfp4_h2(p[j].y, s0_h2);
++                            w2 = decode8_nvfp4_h2(p[j].z, s1_h2);
++                            w3 = decode8_nvfp4_h2(p[j].w, s1_h2);
++                        }
+                     }
+                     *reinterpret_cast<uint4*>(&kvs[cell][d0]) = w0;
+                     *reinterpret_cast<uint4*>(&kvs[cell][d0 + 8]) = w1;
+@@ -2066,6 +2056,18 @@ static bool mma_decode(const AttnArgs& a, int rows, int64_t max_keys) {
+     return a.int8 && a.window == 0 && rows <= limit && (kMmaSingleton || rows >= 2) && max_keys >= kMmaMinKeys;
+ }
+ 
++// NVFP4 MMA reader variant. BASALT_NVFP4_READER=legacy|a overrides the compiled default; it is read once on the host, so
++// a CUDA graph capture sees one fixed kernel. Unknown values keep the default.
++constexpr int kNvfp4ReaderDefault = 1;
++static int nvfp4_reader() {
++    static const int mode = [] {
++        const char* v = std::getenv("BASALT_NVFP4_READER");
++        if (v != nullptr && std::strcmp(v, "legacy") == 0) return 0;
++        if (v != nullptr && std::strcmp(v, "a") == 0) return 1;
++        return kNvfp4ReaderDefault;
++    }();
++    return mode;
++}
+ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, float* out, void* stream,
+                                     bool mma, int mma_min_keys, bool scalar_prefix, Int8MmaPlan plan = Int8MmaPlan::Auto,
+                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
+@@ -2113,21 +2115,25 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         const dim3 grid((unsigned) (nseg * tiles_per_seg), kKvHeads, (unsigned) mma_z);
+         if (bm == 32) {
+             if (half_kv) {
+-                if (a.nvfp4) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 32, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 32, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             } else {
+-                if (a.nvfp4) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else bk::launch_pdl(attn_mma_kernel<false, 32, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 32, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 32, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             }
+         } else {
+             if (half_kv) {
+-                if (a.nvfp4) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 16, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 16, 32>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             } else {
+-                if (a.nvfp4) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                if (a.nvfp4) { if (nvfp4_reader() >= 1) bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 1>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++                    else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true, 0>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+                 else if (a.fp8) bk::launch_pdl(attn_mma_kernel<true, 16, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+                 else bk::launch_pdl(attn_mma_kernel<false, 16, 64>, grid, dim3(128), 0, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             }
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index c9f11d77..5c214e62 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -1,6 +1,7 @@
+ // src/models/inkling2/kernels/kv_nvfp4_parity.cu - NVFP4 KV writer and decode attention parity against CPU references.
+ // With --bench, also time the encoder and decode window attention over every cache format at the model's depths.
+ #include "basalt/core/device_copy.hpp"
++#include "nvfp4_decode.cuh"
+ #include "prep.cuh"
+ 
+ #include <cuda_runtime.h>
+@@ -183,6 +184,43 @@ static void cpu_attention(int pos, const float* q, const float* r, const float*
+ 
+ // Full-cache and window-ring decode attention over the periodic cache: against the CPU reference, and the same bits a row
+ // at a time, under any launch bound and split in two batch segments.
++// ---- decode self-test -----------------------------------------------------------------------------------------------------
++// decode8_nvfp4_h2_prmt must return the same 32-bit words (so -0 and NaN bits too) as decode8_nvfp4_h2. Cases: every byte
++// value in each byte position against every pair of E4M3 scale bytes, then random code words against random half2 scales.
++constexpr unsigned long long kSelftestDet = 4ull * 256 * 65536, kSelftestRandom = 1ull << 20;
++__global__ void decode_selftest(unsigned long long* mismatches) {
++    const unsigned long long i = (unsigned long long) blockIdx.x * blockDim.x + threadIdx.x;
++    uint32_t codes;
++    unsigned sc;
++    if (i < kSelftestDet) {
++        codes = (uint32_t) (i & 255) << (8 * (uint32_t) ((i >> 8) & 3));
++        const __half2_raw h = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) (i >> 10), __NV_E4M3);
++        sc = *reinterpret_cast<const unsigned*>(&h);
++    } else {
++        const unsigned long long j = i - kSelftestDet;
++        if (j >= kSelftestRandom) return;
++        uint64_t x = (j + 1) * 0x9e3779b97f4a7c15ull;
++        x ^= x >> 29; x *= 0xbf58476d1ce4e5b9ull; x ^= x >> 32;
++        uint64_t y = (j + 1) * 0xd6e8feb86659fd93ull;
++        y ^= y >> 31; y *= 0x94d049bb133111ebull; y ^= y >> 29;
++        codes = (uint32_t) x;
++        sc = (uint32_t) y;
++    }
++    const uint4 a = ink::decode8_nvfp4_h2(codes, sc), b = ink::decode8_nvfp4_h2_prmt(codes, sc);
++    if (a.x != b.x || a.y != b.y || a.z != b.z || a.w != b.w) atomicAdd(mismatches, 1ull);
++}
++static bool check_decode_selftest() {
++    unsigned long long* d = nullptr;
++    unsigned long long mismatches = 0;
++    const unsigned long long total = kSelftestDet + kSelftestRandom;
++    if (!check_cuda(cudaMalloc(&d, sizeof(*d)), "allocate selftest") || !check_cuda(cudaMemset(d, 0, sizeof(*d)), "clear selftest")) return false;
++    decode_selftest<<<(unsigned) ((total + 255) / 256), 256>>>(d);
++    const bool ok = check_cuda(cudaGetLastError(), "selftest launch") && check_cuda(cudaDeviceSynchronize(), "selftest sync") &&
++                    check_cuda(cudaMemcpy(&mismatches, d, sizeof(*d), cudaMemcpyDeviceToHost), "selftest copy");
++    cudaFree(d);
++    std::printf("kv nvfp4 decode selftest: words=%llu mismatches=%llu\n", total, mismatches);
++    return ok && mismatches == 0;
++}
+ static bool check_attention_nvfp4() {
+     constexpr int rows = ink::kDecodeRows, cap = 131072 + rows;
+     std::mt19937 rng(0x5f4a11);
+@@ -294,9 +332,15 @@ static bool check_attention_nvfp4() {
+                         if (want >= 1e-2) max_rel = std::max(max_rel, err / want);
+                     }
+                 }
++                uint64_t hash = 1469598103934665603ull;   // FNV-1a of the output bits: equal across reader variants
++                for (const float x : got) {
++                    uint32_t bits;
++                    std::memcpy(&bits, &x, 4);
++                    for (int b = 0; b < 4; ++b) hash = (hash ^ ((bits >> (8 * b)) & 0xffu)) * 1099511628211ull;
++                }
+                 std::printf("kv nvfp4 parity: depth=%d T=%d %s max_abs=%.7g max_rel(|ref|>=1e-2)=%.7g finite=%d invariant=%d "
+-                            "launch_bound=%d batch=%d\n", depth, width, window_ring ? "window" : "full  ", max_abs, max_rel,
+-                            finite, invariant, bound_same, width >= 2 ? batch_same : -1);
++                            "launch_bound=%d batch=%d hash=%016llx\n", depth, width, window_ring ? "window" : "full  ", max_abs,
++                            max_rel, finite, invariant, bound_same, width >= 2 ? batch_same : -1, (unsigned long long) hash);
+                 ok &= finite && invariant && bound_same && (width < 2 || batch_same) && max_abs < 0.002 && max_rel < 0.05;
+             }
+         }
+@@ -467,7 +511,7 @@ int main(int argc, char** argv) {
+     std::printf("kv_nvfp4_parity: rows=%d width=%d row_bytes=%zu mismatches=%d max_abs=%.7g max_rel(|x|>=1e-2)=%.7g\n",
+                 rows, ink::kHeadDim, row_bytes, mismatches, max_abs, max_rel);
+ 
+-    bool ok = mismatches == 0 && check_attention_nvfp4();
++    bool ok = mismatches == 0 && check_decode_selftest() && check_attention_nvfp4();
+     if (bench) {
+         constexpr int bench_rows = 4096;
+         constexpr int reps = 200;
+diff --git a/src/models/inkling2/kernels/nvfp4_decode.cuh b/src/models/inkling2/kernels/nvfp4_decode.cuh
+new file mode 100644
+index 00000000..90e24c18
+--- /dev/null
++++ b/src/models/inkling2/kernels/nvfp4_decode.cuh
+@@ -0,0 +1,53 @@
++// src/models/inkling2/kernels/nvfp4_decode.cuh - E2M1x8 -> fp16x8 decoders for the NVFP4 KV cache (device inlines).
++// decode8_nvfp4_h2 is the arithmetic reference; decode8_nvfp4_h2_prmt returns the same 32-bit words for every input
++// (kv_nvfp4_parity's decode self-test compares all byte values and scale bytes plus random words).
++#pragma once
++#include <cuda_fp16.h>
++#include <cuda_fp8.h>
++#include <cstdint>
++namespace basalt::models::inkling2 {
++// Vectorized E2M1x8 -> fp16x8 decode with broadcast fp16x2 group scale (exact: every E2M1 * E4M3 product fits fp16).
++__device__ __forceinline__ uint4 decode8_nvfp4_h2(uint32_t codes, unsigned sc_h2) {
++    const __half2 k16384 = __half2half2(__ushort_as_half(0x7400u));
++    const __half2 sc = *reinterpret_cast<const __half2*>(&sc_h2);
++    uint32_t r[4];
++#pragma unroll
++    for (int e = 0; e < 4; ++e) {
++        const uint32_t b = (codes >> (8 * e)) & 0xffu;
++        const uint32_t h14 = ((b & 0x08u) << 12) | ((b & 0x07u) << 9) |
++                             ((b & 0x80u) << 24) | ((b & 0x70u) << 21);
++        const __half2 v = __hmul2(__hmul2(*reinterpret_cast<const __half2*>(&h14), k16384), sc);
++        r[e] = *reinterpret_cast<const uint32_t*>(&v);
++    }
++    return make_uint4(r[0], r[1], r[2], r[3]);
++}
++__device__ __forceinline__ void nvfp4_sc2_h2(uint32_t sc2, unsigned& s0_h2, unsigned& s1_h2) {
++    const __half2_raw sh = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) (sc2 & 0xFFFFu), __NV_E4M3);
++    const unsigned sh_u = *reinterpret_cast<const unsigned*>(&sh);
++    s0_h2 = __byte_perm(sh_u, sh_u, 0x1010u);
++    s1_h2 = __byte_perm(sh_u, sh_u, 0x3232u);
++}
++// Same result as decode8_nvfp4_h2 with byte_perm table lookups. The magnitude (0, .5, 1, 1.5, 2, 3, 4, 6) is the high byte of
++// its fp16 pattern (low byte 0), so one prmt per four values picks it with the 3 magnitude bits as selector (bit 3 of a
++// selector nibble is prmt's sign-replicate mode, hence the 0x7777 mask). A second prmt builds the sign bytes (selector 4 picks
++// 0x80, selector 0 picks 0). Two prmt then place bytes into half2 words, and one hmul2 applies the scale: the product of
++// an exact fp16 value and an E4M3 scale is rounded once, as in decode8_nvfp4_h2 (-0, zero and NaN scales included).
++__device__ __forceinline__ uint4 decode8_nvfp4_h2_prmt(uint32_t codes, unsigned sc_h2) {
++    const __half2 sc = *reinterpret_cast<const __half2*>(&sc_h2);
++    uint32_t r[4];
++#pragma unroll
++    for (int g = 0; g < 2; ++g) {
++        const uint32_t c = codes >> (16 * g);
++        const uint32_t mag = __byte_perm(0x3E3C3800u, 0x46444240u, c & 0x7777u);
++        const uint32_t sgn = __byte_perm(0u, 0x80u, (c >> 1) & 0x4444u);
++        const uint32_t x = mag | sgn;
++        const uint32_t lo = __byte_perm(x, 0u, 0x1404u);
++        const uint32_t hi = __byte_perm(x, 0u, 0x3424u);
++        const __half2 vlo = __hmul2(*reinterpret_cast<const __half2*>(&lo), sc);
++        const __half2 vhi = __hmul2(*reinterpret_cast<const __half2*>(&hi), sc);
++        r[2 * g] = *reinterpret_cast<const uint32_t*>(&vlo);
++        r[2 * g + 1] = *reinterpret_cast<const uint32_t*>(&vhi);
++    }
++    return make_uint4(r[0], r[1], r[2], r[3]);
++}
++}  // namespace basalt::models::inkling2
+-- 
+2.56.1
+
