@@ -1,0 +1,384 @@
+From bc12dd1d4e39cc861605580637776377b2f1c957 Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sat, 28 Nov 2026 08:56:09 -0800
+Subject: [PATCH] inkling2: pass the NVFP4 writer to the prompt-path key store
+
+attn_prepare_kernel (ops.cu) called prep::store_kv_nvfp4 without the writer, so
+the prompt path wrote keys and values with writer 0 (legacy scale, r128) while
+rotating the queries with the BASALT_NVFP4_WRITER rotation (a.writer). With
+r0 or r16 the key and query rotations disagree; f6 and mse were ignored for
+prompt rows. Patch 0011 added the trailing `int writer = 0` parameter and
+passed it at three of four call sites; the default hid the fourth.
+
+- ops.cu: pass a.writer.
+- prep.cuh: store_kv_nvfp4's writer has no default, so an omitted argument
+  fails to compile (verified: with only the default removed the host build
+  stops at ops.cu(315) "too few arguments in function call", one error).
+- kv_writer.hpp: kv_writer_set_test_override(int) / kv_writer_test_override();
+  kv_writer_code() returns the override when >= 0 (tests only).
+- kv_nvfp4_parity.cu: check_prepare_paths(writer) runs attn_prepare (prompt
+  path, cache A) and decode_prepare (decode path, cache B, 8 rows a call) on
+  the same inputs and checks K bytes against ref::ref_row, Q against
+  ref::rotate, V bytes A vs B (<= 1 %) and decoded V error (<= 0.2 rel RMS),
+  and the end-to-end attention_prompt / attention_decode error against a host
+  fp64 reference (<= 2x the legacy+r128 error + 1e-3). Called for every mode of
+  check_writer and, with writer 0, from the plain run.
+- kv_nvfp4_ref_test.cpp: test of the override.
+
+Compiled only. Not run on a GPU: inkling2_kv_nvfp4_parity was not executed.
+---
+ include/basalt/models/inkling2/kv_writer.hpp  |   8 +
+ .../inkling2/kernels/kv_nvfp4_parity.cu       | 226 +++++++++++++++++-
+ src/models/inkling2/kernels/ops.cu            |   2 +-
+ src/models/inkling2/kernels/prep.cuh          |   2 +-
+ src/models/inkling2/kv_nvfp4_ref_test.cpp     |  13 +
+ 5 files changed, 248 insertions(+), 3 deletions(-)
+
+diff --git a/include/basalt/models/inkling2/kv_writer.hpp b/include/basalt/models/inkling2/kv_writer.hpp
+index eb045cc9..c450b046 100644
+--- a/include/basalt/models/inkling2/kv_writer.hpp
++++ b/include/basalt/models/inkling2/kv_writer.hpp
+@@ -42,8 +42,16 @@ inline int kv_writer_parse(const char* s) {
+     }
+     return scale | (rot << 2);
+ }
++/// Test only: when >= 0 kv_writer_code() returns it instead of the environment's value, so one process can run every mode.
++/// Production never sets it: the environment is read once, so a CUDA graph capture sees one fixed value.
++inline int& kv_writer_test_override() {
++    static int code = -1;
++    return code;
++}
++inline void kv_writer_set_test_override(int code) { kv_writer_test_override() = code; }
+ /// The process's writer code, read once (a CUDA graph capture sees one fixed value).
+ inline int kv_writer_code() {
++    if (kv_writer_test_override() >= 0) return kv_writer_test_override();
+     static const int code = kv_writer_parse(std::getenv("BASALT_NVFP4_WRITER"));
+     return code;
+ }
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index 961bbc66..e8adec56 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -2,6 +2,8 @@
+ // With --bench, also time the encoder and decode window attention over every cache format at the model's depths.
+ #include "basalt/core/device_copy.hpp"
+ #include "basalt/models/inkling2/kv_writer.hpp"
++#include "basalt/models/inkling2/kernels.hpp"
++#include "basalt/models/inkling2/prompt_kernels.hpp"
+ #include "kv_nvfp4_ref.hpp"
+ #include "nvfp4_decode.cuh"
+ #include "prep.cuh"
+@@ -568,6 +570,226 @@ static bool check_writer_attention(int writer, double& attn_max_rel, uint64_t& h
+     return ok && within;
+ }
+ 
++// ---- the prepare kernels: the writer through attn_prepare (prompt path) and decode_prepare (decode path) ----------------------
++//
++// check_writer_rows and check_writer_attention call store_kv_nvfp4 through encode_rows_nvfp4 and rotate with rotate_q_rows, so a
++// missing writer argument inside attn_prepare (patch 0011's ops.cu call, fixed by 0012) went unseen. This check runs the real
++// kernels: 64 positions into cache A with attn_prepare, the same inputs 8 rows at a time into cache B with decode_prepare, and
++// compares both with the host reference. Zero convolution taps, unit scales and norms below the clips make a key row x / 3 (f = 1)
++// and a query row its input (f = 1); a value row is x / 3 times the host's norm factor.
++struct WriterOverride {
++    explicit WriterOverride(int code) { ink::kv_writer_set_test_override(code); }
++    ~WriterOverride() { ink::kv_writer_set_test_override(-1); }
++};
++struct PrepareRun {
++    int k_bad_a = 0, k_bad_b = 0;   // key rows (of 512) that differ from the host reference's bytes
++    int q_bad_a = 0, q_bad_b = 0;   // query values (of 64 * 3072) that differ from the rotated input
++    double v_diff = 0., v_rms_a = 0., v_rms_b = 0.;   // fraction of value bytes A and B disagree on; decoded error against x_v f
++    double e2e_prompt = 0., e2e_decode = 0.;           // relative L2 error of attention_prompt over A, attention_decode over B (last 8 rows)
++};
++static double rel_l2(const std::vector<float>& got, const std::vector<double>& want) {
++    double num = 0., den = 0.;
++    for (size_t i = 0; i < got.size(); ++i) {
++        num += ((double) got[i] - want[i]) * ((double) got[i] - want[i]);
++        den += want[i] * want[i];
++    }
++    return std::sqrt(num / std::max(den, 1e-300));
++}
++static bool run_prepare_paths(int writer, PrepareRun& run) {
++    constexpr int rows = 64, step = 8, cap = rows;
++    constexpr size_t row_bytes = ink::kKvNvfp4RowBytes, cache_bytes = (size_t) cap * kCacheCell;
++    constexpr int kv_width = ink::kKvHeads * ink::kHeadDim, q_width = kOutput;
++    std::mt19937 rng(0x70726570);   // the same inputs for every mode
++    std::normal_distribution<float> normal(0.f, 0.35f * 3.f), table_dist(0.f, 0.4f);
++    std::vector<float> y((size_t) rows * ink::kProj, 0.f), table((size_t) ink::kRel * ink::kExtent);
++    for (int p = 0; p < rows; ++p) {
++        float* row = y.data() + (size_t) p * ink::kProj;
++        for (int c = 0; c < q_width; ++c) row[ink::kOffQ + c] = normal(rng);
++        for (int c = 0; c < kv_width; ++c) row[ink::kRowK + c] = normal(rng);
++        for (int c = 0; c < kv_width; ++c) row[ink::kRowV + c] = normal(rng);
++    }
++    for (float& t : table) t = table_dist(rng);
++    std::vector<float> ones(ink::kHeads * std::max(ink::kHeadDim, ink::kRel), 1.f), gate((size_t) step * q_width, 60.f);
++    std::vector<int32_t> hpos(rows);
++    for (int p = 0; p < rows; ++p) hpos[p] = p;
++    const float inv_k = 1.f / 3.f;
++    // the host's view: unrotated keys x / 3, values x / 3 times the norm factor, queries as given
++    std::vector<double> kc((size_t) kPeriod * kv_width, 0.), vc(kc.size(), 0.);
++    std::vector<float> qin((size_t) rows * q_width);
++    std::vector<float> v_in((size_t) rows * kv_width);   // x_v / 3 in float, before the factor
++    std::vector<double> v_fac((size_t) rows * ink::kKvHeads);
++    for (int p = 0; p < rows; ++p) {
++        const float* row = y.data() + (size_t) p * ink::kProj;
++        std::memcpy(qin.data() + (size_t) p * q_width, row + ink::kOffQ, q_width * sizeof(float));
++        for (int g = 0; g < ink::kKvHeads; ++g) {
++            double ss = 0.;
++            for (int d = 0; d < ink::kHeadDim; ++d) {
++                const int c = g * ink::kHeadDim + d;
++                const float xv = row[ink::kRowV + c] * inv_k;
++                v_in[(size_t) p * kv_width + c] = xv;
++                ss += (double) xv * (double) xv;
++                kc[((size_t) p * ink::kKvHeads + g) * ink::kHeadDim + d] = (double) (row[ink::kRowK + c] * inv_k);
++            }
++            const double f = 1. / std::sqrt(ss / ink::kHeadDim + (double) ink::AttnPrep{}.eps);
++            v_fac[(size_t) p * ink::kKvHeads + g] = f;
++            for (int d = 0; d < ink::kHeadDim; ++d)
++                vc[((size_t) p * ink::kKvHeads + g) * ink::kHeadDim + d] = (double) v_in[(size_t) p * kv_width + g * ink::kHeadDim + d] * f;
++        }
++    }
++    float *dy = nullptr, *dtaps = nullptr, *dones = nullptr, *dtable = nullptr, *dgate = nullptr, *dring = nullptr;
++    float *qa = nullptr, *ra = nullptr, *sa = nullptr, *qb = nullptr, *rb = nullptr, *sb = nullptr, *oa = nullptr, *ob = nullptr;
++    int32_t* dpos = nullptr;
++    uint8_t *ka = nullptr, *va = nullptr, *kb = nullptr, *vb = nullptr;
++    void* scratch = nullptr;
++    const auto alloc = [](auto** ptr, size_t bytes) {
++        return check_cuda(cudaMalloc((void**) ptr, bytes), "prepare paths allocate") && check_cuda(cudaMemset(*ptr, 0, bytes), "prepare paths clear");
++    };
++    const auto upload = [&](auto** ptr, const auto& v) {
++        const size_t bytes = v.size() * sizeof(v[0]);
++        return alloc(ptr, bytes) && check_cuda(basalt::core::device_copy(*ptr, v.data(), bytes, cudaMemcpyHostToDevice), "prepare paths inputs");
++    };
++    const size_t qn = (size_t) rows * q_width * 4, rn = (size_t) rows * ink::kHeads * ink::kRel * 4, sn = (size_t) rows * ink::kHeads * 4;
++    bool ok = upload(&dy, y) && upload(&dtable, table) && upload(&dgate, gate) && upload(&dpos, hpos) && upload(&dones, ones) &&
++              alloc(&dtaps, (size_t) 1024 * ink::kConv * 4) && alloc(&dring, (size_t) ink::kConvRing * 1024 * 4 * 4) &&
++              alloc(&qa, qn) && alloc(&ra, rn) && alloc(&sa, sn) && alloc(&qb, qn) && alloc(&rb, rn) && alloc(&sb, sn) &&
++              alloc(&oa, qn) && alloc(&ob, (size_t) step * q_width * 4) && alloc(&ka, cache_bytes) && alloc(&va, cache_bytes) &&
++              alloc(&kb, cache_bytes) && alloc(&vb, cache_bytes) && alloc(&scratch, ink::attention_decode_scratch(step, cap));
++    float* const k_ring = dring;
++    float* const v_ring = dring + (size_t) ink::kConvRing * 1024;
++    float* const k_ring_b = v_ring + (size_t) ink::kConvRing * 1024;
++    float* const v_ring_b = k_ring_b + (size_t) ink::kConvRing * 1024;
++    const auto prep = [&](uint8_t* kcache, uint8_t* vcache, float* q, float* r, float* sink, float* kr, float* vr, int row0) {
++        ink::AttnPrep pa;
++        pa.yq = dy + (size_t) row0 * ink::kProj;
++        pa.yk = dy + (size_t) row0 * ink::kProj + ink::kRowK;
++        pa.yv = dy + (size_t) row0 * ink::kProj + ink::kRowV;
++        pa.ldq = pa.ldk = pa.ldv = ink::kProj;
++        pa.pos = dpos + row0;
++        pa.full = true;
++        pa.k_conv = pa.v_conv = dtaps;
++        pa.q_scale = dones;
++        pa.r_scale = dones;
++        pa.k_ring = kr;
++        pa.v_ring = vr;
++        pa.k_cache = kcache;
++        pa.v_cache = vcache;
++        pa.cap = cap;
++        pa.nvfp4 = true;
++        pa.q = q + (size_t) row0 * q_width;
++        pa.r = r + (size_t) row0 * ink::kHeads * ink::kRel;
++        pa.sink = sink + (size_t) row0 * ink::kHeads;
++        return pa;
++    };
++    std::vector<uint8_t> hka(cache_bytes), hva(cache_bytes), hkb(cache_bytes), hvb(cache_bytes);
++    std::vector<float> hqa((size_t) rows * q_width), hqb(hqa.size()), got_prompt(hqa.size()), got_decode((size_t) step * q_width);
++    if (ok) {
++        const WriterOverride guard(writer);
++        ink::attn_prepare(prep(ka, va, qa, ra, sa, k_ring, v_ring, 0), rows, nullptr);
++        for (int row0 = 0; row0 < rows; row0 += step) ink::decode_prepare(prep(kb, vb, qb, rb, sb, k_ring_b, v_ring_b, row0), step, nullptr);
++        ok = check_cuda(cudaGetLastError(), "prepare paths launch") && check_cuda(cudaDeviceSynchronize(), "prepare paths sync");
++    }
++    if (ok) {
++        ink::AttnPromptArgs pr;
++        pr.q = qa; pr.r = ra; pr.sink = sa; pr.rel_table = dtable; pr.pos0 = 0;
++        pr.k_cache = ka; pr.v_cache = va; pr.cap = cap; pr.k_chunk = ka; pr.v_chunk = va; pr.chunk_cap = cap;
++        pr.nvfp4 = true;
++        ink::attention_prompt(pr, rows, oa, nullptr);
++        ink::AttnArgs ad;
++        ad.nvfp4 = true;
++        ad.q = qb + (size_t) (rows - step) * q_width;
++        ad.r = rb + (size_t) (rows - step) * ink::kHeads * ink::kRel;
++        ad.sink = sb + (size_t) (rows - step) * ink::kHeads;
++        ad.gate = dgate;
++        ad.gate_ld = q_width;
++        ad.rel_table = dtable;
++        ad.pos = dpos + (rows - step);
++        ad.k_cache = kb;
++        ad.v_cache = vb;
++        ad.cap = cap;
++        ad.window = 0;
++        ad.min_full_keys = rows - step + 1;
++        ink::attention_decode(ad, step, rows, scratch, ob, nullptr);
++        ok = check_cuda(cudaGetLastError(), "prepare paths attention") && check_cuda(cudaDeviceSynchronize(), "prepare paths attention sync");
++    }
++    const auto down = [&](void* dst, const void* src, size_t bytes) {
++        return check_cuda(basalt::core::device_copy(dst, src, bytes, cudaMemcpyDeviceToHost), "prepare paths readback");
++    };
++    ok = ok && down(hka.data(), ka, cache_bytes) && down(hva.data(), va, cache_bytes) && down(hkb.data(), kb, cache_bytes) &&
++         down(hvb.data(), vb, cache_bytes) && down(hqa.data(), qa, qn) && down(hqb.data(), qb, qn) && down(got_prompt.data(), oa, qn) &&
++         down(got_decode.data(), ob, got_decode.size() * 4);
++    if (ok) {
++        const int rot = ink::kv_writer_rot(writer);
++        size_t v_total = 0, v_differ = 0;
++        double sse_a = 0., sse_b = 0., ref_energy = 0.;
++        for (int p = 0; p < rows; ++p) {
++            for (int g = 0; g < ink::kKvHeads; ++g) {
++                const size_t off = ((size_t) p * ink::kKvHeads + g) * row_bytes;
++                float kx[ink::kHeadDim];
++                for (int d = 0; d < ink::kHeadDim; ++d) kx[d] = y[(size_t) p * ink::kProj + ink::kRowK + g * ink::kHeadDim + d] * inv_k;
++                uint8_t want[row_bytes];
++                ref::ref_row(kx, true, writer, want, nullptr);
++                run.k_bad_a += std::memcmp(hka.data() + off, want, row_bytes) != 0;
++                run.k_bad_b += std::memcmp(hkb.data() + off, want, row_bytes) != 0;
++                for (size_t b = 0; b < row_bytes; ++b) {
++                    ++v_total;
++                    v_differ += hva[off + b] != hvb[off + b];
++                }
++                for (int d = 0; d < ink::kHeadDim; ++d) {
++                    const double x = vc[((size_t) p * ink::kKvHeads + g) * ink::kHeadDim + d];
++                    ref_energy += x * x;
++                    for (int path = 0; path < 2; ++path) {
++                        const uint8_t* row = (path == 0 ? hva.data() : hvb.data()) + off;
++                        const uint32_t q = d % 2 == 0 ? row[d / 2] & 15u : row[d / 2] >> 4;
++                        const double dequant = e2m1_value_cpu(q) * (double) e4m3_value_cpu(row[ink::kHeadDim / 2 + d / 16]);
++                        (path == 0 ? sse_a : sse_b) += (dequant - x) * (dequant - x);
++                    }
++                }
++            }
++            for (int h = 0; h < ink::kHeads; ++h) {
++                float want[ink::kHeadDim];
++                std::memcpy(want, qin.data() + (size_t) p * q_width + h * ink::kHeadDim, sizeof want);
++                ref::rotate(want, rot);
++                const size_t at = ((size_t) p * ink::kHeads + h) * ink::kHeadDim;
++                run.q_bad_a += std::memcmp(want, hqa.data() + at, sizeof want) != 0;
++                run.q_bad_b += std::memcmp(want, hqb.data() + at, sizeof want) != 0;
++            }
++        }
++        run.v_diff = (double) v_differ / (double) v_total;
++        run.v_rms_a = std::sqrt(sse_a / std::max(ref_energy, 1e-300));
++        run.v_rms_b = std::sqrt(sse_b / std::max(ref_energy, 1e-300));
++        // end to end: the exact attention over the unquantised, unrotated K', V', Q' (r = 0, sink = 0, gate saturated)
++        const std::vector<float> zero_r(ink::kHeads * ink::kRel, 0.f), zero_sink(ink::kHeads, 0.f);
++        std::vector<double> want_all((size_t) rows * q_width);
++        for (int p = 0; p < rows; ++p)
++            cpu_attention(p, qin.data() + (size_t) p * q_width, zero_r.data(), zero_sink.data(), gate.data(), table.data(), kc, vc,
++                          ink::AttnArgs{}.scale, want_all.data() + (size_t) p * q_width);
++        run.e2e_prompt = rel_l2(got_prompt, want_all);
++        run.e2e_decode = rel_l2(got_decode, std::vector<double>(want_all.end() - (ptrdiff_t) step * q_width, want_all.end()));
++    }
++    for (void* ptr : {(void*) dy, (void*) dtaps, (void*) dones, (void*) dtable, (void*) dgate, (void*) dring, (void*) qa, (void*) ra, (void*) sa,
++                      (void*) qb, (void*) rb, (void*) sb, (void*) oa, (void*) ob, (void*) dpos, (void*) ka, (void*) va, (void*) kb, (void*) vb, scratch})
++        if (ptr) cudaFree(ptr);
++    return ok;
++}
++// Runs the checks above for one writer mode and for the shipped writer on the same data (the error gate's baseline).
++static bool check_prepare_paths(int writer) {
++    PrepareRun run, base;
++    bool ok = run_prepare_paths(writer, run);
++    if (ok && writer != 0) ok = run_prepare_paths(0, base);
++    else base = run;
++    if (!ok) return false;
++    const char* const names[2] = {"prompt", "decode"};
++    bool pass = true;
++    for (int path = 0; path < 2; ++path) {
++        const int k_bad = path == 0 ? run.k_bad_a : run.k_bad_b, q_bad = path == 0 ? run.q_bad_a : run.q_bad_b;
++        const double e2e = path == 0 ? run.e2e_prompt : run.e2e_decode, ref_e2e = path == 0 ? base.e2e_prompt : base.e2e_decode;
++        const double v_rms = path == 0 ? run.v_rms_a : run.v_rms_b;
++        std::printf("kv nvfp4 prepare parity: mode=%s path=%s k_bytes_equal=%d q_equal=%d v_diff=%.5f e2e_rel=%.5g ref_e2e_rel=%.5g\n",
++                    writer_name(writer).c_str(), names[path], k_bad == 0, q_bad == 0, run.v_diff, e2e, ref_e2e);
++        pass &= k_bad == 0 && q_bad == 0 && run.v_diff <= 0.01 && v_rms <= 0.2 && std::isfinite(e2e) && e2e <= 2.0 * ref_e2e + 1e-3;
++    }
++    return pass;
++}
+ static bool check_writer(int writer) {
+     const std::vector<float> x = make_writer_rows();
+     int mismatches = 0;
+@@ -575,9 +797,10 @@ static bool check_writer(int writer) {
+     uint64_t hash = 0;
+     bool ok = check_writer_rows(writer, x, mismatches);
+     const bool attn = ok && check_writer_attention(writer, attn_max_rel, hash);
++    const bool prepare = ok && check_prepare_paths(writer);
+     std::printf("kv nvfp4 writer parity: mode=%s mismatches=%d attn_max_rel=%.7g hash=%016llx\n", writer_name(writer).c_str(), mismatches,
+                 attn_max_rel, (unsigned long long) hash);
+-    return ok && attn && mismatches == 0;
++    return ok && attn && prepare && mismatches == 0;
+ }
+ 
+ // The encode time of one writer mode: the loop of the legacy bench below (4096 rows, 200 reps), keys.
+@@ -790,6 +1013,7 @@ int main(int argc, char** argv) {
+                 rows, ink::kHeadDim, row_bytes, mismatches, max_abs, max_rel);
+ 
+     bool ok = mismatches == 0 && check_decode_selftest() && check_attention_nvfp4(extended);
++    ok = check_prepare_paths(0) && ok;   // the shipped writer through attn_prepare and decode_prepare
+     for (const int writer : writers) ok = check_writer(writer) && ok;
+     if (bench) {
+         constexpr int bench_rows = 4096;
+diff --git a/src/models/inkling2/kernels/ops.cu b/src/models/inkling2/kernels/ops.cu
+index 367fab8e..378f515d 100644
+--- a/src/models/inkling2/kernels/ops.cu
++++ b/src/models/inkling2/kernels/ops.cu
+@@ -312,7 +312,7 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+         if (a.nvfp4) {
+             float val[4] = {val0, val1, val2, val3};
+             void* row = static_cast<uint8_t*>(cache) + ((size_t) cell * kKvHeads + w) * row_bytes;
+-            prep::store_kv_nvfp4(row, val, f, which == 0, lane);
++            prep::store_kv_nvfp4(row, val, f, which == 0, lane, a.writer);
+         } else if (a.int8) {
+             float val[4] = {val0, val1, val2, val3};
+             int8_scales(val, f, lane, scale);
+diff --git a/src/models/inkling2/kernels/prep.cuh b/src/models/inkling2/kernels/prep.cuh
+index 1c7eeed5..9ea7ad0f 100644
+--- a/src/models/inkling2/kernels/prep.cuh
++++ b/src/models/inkling2/kernels/prep.cuh
+@@ -228,7 +228,7 @@ __device__ __forceinline__ void rotate_nvfp4_warp(float (&v)[4], int lane, int r
+ // Store a 128-channel head row in NVFP4 (64 code bytes, 8 E4M3 scale bytes, 8 zero padding bytes).
+ // Keys are turned by the writer's rotation (default the normalized 128-point Hadamard transform); values are stored directly.
+ // writer = scale | (rot << 2) as in kv_writer.hpp; 0 is the shipped writer, byte for byte.
+-__device__ __forceinline__ void store_kv_nvfp4(void* row, const float (&val)[4], float f, bool is_key, int lane, int writer = 0) {
++__device__ __forceinline__ void store_kv_nvfp4(void* row, const float (&val)[4], float f, bool is_key, int lane, int writer) {
+     float v[4];
+ #pragma unroll
+     for (int u = 0; u < 4; ++u) v[u] = __fmul_rn(val[u], f);
+diff --git a/src/models/inkling2/kv_nvfp4_ref_test.cpp b/src/models/inkling2/kv_nvfp4_ref_test.cpp
+index e939d377..7e305704 100644
+--- a/src/models/inkling2/kv_nvfp4_ref_test.cpp
++++ b/src/models/inkling2/kv_nvfp4_ref_test.cpp
+@@ -6,6 +6,7 @@
+ #include <cmath>
+ #include <cstdint>
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <random>
+ #include <vector>
+@@ -214,6 +215,17 @@ void test_layout() {
+             for (int b = 64; b < 72; ++b) expect(out[b] >= 1 && out[b] <= 126, "golden scale code", row, out[b]);
+         }
+ }
++// kv_writer_code() honours the test override and, once it is reset, returns the environment's value again
++void test_override() {
++    const int env = kv_writer_parse(std::getenv("BASALT_NVFP4_WRITER"));
++    expect(kv_writer_code() == env, "no override: the environment's writer", kv_writer_code(), env);
++    kv_writer_set_test_override(5);
++    expect(kv_writer_code() == 5, "override 5", kv_writer_code(), 5);
++    kv_writer_set_test_override(0);
++    expect(kv_writer_code() == 0, "override 0 is honoured", kv_writer_code(), 0);
++    kv_writer_set_test_override(-1);
++    expect(kv_writer_code() == env, "override reset", kv_writer_code(), env);
++}
+ }  // namespace
+ int main() {
+     test_golden();
+@@ -222,6 +234,7 @@ int main() {
+     test_rotations();
+     test_parse();
+     test_layout();
++    test_override();
+     if (failures != 0) {
+         std::fprintf(stderr, "kv_nvfp4_ref_test: %d failures\n", failures);
+         return 1;
+-- 
+2.56.1
+

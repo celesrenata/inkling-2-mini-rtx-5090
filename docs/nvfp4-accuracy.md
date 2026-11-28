@@ -151,6 +151,16 @@ Not decided here.
 The GPU steps that produce the numbers are in `nvfp4-accuracy-run-plan.md`. **Nothing ran on a GPU** for patches 0010 and 0011 or this file.
 
 ## GPU result, 2026-11-28 (`results/2026-11-28-nvfp4-writer/`)
+> **Correction (patch 0012, read from code, not measured).** The prompt path of the engine stored keys and values with the shipped writer whatever `BASALT_NVFP4_WRITER` said, and rotated the queries with the variant's rotation. Cause: `attn_prepare_kernel` in `src/models/inkling2/kernels/ops.cu`, line 315 in the tree with patches 0001..0006, 0010, 0011, called `prep::store_kv_nvfp4(row, val, f, which == 0, lane)` without the writer; patch 0011 had added the parameter as `int writer = 0` and passed it at the other three call sites, and the default hid this one. The same kernel rotates Q with the writer's rotation (`ops.cu:351`). Every read longer than 16 tokens uses this path (`kChunkRead`, `session.cpp:666`), which includes the wikitext chunks and the 32K teacher-forced prefill; decode windows (16 tokens or fewer) were consistent.
+>
+> What this means for the table below:
+> - **All r0 and r16 rows are invalid** (`mse+r16`, `mse+r0`, `legacy+r0`, `f6+r16`): keys were written with r128 while queries were rotated with r0 or r16, so the logits were scrambled. They say nothing about rotation. This agrees with finding 1 below, which had suspected a bug.
+> - **The `f6` and `mse` rows (r128) are provisional.** Their prompt rows were written with the legacy scale rule and only the decode-window rows used the variant. That explains why they moved KLD by only a few percent. **The pass of `f6` on G4 (256K TF KLD 0.00956 against 0.01002) is not established**, and the recommendation to make `f6` the default is withdrawn until the re-run.
+> - The `legacy` row and the fp8 row are unaffected: writer 0 is what the prompt path wrote.
+> - How the quality harness splits rows between the prompt path and decode windows was not read, so the size of the effect on the f6 and mse rows is unknown.
+>
+> Fix: patch 0012 passes `a.writer` at that call, removes the default of the `writer` parameter (an omitted argument no longer compiles; checked on the host: with only the default removed, the build stops at `ops.cu(315)`), and adds `check_prepare_paths` to `inkling2_kv_nvfp4_parity`, which runs `attn_prepare` and `decode_prepare` for each mode. Built and `ctest -L cpu` only, not run on a GPU. Re-run steps: `nvfp4-accuracy-run-plan.md`, section "Re-run after patch 0012". No new numbers are given here.
+
 Build `basalt-nvfp4kv-writer` / `-tests` and `-kvdump`, `BASALT_NVFP4_READER=d1`. Parity: `--all-writers --extended` exit 0, all `mismatches=0`; default run hash-equal to d1. Dump: 32,769-token coding prompt, 1,078,186,205 bytes in `/home/celes/inkling-evidence/nvfp4-accuracy/dump32k` (host only; not in git). The offline CPU evaluation is still running on the host.
 
 Wikitext KLD (100 x 512) and teacher-forced KLD of NVFP4 against fp8 at depth:
@@ -170,7 +180,7 @@ Findings:
 1. On the GPU, the r0 (no rotation) and r16 modes raise KLD 30x to about 0.2 and drop top-1 to 81 to 83%. **This is probably a bug in those modes, not a property of the keys**: the offline evaluation of the real dump (below) finds legacy+r0 and legacy+r16 within 10% of legacy. A likely cause is that the writer stops (or changes) the K rotation while Q is still rotated with the 128-point transform. Unresolved; do not use r0/r16 results as evidence about rotation.
 2. Scale selection gives only small gains. `f6` lowers wikitext KLD by 3% and 256K teacher-forced KLD by 5% (0.01002 to 0.00956), enough to pass G4. `mse` helps short context and hurts long context.
 3. Neither closes the gap to fp8 (0.00431). The remaining error needs either more bits where they matter (the offline report will rank k8v4, sidecar and fp16-scale formats on the real dump) or a rotation of V as well.
-Recommendation pending the offline report: make `f6` the NVFP4 writer default (it is free in bytes and speed and passes G4).
+Recommendation (withdrawn, see the correction above; was pending the offline report): make `f6` the NVFP4 writer default (it is free in bytes and speed and passes G4).
 
 ## Offline evaluation of the real 32K dump (`results/2026-11-28-nvfp4-writer/offline/report.md`)
 CPU tool on 32,768 positions of a coding prompt, 8 full-attention visits, 63 sampled query positions x 24 heads. Reference fp16. Median over samples; the output gate is omitted.
