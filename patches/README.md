@@ -29,3 +29,5 @@ Everything else in the PR (kernels, `kv_nvfp4_parity.cu`, parity tests, `CMakeLi
 - Because the resolution is ours, it should be treated as a proposal to review, not as upstream's code.
 ## Use
 `packages.x86_64-linux.basalt-nvfp4kv` (and `-tests`) in `flake.nix` apply patches 0001 and 0002 in name order on top of the pin. `basalt-nvfp4kv-readerA` (and `-readerA-tests`) apply 0001 to 0003. `basalt-nvfp4kv-readerB` (and `-readerB-tests`) apply 0001 to 0004. `basalt-nvfp4kv-readerC` (and `-readerC-tests`) apply 0001 to 0005. `.#basalt` stays the pristine pin.
+
+Test plan for the GPU window (nothing run on a GPU): `docs/nvfp4-reader-test-plan.md`.
