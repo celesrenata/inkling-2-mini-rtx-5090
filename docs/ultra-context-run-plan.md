@@ -35,7 +35,9 @@ Parity (binaries are in `$IQT/bin`; flag forms are unverified, the tests take no
 for t in inkling2_experts_iq_parity inkling2_experts_parity inkling2_kernels_parity; do
   flock -xn $LOCK timeout 1800 $IQT/bin/$t > parity-$t.txt 2>&1; echo "$t exit $?" >> parity-summary.txt
 done
+BASALT_NVFP4_READER=d1 flock -xn $LOCK timeout 1800 $IQT/bin/inkling2_kv_nvfp4_parity > parity-inkling2_kv_nvfp4_parity-d1.txt 2>&1; echo "inkling2_kv_nvfp4_parity d1 exit $?" >> parity-summary.txt
 ```
+The last line is the NVFP4 KV reader parity from `nvfp4-reader-test-plan.md`, run with `BASALT_NVFP4_READER=d1` in the same binary set that carries the IQ kernels (`$IQT` has it from patch 0001).
 Stop on any FAILED. `inkling2_experts_iq_parity` bounds (bitwise decode, rows alone vs 40-row call, fin=true vs fin=false+`experts_finish`, 3e-3 of max vs the CPU reference) were set without a GPU run; a failure may be a bound, report the numbers. Also confirm the 24 pack layers load: step 1 does that through `plan()`.
 Drafter graft (CPU only, into a **copy** of the pack; `dspark_graft.py` lives in the engine source tree, `$SRC` = a checkout of the patched Basalt, e.g. the unpacked source of `$IQ`'s build; checkpoint path is the official `Inkling-2-Mini` HF directory, unverified on the host):
 ```
@@ -86,14 +88,14 @@ Follow `quality-run-plan.md` (variables, `$PY`, calibrate, dry-run, lock wrapper
 MAXCTX=267264
 IQQ=$REPO/tools/inkling2-quality/inkling2-quality
 for kv in nvfp4 fp8; do
-  flock -xn $LOCK $PY $IQQ run --profile full --kv $kv --engine-bin $IQ/bin/basalt --model $REF  --basalt-root $IQ --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-ref-$kv
-  flock -xn $LOCK $PY $IQQ run --profile full --kv $kv --engine-bin $IQ/bin/basalt --model $PACK --basalt-root $IQ --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-ultra-$kv
+  BASALT_NVFP4_READER=d1 flock -xn $LOCK $PY $IQQ run --profile full --kv $kv --engine-bin $IQ/bin/basalt --model $REF  --basalt-root $IQ --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-ref-$kv
+  BASALT_NVFP4_READER=d1 flock -xn $LOCK $PY $IQQ run --profile full --kv $kv --engine-bin $IQ/bin/basalt --model $PACK --basalt-root $IQ --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-ultra-$kv
 done
-flock -xn $LOCK $PY $IQQ run --profile full --kv nvfp4 --engine-bin $IQ/bin/basalt --model $REF --basalt-root $IQ --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-ref-nvfp4-rerun
+BASALT_NVFP4_READER=d1 flock -xn $LOCK $PY $IQQ run --profile full --kv nvfp4 --engine-bin $IQ/bin/basalt --model $REF --basalt-root $IQ --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-ref-nvfp4-rerun
 $PY $IQQ compare $OUT/full-ref-nvfp4 $OUT/full-ultra-nvfp4 --floor $OUT/full-ref-nvfp4-rerun --out $OUT/compare-pack-nvfp4
 $PY $IQQ compare $OUT/full-ref-fp8   $OUT/full-ultra-fp8   --floor $OUT/full-ref-nvfp4-rerun --out $OUT/compare-pack-fp8
 ```
-The harness's `compare` was written for fp8 vs nvfp4 on one pack; that it accepts two packs at the same `kv` is read from `iq/report.py` (it checks seed, max-context and prompt hashes, not the model) but was not run. The noise floor should be the rerun of the same configuration as the reference side; a floor from an fp8 run applied to nvfp4 pairs is a judgment call to state in the result. The profile takes about 35 min per run per `quality.md`'s estimate for the reference, longer for IQ kernels (unknown). The default `MAXCTX=267264` does not exercise 1M; step 5 does.
+`BASALT_NVFP4_READER=d1` is set on every run command so the nvfp4 runs test NVFP4 KV with the d1 reader, as steps 1, 3, 4 and 5 do (it only matters for `--kv nvfp4`; the engine inherits it through `flock`). The harness's `compare` was written for fp8 vs nvfp4 on one pack; that it accepts two packs at the same `kv` is read from `iq/report.py` (it checks seed, max-context and prompt hashes, not the model) but was not run. The noise floor should be the rerun of the same configuration as the reference side; a floor from an fp8 run applied to nvfp4 pairs is a judgment call to state in the result. The profile takes about 35 min per run per `quality.md`'s estimate for the reference, longer for IQ kernels (unknown). The default `MAXCTX=267264` does not exercise 1M; step 5 does.
 The 500K and 1M quality tiers of the harness are not defined for this pack; ask before adding them.
 ## 7. Stop conditions and what to return
 Stop at the first refusal, throw or non-zero exit and return the file with the message. Return: the `cap1m-*` plan lines, the `bench-*`, `kld-*` and `req1m-*` files, `compare-pack-*/compare.md`, the pack sha256 and `$IQ` path. Restart `qwen27b.service` when the window ends (orchestrator's step).
