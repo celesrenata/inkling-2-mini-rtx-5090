@@ -639,9 +639,7 @@ def dryrun_text(profile: str, seed: int = 1234) -> str:
           "CAVEAT: all figures are estimates. Prefill and decode speeds at 64K to 256K are unmeasured; decode was "
           "173 tok/s at 131K in an earlier run, which would raise the time of the long-context items, and a reply "
           "that runs to the 12,288 cap costs about 27 s at 450 tok/s.",
-          "CLI: `inkling2-quality run --profile full2` needs the one-line change of `choices=(\"smoke\", \"full\")` in "
-          "iq/cli.py to `tuple(profiles.PROFILES)` (cli.py belongs to the kld-truth workflow); `list` and this dry "
-          "run already know the profile."]
+          "CLI: `inkling2-quality run --profile full2` is accepted (iq/cli.py takes its choices from profiles.PROFILES)."]
     return "\n".join(L)
 # ---------------------------------------------------------------- cli
 def main(argv=None) -> int:

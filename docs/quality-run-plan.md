@@ -60,6 +60,18 @@ Noise floor: the same fp8 run again into a new directory (same seed, same `--max
 flock --exclusive --nonblock $LOCK $PY $IQ run --profile full --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX --seed 1234 --out $OUT/full-fp8-rerun
 ```
 Both KV formats must use the same `--max-context`; `compare` refuses otherwise. The optional 500K tier is not in the profiles: add `--profile full --context 500K --tests needle,kld` (6 needle prompts and 1 stream) with `--max-context 505120` for fp8 and nvfp4 alike, after the main runs, only if fp8 fits (524,288 positions).
+## 4b. Full2 profile (higher statistical power; same commands with `--profile full2`)
+Design, counts and the power simulation: `quality.md`, "Statistical power and `full2`". `full2` has 339 gated items, caps `max_tokens` at 12,288 for needle and crossfile, and uses a default max-context of 256K + 13,312 = 275,456. Both KV formats and the rerun must use the same `--max-context`. Estimate (not a measurement): about 2,180 s per KV format (2,218 to 2,290 s by format including a worst-case truncation add-on), against 2,077 s estimated for `full`; deep-context speeds are unmeasured, so allow up to about twice that. `full` results stay comparable only with `full` results; do not compare a `full` run with a `full2` run.
+```
+MAXCTX2=275456     # 256K + 13,312; the SAME value for every full2 run being compared
+$PY $IQ run --dry-run --profile full2 --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX2 --out $OUT/dry-full2-fp8
+$PY $IQ run --dry-run --profile full2 --kv nvfp4 --engine-bin $NVFP4_ROOT/bin/basalt --model $PACK --basalt-root $NVFP4_ROOT --python $PY --max-context $MAXCTX2 --out $OUT/dry-full2-nvfp4
+flock --exclusive --nonblock $LOCK $PY $IQ run --profile full2 --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX2 --seed 1234 --out $OUT/full2-fp8
+flock --exclusive --nonblock $LOCK $PY $IQ run --profile full2 --kv nvfp4 --engine-bin $NVFP4_ROOT/bin/basalt --model $PACK --basalt-root $NVFP4_ROOT --python $PY --max-context $MAXCTX2 --seed 1234 --out $OUT/full2-nvfp4
+flock --exclusive --nonblock $LOCK $PY $IQ run --profile full2 --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX2 --seed 1234 --out $OUT/full2-fp8-rerun
+$PY $IQ compare $OUT/full2-fp8 $OUT/full2-nvfp4 --floor $OUT/full2-fp8-rerun --out $OUT/compare-full2
+```
+For any other KV format (for example `k8v4`) repeat the nvfp4 line with that build and `--kv`. `compare` prints the operational split (G1/G2 without `finish=length` pairs) and gate T (proposed truncation-rate gate, +2.0 pp, a PROPOSAL, not in the verdict) after the gate lines. `run --profile full2` needs the `choices=tuple(profiles.PROFILES)` change in `iq/cli.py`, which is in this branch.
 ## 5. Compare (CPU, no lock)
 ```
 $PY $IQ compare $OUT/full-fp8 $OUT/full-nvfp4 --floor $OUT/full-fp8-rerun --out $OUT/compare-full

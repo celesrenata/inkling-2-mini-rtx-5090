@@ -18,6 +18,9 @@ G4_MAX_KLD = 0.0100
 G4_MIN_TOP1 = 0.95
 G4_DEPTH_GROWTH = 2.0
 G4_CTX_RANGE = (32 * 1024, 256 * 1024)
+# Truncation-rate gate T: a PROPOSAL for the user, reported next to the gates and NOT part of the verdict.
+TRUNC_MARGIN_PP = 2.0
+TRUNC_GATE_ENFORCED = False
 VALID_MIN_ITEMS = 300
 VALID_MIN_FP8_SCORE = 0.70
 SMOKE_TEXT = "SMOKE: no verdict"
@@ -116,6 +119,9 @@ def summary_md(res: dict) -> str:
     tc = truncation_counts(res)
     lines += ["", f"finish=length replies (hit max_tokens, a harness limit, not retrieval evidence): {tc['total']} items"
               + (f" {tc['by_test']}" if tc["total"] else "")]
+    rates = [f"{t} {s['truncated']}/{s['n']} ({100 * s['truncated'] / s['n']:.1f}%)" for t, s in per_test_means(res).items()]
+    if rates:
+        lines += ["", "finish=length rate per test (items): " + ", ".join(rates)]
     if res["capacity_refused"]:
         lines += ["", f"capacity_refused: {len(res['capacity_refused'])} items (not counted as failures)"]
     if res.get("kld"):
@@ -224,6 +230,33 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
             g2[t] = r
     out["gates"]["G2"] = g2
     out["truncation"] = _truncation(a, b, by_test)
+    # Operational split: G1/G2 recomputed on pairs where neither reply hit finish=length. Reported only.
+    def _keep(ps):
+        return [(x, y) for x, y in ps if not truncated(x) and not truncated(y)]
+    pool_x = _keep(pool)
+    gx1 = _boot(pool_x)
+    gx1["gate"] = _gate(gx1["lower"] >= -G1_MARGIN_PP) if pool_x else "n/a"
+    gx2 = {}
+    for t in g2:
+        kp = _keep(by_test[t])
+        if kp:
+            r = _boot(kp)
+            r["gate"] = _gate(r["lower"] >= -G2_MARGIN_PP)
+            gx2[t] = r
+    out["gates_excl_trunc"] = {"G1": gx1, "G2": gx2, "note": "reported, not in verdict"}
+    # Gate T (PROPOSAL): prompt-level paired bootstrap of the finish=length rate difference (b - a).
+    recs = defaultdict(lambda: [0.0, 0.0])
+    for x, y in pairs:
+        rec = recs[x["cluster"]]
+        rec[0] = max(rec[0], float(truncated(x)))
+        rec[1] = max(rec[1], float(truncated(y)))
+    gt = stats.paired_cluster_bootstrap([(k, v[0], v[1]) for k, v in sorted(recs.items())])
+    gt["rate_a_pp"] = 100.0 * sum(v[0] for v in recs.values()) / len(recs) if recs else None
+    gt["rate_b_pp"] = 100.0 * sum(v[1] for v in recs.values()) / len(recs) if recs else None
+    gt["gate"] = _gate(gt["upper"] <= TRUNC_MARGIN_PP) if recs else "n/a"
+    gt["proposal"] = True
+    gt["enforced"] = TRUNC_GATE_ENFORCED
+    out["gates"]["T"] = gt
     for t, ps in by_test.items():
         if t not in g2:
             r = _boot(ps)
@@ -309,6 +342,19 @@ def compare_md(c: dict) -> str:
         L.append(f"G2 {t}: n={r['n_items']} delta {r['delta_pp']:+.2f} pp, lower {r['lower']:+.2f} "
                  f"(need >= -{G2_MARGIN_PP}), discordant {r['discordance']['worse']}/{r['discordance']['better']} "
                  f"(worse/better), exact p_loss {r['binomial']['p_loss']:.3f} {r['gate']}")
+    gx = c.get("gates_excl_trunc")
+    if gx:
+        g = gx["G1"]
+        L.append(f"operational split (pairs where neither reply is finish=length; reported, not in verdict): "
+                 f"G1 n={g['n_items']} delta {g['delta_pp']:+.2f} pp, lower {g['lower']:+.2f} {g['gate']}")
+        for t, r in gx["G2"].items():
+            L.append(f"  G2 {t}: n={r['n_items']} delta {r['delta_pp']:+.2f} pp, lower {r['lower']:+.2f} "
+                     f"discordant {r['discordance']['worse']}/{r['discordance']['better']} (worse/better) {r['gate']}")
+    gt = c["gates"].get("T")
+    if gt:
+        L.append(f"T finish=length rate (PROPOSAL, not in verdict): prompts n={gt['n_clusters']}, "
+                 f"{gt['rate_a_pp']:.1f}% vs {gt['rate_b_pp']:.1f}%, delta {gt['delta_pp']:+.2f} pp, "
+                 f"upper bound {gt['upper']:+.2f} (need <= +{TRUNC_MARGIN_PP}) {gt['gate']}")
     g3 = c["gates"]["G3"]
     if "recall" in g3:
         L.append(f"G3 contradiction: recall lower {g3['recall']['lower']:+.2f} (>= -{G3_RECALL_MARGIN_PP}), "
