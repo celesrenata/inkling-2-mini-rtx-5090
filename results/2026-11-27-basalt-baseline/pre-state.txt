@@ -1,0 +1,66 @@
+Fri Nov 27 04:09:51 PM PST 2026
+
+==============NVSMI LOG==============
+
+Timestamp                                              : Fri Nov 27 16:09:51 2026
+Driver Version                                         : 620.70.06 [Deprecated; will be removed in CUDA 14.0. Use KMD Version instead]
+CUDA Version                                           : 13.5 [Deprecated; will be removed in CUDA 14.0. Use CUDA UMD Version instead]
+KMD Version                                            : 620.70.06
+CUDA UMD Version                                       : 13.5
+
+Attached GPUs                                          : 1
+GPU 00000000:0C:00.0
+    Performance State                                  : P8
+    Clocks Event Reasons
+        Idle                                           : Not Active
+        Applications Clocks Setting                    : Not Active
+        SW Power Cap                                   : Not Active
+        HW Slowdown                                    : Not Active
+            HW Thermal Slowdown                        : Not Active
+            HW Power Brake Slowdown                    : Not Active
+        Sync Boost                                     : Not Active
+        SW Thermal Slowdown                            : Not Active
+        Display Clock Setting                          : Not Active
+        Board Limit                                    : Not Active
+        Reliability                                    : Active
+    Clocks Event Reasons Counters
+        SW Power Capping                               : 54576200968 us
+        Sync Boost                                     : 0 us
+        SW Thermal Slowdown                            : 0 us
+        HW Thermal Slowdown                            : 0 us
+        HW Power Braking                               : 0 us
+    Sparse Operation Mode                              : N/A
+    GPU Power Readings
+        Average Power Draw                             : 32.20 W
+        Instantaneous Power Draw                       : 32.33 W
+        GPU Ceiling Power Limit
+            Current Power Limit                        : 575.00 W
+            Requested Power Limit                      : 575.00 W
+            Default Power Limit                        : 575.00 W
+        GPU Base Power
+            Current Base Power                         : N/A
+            Requested Base Power                       : N/A
+            Default Base Power                         : N/A
+        Min Power Limit                                : 400.00 W
+        Max Power Limit                                : 575.00 W
+    Power Samples
+        Duration                                       : 2.36 sec
+        Number of Samples                              : 119
+        Max                                            : 47.05 W
+        Min                                            : 26.44 W
+        Avg                                            : 32.03 W
+    GPU Memory Power Readings 
+        Average Power Draw                             : N/A
+        Instantaneous Power Draw                       : N/A
+    Module Power Readings
+        Average Power Draw                             : N/A
+        Instantaneous Power Draw                       : N/A
+        Current Power Limit                            : N/A
+        Requested Power Limit                          : N/A
+        Default Power Limit                            : N/A
+        Min Power Limit                                : N/A
+Nov 27 16:04:00 esnixi python3[814384]: [sched] req-24c80c6c70b34128: prompt 36173 tokens, cached 8704 of 8710 reusable, waited 0.01 s, checkpoints at [8689, 8710, 35548, 36144]
+Nov 27 16:04:01 esnixi python3[814138]: [api] /v1/chat/completions: client disconnected
+Nov 27 16:07:39 esnixi python3[814138]: [api] "GET /v1/models HTTP/1.1" 200 -
+Nov 27 16:08:12 esnixi python3[814138]: [api] "GET /v1/models HTTP/1.1" 200 -
+Nov 27 16:08:53 esnixi python3[814138]: [api] "GET /v1/models HTTP/1.1" 200 -

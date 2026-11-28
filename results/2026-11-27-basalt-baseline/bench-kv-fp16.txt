@@ -1,0 +1,21 @@
+basalt-bench: warning: NVML is unavailable: power limits and clocks are NOT recorded
+basalt-bench: starting /nix/store/8ni0r4a7zsyyajknm7bs654nifwaa84j-basalt-inkling2-0.5.7/bin/basalt (log: /tmp/basalt-bench-285360/engine.log)
+basalt-bench: loading 17.0 GiB
+basalt-bench: loading weights 17.0 / 17.0 GiB done (2 s)
+basalt-bench: engine ready in 4 s
+  run 1 conv    333.0 tok/s, 1200 tokens
+  run 1 struct  746.3 tok/s, 8192 tokens
+  run 1 prose   269.4 tok/s, 1044 tokens
+  run 1 pp16384 15810 tokens, 20910 t/s engine, 20519 t/s wall
+  run 1 pp65536 63189 tokens, 16748 t/s engine, 16675 t/s wall
+  run 1 pp131072 126361 tokens, 12058 t/s engine, 12031 t/s wall
+basalt-bench  build unknown  power limit 575 W
+
+| test      |   t/s | accept % | draft len |
+| --------- | ----: | -------: | --------: |
+| pp16384   | 20910 |        - |         - |
+| pp65536   | 16748 |        - |         - |
+| pp131072  | 12058 |        - |         - |
+| tg conv   |   333 |     60.4 |      2.05 |
+| tg struct |   746 |     86.3 |      7.77 |
+| tg prose  |   269 |     42.2 |      1.50 |

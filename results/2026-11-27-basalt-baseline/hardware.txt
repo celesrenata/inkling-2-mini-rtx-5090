@@ -1,0 +1,4 @@
+basalt-bench: warning: NVML is unavailable: PCIe links are NOT recorded
+hardware (measured before the engine starts)
+  CPU   AMD Ryzen 9 3900X, 12 cores
+  RAM   read 48.6 GB/s
