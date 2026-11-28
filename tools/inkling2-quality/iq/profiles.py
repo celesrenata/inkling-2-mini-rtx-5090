@@ -38,3 +38,50 @@ PROFILES = {
              "prompts": {"needle": 19, "crossfile": 120, "contradiction": 72, "retention": 16, "toolcall": 60,
                          "codeedit": 16, "kld": 4}},
 }
+
+# Items per (test, context) from plan.md. needle: prompts (8 needles each); kld: 1 stream per context; codeedit: cases.
+ITEMS = {
+    "smoke": {"needle": {32 * K: 4}, "crossfile": {32 * K: 10}, "contradiction": {32 * K: 8},
+              "toolcall": {32 * K: 8}, "codeedit": {32 * K: 6}, "kld": {32 * K: 1}},
+    "full": {"needle": {32 * K: 6, 64 * K: 6, 128 * K: 4, 256 * K: 3},
+             "crossfile": {32 * K: 40, 64 * K: 40, 128 * K: 40},
+             "contradiction": {32 * K: 24, 64 * K: 24, 128 * K: 24},
+             "retention": {32 * K: 16},
+             "toolcall": {32 * K: 30, 128 * K: 30},
+             "codeedit": {32 * K: 16, 128 * K: 8},
+             "kld": {32 * K: 1, 64 * K: 1, 128 * K: 1, 256 * K: 1}},
+}
+RUN_ORDER = ("needle", "crossfile", "contradiction", "retention", "toolcall", "codeedit", "kld")
+SMOKE_KLD_ROWS = 1024
+SMOKE_BUDGET_SECONDS = 900
+ENGINE_START_SECONDS = 30.0  # estimate per engine/server start (docs: about 5-60 s)
+MAX_CONTEXT_HEADROOM = 5120  # default --max-context = largest context + answer room (max_tokens up to 4096)
+def plan_items(profile: str, tests=None, contexts=None) -> dict:
+    """{test: {ctx: n}} for a profile, optionally restricted to tests and contexts. A context outside the profile
+    table uses the largest count of that test."""
+    table = ITEMS[profile]
+    out = {}
+    for t in RUN_ORDER:
+        if t not in table or (tests is not None and t not in tests):
+            continue
+        row = table[t]
+        if contexts is None:
+            out[t] = dict(row)
+        else:
+            out[t] = {c: row.get(c, max(row.values())) for c in contexts}
+    return out
+def estimate_seconds(plan: dict, profile: str = "smoke") -> float:
+    """Estimated wall time (an estimate from documented speeds, not a measurement)."""
+    total, starts = 0.0, 0
+    chat = [t for t in plan if t != "kld"]
+    if chat:
+        starts += 1
+    for t in chat:
+        for c, n in plan[t].items():
+            total += n * request_seconds(c)
+    if "kld" in plan:
+        starts += 1
+        rows = SMOKE_KLD_ROWS if profile == "smoke" else 3072
+        for c, n in plan["kld"].items():
+            total += n * (c / PREFILL_TOK_S + rows / DECODE_TOK_S)
+    return total + starts * ENGINE_START_SECONDS

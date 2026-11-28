@@ -84,6 +84,12 @@ def cmd_list(a) -> int:
     for name, prof in profiles.PROFILES.items():
         print(f"profile {name}: contexts {[x // 1024 for x in prof['contexts']]}K, budget {prof['budget_seconds']}, "
               f"prompts {prof['prompts']}")
+        plan = profiles.plan_items(name)
+        est = profiles.estimate_seconds(plan, name)
+        print(f"  estimated wall time per KV format: {est:.0f} s = {est / 60:.0f} min (ESTIMATE)")
+        for t, row in plan.items():
+            e = profiles.estimate_seconds({t: row}, name) - profiles.ENGINE_START_SECONDS
+            print(f"    {t:<14} " + ", ".join(f"{c // 1024}K x{n}" for c, n in row.items()) + f"  ~{e / 60:.1f} min")
     return 0
 
 
@@ -109,9 +115,14 @@ def cmd_compare(a) -> int:
     import os
 
     from . import report
+    from .tests import kld
     ra, rb = report.load_results(a.fp8_run), report.load_results(a.nvfp4_run)
     fl = report.load_results(a.floor) if a.floor else None
-    c = report.compare(ra, rb, fl)
+    try:
+        c = report.compare(ra, rb, fl, kld_fn=kld.kld_fn)
+    except report.CompareError as e:
+        print(f"compare refused: {e}", file=sys.stderr)
+        return 2
     md = report.compare_md(c)
     print(md)
     if a.out:
@@ -124,11 +135,7 @@ def cmd_compare(a) -> int:
 
 
 def cmd_run(a) -> int:
-    try:
-        from . import runner
-    except ImportError:
-        print("run: the runner is not implemented yet in this checkout (FEAT-004)", file=sys.stderr)
-        return 2
+    from . import runner
     return runner.run(a)
 
 

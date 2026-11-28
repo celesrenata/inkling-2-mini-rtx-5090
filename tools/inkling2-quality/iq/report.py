@@ -1,6 +1,7 @@
 """results.json / summary.md per run, and `compare` with the pre-registered gates G1-G4 (plan.md)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections import defaultdict
@@ -78,6 +79,10 @@ def summary_md(res: dict) -> str:
     lines = [f"# inkling2-quality run: kv={run.get('kv')} profile={run.get('profile')}", "",
              f"- seed {run.get('seed')}, max-context {run.get('max_context')}, build {run.get('build_store_path')}",
              f"- engine args: {' '.join(run.get('engine_args') or []) or '(none)'}",
+             f"- context(s): {run.get('context')}, effort {run.get('effort')}",
+             f"- argv: {' '.join(run.get('argv') or [])}",
+             f"- prompt hashes: {sum(len(v) for v in (run.get('prompt_hashes') or {}).values())}, digest "
+             + hashlib.sha256(json.dumps(run.get('prompt_hashes') or {}, sort_keys=True).encode()).hexdigest()[:16],
              f"- token counts approximate: {run.get('tokens', {}).get('approx')}",
              f"- complete: {res.get('complete')}", "", "| test | items | mean score |", "|---|---|---|"]
     for t, s in per_test_means(res).items():
@@ -88,6 +93,8 @@ def summary_md(res: dict) -> str:
         lines += ["", "| ctx | kld entry |", "|---|---|"]
         for c, v in sorted(res["kld"].items(), key=lambda kv: int(kv[0])):
             lines.append(f"| {c} | {json.dumps({k: v[k] for k in v if k != 'rows_path'})} |")
+    if run.get("profile") == "smoke":
+        lines += ["", SMOKE_TEXT]
     lines += ["", "Nothing here is a verdict; use `inkling2-quality compare` on an fp8 and an nvfp4 run.", ""]
     return "\n".join(lines)
 
@@ -196,6 +203,9 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
         for c in ctxs:
             be = b["kld"][str(c)]
             ae = (a.get("kld") or {}).get(str(c), {})
+            if be.get("status", "ok") != "ok" or ae.get("status", "ok") != "ok":
+                g4["contexts"][c] = {"capacity_refused": True}
+                continue
             r = kld_fn(c, ae, be) if kld_fn else be.get("vs_ref")
             if not r:
                 g4["contexts"][c] = {"missing": True}
@@ -211,6 +221,13 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
             if ch["mean_kld"] > G4_DEPTH_GROWTH * cl["mean_kld"]:
                 ok = False
         g4["gate"] = _gate(ok)
+        if floor is not None and kld_fn:
+            g4["noise_floor"] = {}
+            for c in ctxs:
+                fe = (floor.get("kld") or {}).get(str(c))
+                ae = (a.get("kld") or {}).get(str(c), {})
+                if fe and fe.get("status") == "ok" and ae.get("status") == "ok":
+                    g4["noise_floor"][c] = kld_fn(c, ae, fe)
     out["gates"]["G4"] = g4
 
     # validity (full profile only)
@@ -252,8 +269,17 @@ def compare_md(c: dict) -> str:
                  f"FP upper {g3['fp']['upper']:+.2f} (<= +{G3_FP_MARGIN_PP}) {g3['gate']}")
     else:
         L.append("G3 contradiction: n/a")
+    for t, r in c["tests"].items():
+        L.append(f"{t} (reported, not gated): n={r['n_items']} delta {r['delta_pp']:+.2f} pp, lower {r['lower']:+.2f}")
     g4 = c["gates"]["G4"]
-    L.append(f"G4 teacher-forced: {g4['gate']} " + json.dumps({str(k): v for k, v in g4["contexts"].items()}))
+    L.append(f"G4 teacher-forced (need mean KLD <= {G4_MAX_KLD}, top-1 >= {G4_MIN_TOP1}, KLD growth <= "
+             f"{G4_DEPTH_GROWTH}x): {g4['gate']}")
+    for k, v in g4["contexts"].items():
+        L.append(f"  ctx {k // 1024}K: " + (f"KLD {v['mean_kld']:.5f} top-1 {v['top1']:.4f}" if "mean_kld" in v else str(v)))
+    if "growth" in g4:
+        L.append(f"  KLD growth {g4['growth']:.2f}x")
+    for k, v in (g4.get("noise_floor") or {}).items():
+        L.append(f"  fp8 rerun floor ctx {k // 1024}K: KLD {v['mean_kld']:.5f} top-1 {v['top1']:.4f}")
     v = c["validity"]
     L.append(f"validity: items {v['items_in_G1']}/{v['min_items']}, fp8 below 70%: {v['fp8_below_70pct'] or 'none'}, "
              f"noise floor reported: {v['noise_floor_reported']}")
