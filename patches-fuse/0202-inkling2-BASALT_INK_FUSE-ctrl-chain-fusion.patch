@@ -1,0 +1,889 @@
+From a452a31bbe4271cd6077733482ea295474e8905c Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 08:53:45 -0800
+Subject: [PATCH] inkling2: BASALT_INK_FUSE ctrl chain fusion
+
+BASALT_INK_FUSE becomes a bit mask (1 combine v2, 2 controller chain fusion, 4 reserved). Bit 2 runs ctrl_down, ctrl_up_rows and
+ctrl_blend as one ctrl_fused_kernel (ticket-ordered dataflow roles, release/acquire counters, bounded wait ending in __trap,
+self-resetting counters) for rank 64, up to 16 rows, up to 4 streams. The down and up arithmetic is shared with the old kernels
+through device bodies; the blend runs norm_out3 (norm_out over three logical warps of the 256-thread CTA). Default off.
+inkling2_decode_fuse_parity gains a visit chain (masks 1, 2, 6, 7 against 0).
+---
+ .../basalt/models/inkling2/decode_fuse.hpp    |   7 +-
+ include/basalt/models/inkling2/kernels.hpp    |   3 +
+ .../inkling2/kernels/decode_fuse_parity.cu    | 430 +++++++++++++++++-
+ src/models/inkling2/kernels/fuse_combine.cuh  |  10 +-
+ src/models/inkling2/kernels/fuse_ctrl.cuh     | 170 +++++++
+ src/models/inkling2/kernels/glue.cu           |  53 ++-
+ src/models/inkling2/session.cpp               |   3 +
+ 7 files changed, 654 insertions(+), 22 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/fuse_ctrl.cuh
+
+diff --git a/include/basalt/models/inkling2/decode_fuse.hpp b/include/basalt/models/inkling2/decode_fuse.hpp
+index 4d83451c..586970a6 100644
+--- a/include/basalt/models/inkling2/decode_fuse.hpp
++++ b/include/basalt/models/inkling2/decode_fuse.hpp
+@@ -3,8 +3,11 @@
+ 
+ namespace basalt::models::inkling2 {
+ 
+-/// 0 (default): the decode glue kernels as before. 1: attn_combine_v2_kernel merges the slices of the MMA readers (bit-identical
+-/// to attn_combine_kernel). BASALT_INK_FUSE is read once on the host, so a CUDA graph capture sees one fixed kernel.
++/// BASALT_INK_FUSE is a bit mask, 0 (default): the decode glue kernels as before.
++constexpr int kFuseCombine = 1;   ///< attn_combine_v2_kernel merges the slices of the MMA readers (bit-identical to attn_combine_kernel)
++constexpr int kFuseCtrl = 2;      ///< controllers(): ctrl_down + ctrl_up_rows + ctrl_blend as one ctrl_fused_kernel (bit-identical; rank 64, up to 16 rows)
++constexpr int kFuseTail = 4;      ///< reserved: window-ring combine in the attention kernel's tail
++/// The mask is read once on the host (strtol, & 7, unparsable -> 0), so a CUDA graph capture sees one fixed kernel.
+ int decode_fuse_mode();
+ /// Overwrites the mode read from the environment. A CUDA graph captured earlier keeps its kernel: call before capture.
+ void decode_fuse_set_mode_for_test(int mode);
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index 5ccd23d5..680dcd34 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -323,7 +323,10 @@ struct CtrlArgs {
+     float* scratch = nullptr;
+     int rank = 0;
+     float eps = 1e-6f;
++    int tk_set = 0;   ///< 0 or 1: the counter set of the fused path (BASALT_INK_FUSE bit 2); calls that can overlap use different sets
+ };
++/// The last kCtrlCounterWords words of the scratch are the fused path's counters (2 sets of 16): zero them once at allocation.
++constexpr int kCtrlCounterWords = 2 * 16;
+ size_t ctrl_scratch_floats(int rank);
+ void controllers(const CtrlArgs& a, int streams, int rows, void* stream);
+ 
+diff --git a/src/models/inkling2/kernels/decode_fuse_parity.cu b/src/models/inkling2/kernels/decode_fuse_parity.cu
+index 15bb6dad..df2f3363 100644
+--- a/src/models/inkling2/kernels/decode_fuse_parity.cu
++++ b/src/models/inkling2/kernels/decode_fuse_parity.cu
+@@ -1,8 +1,14 @@
+-// src/models/inkling2/kernels/decode_fuse_parity.cu - BASALT_INK_FUSE=1 against =0: attention_decode's merge of the slices
+-// (attn_combine_v2_kernel against attn_combine_kernel) must give the same bits, fp32 output and q8_1 blocks, for the fp8 and
+-// NVFP4 caches, window rings and full caches, T = 1..8 rows, under CUDA graph capture, and a row alone against its row of the window.
+-// Exits 77 without a CUDA device.
++// src/models/inkling2/kernels/decode_fuse_parity.cu - BASALT_INK_FUSE masks against 0.
++// Part 1: bit 1, attention_decode's merge of the slices (attn_combine_v2_kernel against attn_combine_kernel) must give the same
++// bits, fp32 output and q8_1 blocks, for the fp8 and NVFP4 caches, window rings and full caches, T = 1..8 rows, under CUDA graph
++// capture, and a row alone against its row of the window.
++// Part 2 (visit_suite): a visit's chain of glue kernels (mix_norm, controllers x3, decode_prepare + attention, post_attn,
++// controllers x1) with random data in place of the projection GEMMs; masks 1, 2, 6 and 7 against 0 over every output and the
++// caches' and rings' bits, T = 1..8, window and full, fp8 and NVFP4, eager and as graphs replayed 8, 3, 8 rows, inside and
++// outside bk::PdlScope, under an occupancy stress, and a row alone against its row of the window.
++// Exits 77 without a CUDA device. Compiled in the build, not run on the build host.
+ #include "basalt/core/device_copy.hpp"
++#include "basalt/kernels/pdl.hpp"
+ #include "basalt/models/inkling2/decode_fuse.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include <cuda_fp16.h>
+@@ -12,6 +18,8 @@
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstring>
++#include <string>
++#include <algorithm>
+ #include <random>
+ #include <vector>
+ namespace ink = basalt::models::inkling2;
+@@ -78,8 +86,8 @@ struct Case {
+     int where = 0;          // window: the first row's position; full: the depth (row j at depth - 8 + j)
+     bool gate = true, q8 = true;
+ };
+-static bool run(const Dev& dev, const Case& c, int first, int rows, int mode, Result& res, void* stream = nullptr, bool capture_graph = false) {
+-    ink::decode_fuse_set_mode_for_test(mode);
++static bool run(const Dev& dev, const Case& c, int first, int rows, int mask, Result& res, void* stream = nullptr, bool capture_graph = false) {
++    ink::decode_fuse_set_mode_for_test(mask);
+     ink::AttnArgs a;
+     a.nvfp4 = c.nvfp4;
+     a.fp8 = !c.nvfp4;
+@@ -167,6 +175,415 @@ static bool set_positions(const Dev& dev, const Case& c) {
+     for (int j = 0; j < kRows; ++j) pos[j] = c.window ? c.where + j : c.where - 8 + j;
+     return check_cuda(basalt::core::device_copy(dev.pos, pos, sizeof(pos), cudaMemcpyHostToDevice), "positions");
+ }
++// ---- part 2: a visit's chain of glue kernels ------------------------------------------------------------------------------
++// The projection GEMMs are not part of the chain under test: random fixed rows stand in for their outputs. Rows are addressed
++// by their index in the window (row stride constant, whatever T), so a row alone is the same call over its own rows.
++namespace bk = basalt::kernels;
++constexpr int kWidthV = ink::kWidth;
++constexpr int kQ8RowBlocksV = kWidthV / 32;
++constexpr size_t kQ8RowBytesV = (size_t) kQ8RowBlocksV * 36;
++constexpr size_t kStreamStride = (size_t) kRows * kWidthV;   // floats between the streams of mix, msgs
++constexpr int kBlocksV = 2;                                    // finished blocks before the visit's layer input
++struct VDev {
++    float *blk[kBlocksV] = {}, *hid = nullptr, *query = nullptr, *ffn_query = nullptr, *norm[4] = {}, *mix = nullptr, *msgs = nullptr;
++    float *y = nullptr, *o = nullptr, *resid = nullptr, *nrm = nullptr, *taps = nullptr, *a_ring = nullptr, *k_ring = nullptr, *v_ring = nullptr;
++    float *k_conv = nullptr, *v_conv = nullptr, *q_scale = nullptr, *r_scale = nullptr, *q = nullptr, *r = nullptr, *sink = nullptr;
++    uint16_t *down[4] = {}, *up[4] = {};
++    void *xq[3] = {}, *xh = nullptr, *xo = nullptr;
++    float* scr[2] = {};   // the controllers' scratch: set 0 before the attention, set 1 after
++    size_t scr_floats = 0;
++};
++struct VCase {
++    bool nvfp4 = false, window = false, msgs = true;
++    int where = 0;
++};
++struct VRes {
++    std::vector<uint64_t> part;
++};
++static std::vector<float> normal_vec(std::mt19937& rng, size_t n, float sd) {
++    std::normal_distribution<float> d(0.f, sd);
++    std::vector<float> v(n);
++    for (float& x : v) x = d(rng);
++    return v;
++}
++static std::vector<float> uniform_vec(std::mt19937& rng, size_t n, float lo, float hi) {
++    std::uniform_real_distribution<float> d(lo, hi);
++    std::vector<float> v(n);
++    for (float& x : v) x = d(rng);
++    return v;
++}
++// BF16 weights: the top half of random fp32 values.
++static std::vector<uint16_t> bf16_vec(std::mt19937& rng, size_t n, float sd) {
++    const std::vector<float> f = normal_vec(rng, n, sd);
++    std::vector<uint16_t> v(n);
++    for (size_t i = 0; i < n; ++i) {
++        uint32_t u;
++        std::memcpy(&u, &f[i], 4);
++        v[i] = (uint16_t) (u >> 16);
++    }
++    return v;
++}
++static bool setup_visit(VDev& v) {
++    std::mt19937 rng(0x7151);
++    bool ok = true;
++    const auto up_f = [&](float** p, const std::vector<float>& h) {
++        ok = ok && check_cuda(cudaMalloc((void**) p, h.size() * 4), "allocate") &&
++             check_cuda(basalt::core::device_copy(*p, h.data(), h.size() * 4, cudaMemcpyHostToDevice), "upload");
++    };
++    const auto zero_f = [&](float** p, size_t n) {
++        ok = ok && check_cuda(cudaMalloc((void**) p, n * 4), "allocate") && check_cuda(cudaMemset(*p, 0, n * 4), "zero");
++    };
++    const size_t rw = (size_t) kRows * kWidthV;
++    for (float*& b : v.blk) up_f(&b, normal_vec(rng, rw, 1.f));
++    up_f(&v.hid, normal_vec(rng, rw, 1.f));
++    up_f(&v.query, normal_vec(rng, 3 * (size_t) kWidthV, 0.1f));
++    up_f(&v.ffn_query, normal_vec(rng, kWidthV, 0.1f));
++    for (float*& n : v.norm) up_f(&n, uniform_vec(rng, kWidthV, 0.5f, 1.5f));
++    up_f(&v.msgs, normal_vec(rng, 4 * rw, 1.f));
++    up_f(&v.y, normal_vec(rng, (size_t) kRows * ink::kProj, 0.5f));
++    up_f(&v.o, normal_vec(rng, rw, 0.5f));
++    up_f(&v.taps, normal_vec(rng, (size_t) kWidthV * ink::kConv, 0.3f));
++    up_f(&v.a_ring, normal_vec(rng, (size_t) ink::kConvRing * kWidthV, 1.f));
++    up_f(&v.k_ring, normal_vec(rng, (size_t) ink::kConvRing * 1024, 1.f));
++    up_f(&v.v_ring, normal_vec(rng, (size_t) ink::kConvRing * 1024, 1.f));
++    up_f(&v.k_conv, normal_vec(rng, 1024 * (size_t) ink::kConv, 0.3f));
++    up_f(&v.v_conv, normal_vec(rng, 1024 * (size_t) ink::kConv, 0.3f));
++    up_f(&v.q_scale, uniform_vec(rng, (size_t) ink::kHeads * ink::kHeadDim, 0.5f, 1.5f));
++    up_f(&v.r_scale, uniform_vec(rng, (size_t) ink::kHeads * ink::kRel, 0.5f, 1.5f));
++    zero_f(&v.mix, 3 * rw);
++    zero_f(&v.resid, rw);
++    zero_f(&v.nrm, rw);
++    zero_f(&v.q, (size_t) kRows * kOutput);
++    zero_f(&v.r, (size_t) kRows * ink::kHeads * ink::kRel);
++    zero_f(&v.sink, (size_t) kRows * ink::kHeads);
++    for (int i = 0; i < 4; ++i) {
++        const std::vector<uint16_t> d = bf16_vec(rng, (size_t) 64 * 2 * kWidthV, 0.02f), u = bf16_vec(rng, (size_t) 2 * kWidthV * 64, 0.05f);
++        ok = ok && check_cuda(cudaMalloc((void**) &v.down[i], d.size() * 2), "allocate") && check_cuda(cudaMalloc((void**) &v.up[i], u.size() * 2), "allocate") &&
++             check_cuda(basalt::core::device_copy(v.down[i], d.data(), d.size() * 2, cudaMemcpyHostToDevice), "upload") &&
++             check_cuda(basalt::core::device_copy(v.up[i], u.data(), u.size() * 2, cudaMemcpyHostToDevice), "upload");
++    }
++    for (void*& x : v.xq) ok = ok && check_cuda(cudaMalloc(&x, kRows * kQ8RowBytesV), "allocate");
++    ok = ok && check_cuda(cudaMalloc(&v.xh, rw * 2), "allocate") && check_cuda(cudaMalloc(&v.xo, (size_t) kRows * kQ8Blocks * kQ8BlockBytes), "allocate");
++    v.scr_floats = ink::ctrl_scratch_floats(64);
++    // the whole scratch zero once: the counters at its tail stay zero between calls (the fused kernel resets them itself)
++    for (float*& s : v.scr) zero_f(&s, v.scr_floats);
++    return ok;
++}
++// The visit's outputs are cleared before each run, the scratch's counters are not (they must be zero after every call).
++static bool clear_visit(const VDev& v) {
++    const size_t rw = (size_t) kRows * kWidthV;
++    bool ok = true;
++    for (void* x : v.xq) ok = ok && check_cuda(cudaMemset(x, 0, kRows * kQ8RowBytesV), "clear xq");
++    ok = ok && check_cuda(cudaMemset(v.mix, 0, 3 * rw * 4), "clear mix") && check_cuda(cudaMemset(v.resid, 0, rw * 4), "clear resid") &&
++         check_cuda(cudaMemset(v.nrm, 0, rw * 4), "clear nrm") && check_cuda(cudaMemset(v.xh, 0, rw * 2), "clear xh") &&
++         check_cuda(cudaMemset(v.xo, 0, (size_t) kRows * kQ8Blocks * kQ8BlockBytes), "clear xo") &&
++         check_cuda(cudaMemset(v.q, 0, (size_t) kRows * kOutput * 4), "clear q") &&
++         check_cuda(cudaMemset(v.r, 0, (size_t) kRows * ink::kHeads * ink::kRel * 4), "clear r") &&
++         check_cuda(cudaMemset(v.sink, 0, (size_t) kRows * ink::kHeads * 4), "clear sink");
++    for (float* s : v.scr) ok = ok && check_cuda(cudaMemset(s, 0, (v.scr_floats - ink::kCtrlCounterWords) * 4), "clear scratch");
++    return ok;
++}
++// The chain of one visit over rows first .. first + T - 1 of the window, on `stream`.
++static void visit_chain(const Dev& dev, const VDev& v, const VCase& c, int first, int T, void* stream, bool pdl) {
++    bk::PdlScope scope(pdl, true);
++    const size_t row = (size_t) first * kWidthV;
++    const bool full = !c.window;
++    const int n_in = full ? 3 : 1;
++    ink::MixNorm mn;
++    for (float* b : v.blk) mn.st.s[mn.st.n++] = b + row;
++    mn.st.s[mn.st.n++] = v.hid + row;
++    mn.queries = v.query;
++    if (!c.msgs) {
++        for (int j = 0; j < n_in; ++j) {
++            mn.norm[j] = v.norm[j];
++            mn.q8[j] = (char*) v.xq[j] + (size_t) first * kQ8RowBytesV;
++        }
++        ink::mix_norm(mn, n_in, T, stream);
++    } else {
++        mn.mix_out = v.mix + row;
++        mn.out_stride = (int64_t) kStreamStride;
++        ink::mix_norm(mn, n_in, T, stream);
++        ink::CtrlArgs ca;
++        for (int s = 0; s < 3; ++s) {
++            ca.dest[s] = v.mix + (full ? s : 0) * kStreamStride + row;
++            ca.msg[s] = v.msgs + s * kStreamStride + row;
++            ca.down[s] = v.down[s];
++            ca.up[s] = v.up[s];
++            ca.norm[s] = v.norm[s];
++            ca.q8[s] = (char*) v.xq[s] + (size_t) first * kQ8RowBytesV;
++        }
++        ca.scratch = v.scr[0];
++        ca.rank = 64;
++        ca.tk_set = 0;
++        ink::controllers(ca, 3, T, stream);
++    }
++    const float* yq = v.y + (size_t) first * ink::kProj;
++    ink::AttnPrep ap;
++    ap.yq = yq;
++    ap.yk = yq + ink::kProjQ;
++    ap.yv = yq + ink::kProjQ + ink::kProjKV;
++    ap.ldq = ap.ldk = ap.ldv = ink::kProj;
++    ap.pos = dev.pos + first;
++    ap.full = full;
++    ap.k_conv = v.k_conv;
++    ap.v_conv = v.v_conv;
++    ap.q_scale = v.q_scale;
++    ap.r_scale = v.r_scale;
++    ap.k_ring = v.k_ring;
++    ap.v_ring = v.v_ring;
++    ap.k_cache = c.nvfp4 && full ? dev.k4 : dev.k8;
++    ap.v_cache = c.nvfp4 && full ? dev.v4 : dev.v8;
++    ap.cap = c.window ? kRingCap : kFullCap;
++    ap.fp8 = !(c.nvfp4 && full);
++    ap.nvfp4 = c.nvfp4 && full;
++    ap.q = v.q + (size_t) first * kOutput;
++    ap.r = v.r + (size_t) first * ink::kHeads * ink::kRel;
++    ap.sink = v.sink + (size_t) first * ink::kHeads;
++    ink::AttnArgs aa;
++    aa.q = ap.q;
++    aa.r = ap.r;
++    aa.sink = ap.sink;
++    aa.rel_table = dev.table;
++    aa.pos = dev.pos + first;
++    aa.k_cache = ap.k_cache;
++    aa.v_cache = ap.v_cache;
++    aa.cap = ap.cap;
++    aa.fp8 = ap.fp8;
++    aa.nvfp4 = ap.nvfp4;
++    aa.window = c.window ? ink::kExtent : 0;
++    aa.gate = yq + ink::kOffGate;
++    aa.gate_ld = ink::kProj;
++    aa.q8 = (char*) v.xo + (size_t) first * kQ8Blocks * kQ8BlockBytes;
++    const int pos_first = c.window ? c.where + first : c.where - 8 + first;
++    aa.min_full_keys = c.window ? 0 : pos_first + 1;
++    const int64_t keys = c.window ? ink::kExtent : pos_first + T;
++    ink::attention_window(ap, aa, T, keys, dev.scratch, stream);
++    ink::PostAttn pa;
++    pa.o = v.o + row;
++    pa.pos = dev.pos + first;
++    pa.taps = v.taps;
++    pa.ring = v.a_ring;
++    pa.hid = v.hid + row;
++    pa.boundary = false;
++    pa.resid = v.resid + row;
++    for (float* b : v.blk) pa.blocks[pa.n_blocks++] = b + row;
++    pa.query = v.ffn_query;
++    pa.norm = v.norm[3];
++    pa.xh = (uint16_t*) v.xh + row;
++    pa.xh_bf16 = c.nvfp4;   // both experts' input types
++    pa.norm_out = v.nrm + row;
++    if (c.msgs) pa.mix_out = v.mix + row;
++    ink::post_attn(pa, T, stream);
++    if (c.msgs) {
++        ink::CtrlArgs ca;
++        ca.dest[0] = v.mix + row;
++        ca.msg[0] = v.msgs + 3 * kStreamStride + row;
++        ca.down[0] = v.down[3];
++        ca.up[0] = v.up[3];
++        ca.norm[0] = v.norm[3];
++        ca.xh = pa.xh;
++        ca.xh_bf16 = pa.xh_bf16;
++        ca.norm_out = pa.norm_out;
++        ca.scratch = v.scr[1];
++        ca.rank = 64;
++        ca.tk_set = 1;
++        ink::controllers(ca, 1, T, stream);
++    }
++}
++// Appends the hash of one buffer's rows g0 .. g0 + n - 1 (`at(g)` the row's address, `bytes` its size) as a part.
++template <class At>
++static void row_part(std::vector<uint64_t>& out, int g0, int n, size_t bytes, At at) {
++    uint64_t h = 1469598103934665603ull;
++    std::vector<uint8_t> host(bytes);
++    for (int g = g0; g < g0 + n; ++g) {
++        cudaMemcpy(host.data(), at(g), bytes, cudaMemcpyDeviceToHost);
++        h = fnv1a(host.data(), bytes, h);
++    }
++    out.push_back(h);
++}
++// Every output of the visit for the window rows g0 .. g0 + n - 1 of a call that covered rows first .. first + T - 1: the
++// Q8_1 rows, the mixes, the controllers' hidden rows and blended rows, the attention's q, r, sink, its output, the K and V
++// cells written, the residual, the experts' input rows and the normed rows; with `rings` also the three convolution rings.
++static VRes hash_visit(const Dev& dev, const VDev& v, const VCase& c, int first, int g0, int n, bool rings) {
++    VRes res;
++    auto& o = res.part;
++    const bool full = !c.window;
++    for (int j = 0; j < 3; ++j) row_part(o, g0, n, kQ8RowBytesV, [&](int g) { return (char*) v.xq[j] + (size_t) g * kQ8RowBytesV; });
++    for (int j = 0; j < 3; ++j) row_part(o, g0, n, kWidthV * 4, [&](int g) { return v.mix + j * kStreamStride + (size_t) g * kWidthV; });
++    for (int k = 0; k < 2; ++k)
++        for (int s = 0; s < 3; ++s) {
++            const int l_off = first;   // the call's row l is window row first + l
++            row_part(o, g0, n, 64 * 4, [&](int g) { return v.scr[k] + ((size_t) s * ink::kBatchRows + (g - l_off)) * 64; });
++            row_part(o, g0, n, kWidthV * 4, [&](int g) {
++                return v.scr[k] + (size_t) ink::kMaxStreams * ink::kBatchRows * 64 + ((size_t) s * ink::kBatchRows + (g - l_off)) * kWidthV;
++            });
++        }
++    row_part(o, g0, n, kWidthV * 4, [&](int g) { return v.nrm + (size_t) g * kWidthV; });
++    row_part(o, g0, n, kWidthV * 2, [&](int g) { return (uint16_t*) v.xh + (size_t) g * kWidthV; });
++    row_part(o, g0, n, kWidthV * 4, [&](int g) { return v.resid + (size_t) g * kWidthV; });
++    row_part(o, g0, n, kOutput * 4, [&](int g) { return v.q + (size_t) g * kOutput; });
++    row_part(o, g0, n, ink::kHeads * ink::kRel * 4, [&](int g) { return v.r + (size_t) g * ink::kHeads * ink::kRel; });
++    row_part(o, g0, n, ink::kHeads * 4, [&](int g) { return v.sink + (size_t) g * ink::kHeads; });
++    row_part(o, g0, n, kQ8Blocks * kQ8BlockBytes, [&](int g) { return (char*) v.xo + (size_t) g * kQ8Blocks * kQ8BlockBytes; });
++    const bool nv = c.nvfp4 && full;
++    const size_t cell = nv ? kCellNvfp4 : kCellFp8;
++    const int64_t cap = c.window ? kRingCap : kFullCap;
++    const auto cell_at = [&](const uint8_t* base, int g) {
++        const int pos = c.window ? c.where + g : c.where - 8 + g;
++        return base + (size_t) (pos % cap) * cell;
++    };
++    row_part(o, g0, n, cell, [&](int g) { return cell_at(nv ? dev.k4 : dev.k8, g); });
++    row_part(o, g0, n, cell, [&](int g) { return cell_at(nv ? dev.v4 : dev.v8, g); });
++    if (rings) {
++        row_part(o, 0, 1, (size_t) ink::kConvRing * 1024 * 4, [&](int) { return v.k_ring; });
++        row_part(o, 0, 1, (size_t) ink::kConvRing * 1024 * 4, [&](int) { return v.v_ring; });
++        row_part(o, 0, 1, (size_t) ink::kConvRing * kWidthV * 4, [&](int) { return v.a_ring; });
++    }
++    return res;
++}
++static bool pos_for(const Dev& dev, const VCase& c) {
++    Case k;
++    k.window = c.window;
++    k.where = c.where;
++    return set_positions(dev, k);
++}
++enum class How { Eager, Stress, Graph };
++__global__ void busy_kernel(int polls) {
++    extern __shared__ char hold[];
++    if (threadIdx.x == 0) hold[0] = 1;
++    for (int i = 0; i < polls; ++i) __nanosleep(1000);
++}
++// One run of the chain for T rows at `mask`: eager, eager beside a kernel that holds most of the SMs (~200 us), or as two graphs
++// (T = 8 and 3) launched 8, 3, 8 rows (the last 8 is what is hashed).
++static bool run_visit(const Dev& dev, const VDev& v, const VCase& c, int T, int mask, bool pdl, How how, cudaStream_t side, cudaStream_t busy,
++                      VRes& res, bool rings = true) {
++    ink::decode_fuse_set_mode_for_test(mask);
++    if (!pos_for(dev, c) || !clear_visit(v) || !check_cuda(cudaDeviceSynchronize(), "visit sync")) return false;
++    bool ok = true;
++    if (how == How::Graph) {
++        cudaGraph_t g[2] = {};
++        cudaGraphExec_t e[2] = {};
++        const int rows[2] = {T, 3};
++        for (int i = 0; i < 2 && ok; ++i) {
++            ok = check_cuda(cudaStreamBeginCapture(side, cudaStreamCaptureModeThreadLocal), "begin capture");
++            visit_chain(dev, v, c, 0, rows[i], side, pdl);
++            ok = check_cuda(cudaStreamEndCapture(side, &g[i]), "end capture") && ok && check_cuda(cudaGraphInstantiate(&e[i], g[i], 0), "instantiate");
++        }
++        // 8 rows, 3, 8: the counters of the controllers' sets are reused by the grids of different sizes
++        ok = ok && check_cuda(cudaGraphLaunch(e[0], side), "replay 1") && check_cuda(cudaGraphLaunch(e[1], side), "replay 2") &&
++             check_cuda(cudaGraphLaunch(e[0], side), "replay 3");
++        ok = ok && check_cuda(cudaStreamSynchronize(side), "graph sync");
++        for (int i = 0; i < 2; ++i) {
++            if (e[i]) cudaGraphExecDestroy(e[i]);
++            if (g[i]) cudaGraphDestroy(g[i]);
++        }
++    } else {
++        if (how == How::Stress) {
++            int dev_id = 0, sms = 0, optin = 0;
++            cudaGetDevice(&dev_id);
++            cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev_id);
++            cudaDeviceGetAttribute(&optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev_id);
++            const int smem = optin > 96 * 1024 ? 96 * 1024 : optin;
++            cudaFuncSetAttribute(busy_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, smem);
++            busy_kernel<<<std::max(1, sms - 2), 1024, smem, busy>>>(200);   // one CTA a SM, ~200 us
++        }
++        visit_chain(dev, v, c, 0, T, side, pdl);
++        ok = check_cuda(cudaStreamSynchronize(side), "visit sync") && check_cuda(cudaStreamSynchronize(busy), "busy sync");
++    }
++    ok = ok && check_cuda(cudaGetLastError(), "visit chain");
++    if (!ok) return false;
++    res = hash_visit(dev, v, c, 0, 0, T, rings);
++    return true;
++}
++static bool visit_suite(const Dev& dev, cudaStream_t side) {
++    VDev v;
++    cudaStream_t busy = nullptr;
++    if (!setup_visit(v) || !check_cuda(cudaStreamCreateWithFlags(&busy, cudaStreamNonBlocking), "stream")) return false;
++    bool all_ok = true;
++    const auto name = [](const VCase& c) { return std::string(c.nvfp4 ? "nvfp4" : "fp8") + (c.window ? "/window" : "/full") + (c.msgs ? "/msgs" : "/plain"); };
++    const auto compare = [&](const VCase& c, int T, const VRes& base, const VRes& got, int mask, bool pdl, const char* how) {
++        size_t bad = base.part.size();
++        for (size_t i = 0; i < base.part.size() && i < got.part.size(); ++i)
++            if (base.part[i] != got.part[i]) { bad = i; break; }
++        const bool eq = bad == base.part.size() && base.part.size() == got.part.size();
++        if (!eq) {
++            std::printf("decode fuse parity: FAIL visit %s depth=%d T=%d mask=%d pdl=%d %s: first differing part %zu of %zu\n", name(c).c_str(), c.where, T, mask,
++                        pdl ? 1 : 0, how, bad, base.part.size());
++            all_ok = false;
++        }
++        return eq;
++    };
++    const auto case_set = [&](const VCase& c, int T, bool graphs) {
++        VRes base;
++        if (!run_visit(dev, v, c, T, 0, false, How::Eager, side, busy, base)) { all_ok = false; return; }
++        bool all_eq = true;
++        for (const int mask : {1, 2, 6, 7})
++            for (const bool pdl : {false, true}) {
++                VRes got;
++                if (!run_visit(dev, v, c, T, mask, pdl, How::Eager, side, busy, got)) { all_ok = false; return; }
++                all_eq = compare(c, T, base, got, mask, pdl, "eager") && all_eq;
++                if (graphs) {
++                    VRes g;
++                    if (T == 8 && !run_visit(dev, v, c, 8, mask, pdl, How::Graph, side, busy, g)) { all_ok = false; return; }
++                    if (T == 8) all_eq = compare(c, T, base, g, mask, pdl, "graph 8,3,8") && all_eq;
++                }
++            }
++        if (T == 8)
++            for (const int mask : {2, 7}) {   // the controllers' grid against the card's free SMs
++                VRes got;
++                if (!run_visit(dev, v, c, T, mask, true, How::Stress, side, busy, got)) { all_ok = false; return; }
++                all_eq = compare(c, T, base, got, mask, true, "stress") && all_eq;
++            }
++        std::printf("decode fuse parity: visit %s depth=%d T=%d masks 1,2,6,7 %s mask 0\n", name(c).c_str(), c.where, T, all_eq ? "equal" : "DIFFER from");
++    };
++    const auto invariance = [&](const VCase& c) {
++        // each row alone against its row of the window, both at mask 7 (the rows' outputs, not the rings)
++        VRes win;
++        if (!run_visit(dev, v, c, 8, 7, false, How::Eager, side, busy, win, false)) { all_ok = false; return; }
++        for (int j = 0; j < 8; ++j) {
++            ink::decode_fuse_set_mode_for_test(7);
++            if (!pos_for(dev, c) || !clear_visit(v) || !check_cuda(cudaDeviceSynchronize(), "row clear sync")) { all_ok = false; return; }
++            visit_chain(dev, v, c, j, 1, side, false);
++            if (!check_cuda(cudaStreamSynchronize(side), "row sync")) { all_ok = false; return; }
++            const VRes one = hash_visit(dev, v, c, j, j, 1, false);
++            // the window's own row j: hashed from a window run's state, so rerun the window to restore it
++            if (!run_visit(dev, v, c, 8, 7, false, How::Eager, side, busy, win, false)) { all_ok = false; return; }
++            const VRes same = hash_visit(dev, v, c, 0, j, 1, false);
++            if (!compare(c, 1, same, one, 7, false, "row alone")) std::printf("decode fuse parity: row %d\n", j);
++        }
++        std::printf("decode fuse parity: visit row invariance %s depth=%d checked\n", name(c).c_str(), c.where);
++    };
++    for (const bool msgs : {true, false})
++        for (const int p : {10, 64, 1100, 5000, 40000})
++            for (int T = 1; T <= 8; ++T) {
++                if (!msgs && T != 8) continue;
++                VCase c;
++                c.window = true;
++                c.msgs = msgs;
++                c.where = p;
++                case_set(c, T, true);
++            }
++    for (const bool msgs : {true, false})
++        for (const bool nvfp4 : {false, true})
++            for (const int depth : {63, 64, 1024, 4096, 32768})
++                for (int T = 1; T <= 8; ++T) {
++                    if (!msgs && T != 8) continue;
++                    VCase c;
++                    c.nvfp4 = nvfp4;
++                    c.msgs = msgs;
++                    c.where = depth;
++                    case_set(c, T, true);
++                }
++    for (const bool window : {true, false}) {
++        VCase c;
++        c.window = window;
++        c.where = window ? 1100 : 4096;
++        invariance(c);
++    }
++    cudaStreamDestroy(busy);
++    ink::decode_fuse_set_mode_for_test(0);
++    return all_ok;
++}
+ int main() {
+     int devices = 0;
+     if (cudaGetDeviceCount(&devices) != cudaSuccess || devices == 0) {
+@@ -245,6 +662,7 @@ int main() {
+         c.q8 = false;
+         matrix_case(c, 8, false, false);
+     }
++    all_ok = visit_suite(dev, side) && all_ok;
+     cudaStreamDestroy(side);
+     ink::decode_fuse_set_mode_for_test(0);
+     std::printf("decode fuse parity: %s\n", all_ok ? "ok" : "FAILED");
+diff --git a/src/models/inkling2/kernels/fuse_combine.cuh b/src/models/inkling2/kernels/fuse_combine.cuh
+index b7c80f13..a9b5f494 100644
+--- a/src/models/inkling2/kernels/fuse_combine.cuh
++++ b/src/models/inkling2/kernels/fuse_combine.cuh
+@@ -10,12 +10,14 @@
+ // The switch has external linkage (decode_fuse.hpp), so it leaves the anonymous namespace; both namespaces reopen after it.
+ #include "basalt/models/inkling2/decode_fuse.hpp"
+ #include <cstdlib>
+-#include <cstring>
+ namespace basalt::models::inkling2 {
+ static int& decode_fuse_mode_storage() {
+     static int mode = [] {
+         const char* v = std::getenv("BASALT_INK_FUSE");
+-        return (v != nullptr && std::strcmp(v, "1") == 0) ? 1 : 0;
++        if (v == nullptr || *v == '\0') return 0;
++        char* end = nullptr;
++        const long m = std::strtol(v, &end, 10);
++        return (*end == '\0' && m >= 0) ? (int) (m & (kFuseCombine | kFuseCtrl | kFuseTail)) : 0;
+     }();
+     return mode;
+ }
+@@ -92,10 +94,10 @@ __global__ void __launch_bounds__(128) attn_combine_v2_kernel(AttnArgs a, int z,
+         if (lane == 0) b.ds = bk::q8_1_ds(dq, sum);
+     }
+ }
+-// The combine launch of launch_attention_decode: v2 for the MMA readers when BASALT_INK_FUSE=1, else attn_combine_kernel.
++// The combine launch of launch_attention_decode: v2 for the MMA readers when BASALT_INK_FUSE has bit 1, else attn_combine_kernel.
+ static void launch_combine(const AttnArgs& a, int rows, int z, int mma_z_or_0, const float* part_ml, const float* part_acc,
+                            float* out, cudaStream_t s) {
+-    if (decode_fuse_mode() == 1 && mma_z_or_0 > 0)
++    if ((decode_fuse_mode() & kFuseCombine) && mma_z_or_0 > 0)
+         bk::launch_pdl(attn_combine_v2_kernel, dim3((unsigned) rows, kHeads), dim3(128), 0, s, a, z, mma_z_or_0, part_ml, part_acc, out);
+     else
+         bk::launch_pdl(attn_combine_kernel, dim3((unsigned) rows, kHeads * (kHeadDim / 32)), dim3(32), 0, s, a, z, mma_z_or_0, part_ml, part_acc, out);
+diff --git a/src/models/inkling2/kernels/fuse_ctrl.cuh b/src/models/inkling2/kernels/fuse_ctrl.cuh
+new file mode 100644
+index 00000000..ab9b5c9b
+--- /dev/null
++++ b/src/models/inkling2/kernels/fuse_ctrl.cuh
+@@ -0,0 +1,170 @@
++// src/models/inkling2/kernels/fuse_ctrl.cuh - BASALT_INK_FUSE bit 2: the loop controllers' three kernels (down, up, blend) as
++// one launch, ctrl_fused_kernel. Included by glue.cu inside its anonymous namespace, right after ctrl_blend_kernel; never
++// compiled alone.
++//
++// The three stages keep their arithmetic: down and up run ctrl_down_body and ctrl_up_rows_body, the bodies of
++// ctrl_down_kernel and ctrl_up_rows_kernel, and the blend stage is norm_out3, norm_out over three logical warps of
++// the CTA's 8 (the blend kernel's 768 threads are 24 warps): the same sums in the same order, the same q8_store3. The stages are
++// dataflow roles of one grid, not three grids: a CTA draws a ticket from a counter before it reads anything, and the ticket
++// is its role, down CTAs first, then up, then blend. A role waits only for roles with smaller tickets, which have drawn
++// theirs and so hold an SM or have finished: it cannot wait for a CTA that has no SM, whatever the grid's size against the
++// card's. The producers' hand-offs are release increments of a counter (after __threadfence and __syncthreads), the
++// consumers acquire it with thread 0 and a __syncthreads. A wait gives up after kSpinPolls polls with __trap().
++//
++// Counters (one set of 16 words per call kind, CtrlArgs::tk_set; the tail of the scratch, zero at allocation):
++//   [0] ticket, [1] finished CTAs, [2 + s] down CTAs of stream s done, [6 + s] up CTAs of stream s done.
++// The last CTA to finish zeroes the set, so the next call starts clean. Two calls that can overlap (PDL: the next kernel
++// starts while this one still runs) must use different sets: the ticket draw is before pdl_wait, and the last CTA's reset
++// would erase a draw of the next call of the same set. The post-attention call uses set 1, the pre-attention call set 0;
++// any other call of one set follows at least a dozen kernels that each wait for the one before.
++constexpr unsigned kFuseCtrlThreads = 256;
++constexpr int kFuseCtrlLw = kThreads / kFuseCtrlThreads;   // 3: logical blend threads a CTA thread stands for
++static_assert(kThreads % kFuseCtrlThreads == 0 && kFuseCtrlThreads % 32 == 0, "a blend row is whole passes of the CTA");
++constexpr unsigned kSpinPolls = 1u << 22;
++// The scratch before the counters: ctrl_scratch_floats(rank) less kCtrlCounterWords.
++__host__ __device__ constexpr size_t ctrl_scratch_base(int rank) {
++    return (size_t) kMaxStreams * kBatchRows * ((size_t) rank + 2 * kWidth);
++}
++__device__ __forceinline__ unsigned ld_acquire_gpu(const unsigned* p) {
++    unsigned v;
++    asm volatile("ld.acquire.gpu.global.u32 %0, [%1];" : "=r"(v) : "l"(p) : "memory");
++    return v;
++}
++__device__ __forceinline__ void red_release_gpu(unsigned* p) {
++    asm volatile("red.release.gpu.global.add.u32 [%0], %1;" ::"l"(p), "r"(1u) : "memory");
++}
++// After a role's last store: every writing thread's stores before thread 0's increment.
++__device__ __forceinline__ void publish(unsigned* counter) {
++    __threadfence();
++    __syncthreads();
++    if (threadIdx.x == 0) red_release_gpu(counter);
++}
++// Thread 0 polls until the counter reaches `want`, the CTA follows it (and fences, so every thread's loads that follow
++// are after the producers' stores).
++__device__ __forceinline__ void await(const unsigned* counter, unsigned want) {
++    if (threadIdx.x == 0) {
++        unsigned polls = 0;
++        while (ld_acquire_gpu(counter) != want) {
++            if (++polls > kSpinPolls) __trap();
++            __nanosleep(64);
++        }
++    }
++    __syncthreads();
++    __threadfence();
++}
++struct WaitHook {
++    const unsigned* counter;
++    unsigned want;
++    __device__ __forceinline__ void operator()() const { await(counter, want); }
++};
++// load_row for the CTA's three logical threads: x[m][j] is value j of logical thread threadIdx.x + kFuseCtrlThreads m.
++__device__ __forceinline__ void load_row3(const float* p, float (&x)[kFuseCtrlLw][kPer]) {
++#pragma unroll
++    for (int m = 0; m < kFuseCtrlLw; ++m)
++#pragma unroll
++        for (int j = 0; j < kPer; ++j) x[m][j] = p[threadIdx.x + kFuseCtrlThreads * m + j * kThreads];
++}
++// norm_out of ctrl_blend_kernel for a CTA of kFuseCtrlThreads threads: logical thread L = threadIdx.x + 256 m holds the
++// values L + 768 j, logical warp lw = warp + 8 m, the same lane. Each logical warp's sum of squares by norm_out's chain
++// (fmaf over j, warp_sum), the 24 sums added in logical-warp order by thread 0, the same quotient, rsqrtf, products and
++// stores. The kernel's last use of `red` (kWarpsB + 1 floats).
++__device__ __forceinline__ void norm_out3(const float (&x)[kFuseCtrlLw][kPer], const float (&w)[kFuseCtrlLw][kPer], float eps, void* q8,
++                                          void* xh, bool bf16, float* f32, int r, float* red) {
++    const int wp = threadIdx.x >> 5, lane = threadIdx.x & 31;
++#pragma unroll
++    for (int m = 0; m < kFuseCtrlLw; ++m) {
++        float ss = 0.f;
++#pragma unroll
++        for (int j = 0; j < kPer; ++j) ss = fmaf(x[m][j], x[m][j], ss);
++        ss = warp_sum(ss);
++        if (lane == 0) red[wp + (kFuseCtrlThreads / 32) * m] = ss;
++    }
++    __syncthreads();
++    if (threadIdx.x == 0) {
++        float s = 0.f;
++#pragma unroll
++        for (int j = 0; j < kWarpsB; ++j) s += red[j];
++        red[kWarpsB] = s;
++    }
++    __syncthreads();
++    const float inv = rsqrtf(red[kWarpsB] / (float) kWidth + eps);
++#pragma unroll
++    for (int m = 0; m < kFuseCtrlLw; ++m) {
++        float y[kPer];
++        const int L = threadIdx.x + kFuseCtrlThreads * m;
++#pragma unroll
++        for (int j = 0; j < kPer; ++j) {
++            y[j] = x[m][j] * inv * w[m][j];
++            if (f32) f32[(size_t) r * kWidth + L + j * kThreads] = y[j];
++        }
++        if (xh) {
++#pragma unroll
++            for (int j = 0; j < kPer; ++j) {
++                const size_t at = (size_t) r * kWidth + bk::xt::xh_pos(L + j * kThreads);
++                if (bf16) static_cast<uint16_t*>(xh)[at] = __bfloat16_as_ushort(__float2bfloat16_rn(y[j]));
++                else static_cast<uint16_t*>(xh)[at] = __half_as_ushort(__float2half_rn(y[j]));
++            }
++        } else {
++            q8_store3(y, reinterpret_cast<Q81*>(q8) + (size_t) r * (kWidth / 32), wp + (kFuseCtrlThreads / 32) * m, lane);
++        }
++    }
++}
++// ctrl_blend_kernel's block (row r, stream s) on the CTA of 256 threads: the norm's weights before pdl_wait, the blended
++// row after the hook.
++template <class Hook>
++__device__ __forceinline__ void ctrl_blend_body(const CtrlArgs& a, int r, int s, const Hook& hook) {
++    float nw[kFuseCtrlLw][kPer];
++    load_row3(a.norm[s], nw);
++    bk::pdl_wait();
++    bk::pdl_launch_dependents();
++    hook();
++    __shared__ float red[kWarpsB + 1];
++    const float* yb = a.scratch + (size_t) kMaxStreams * kBatchRows * a.rank + ((size_t) s * kBatchRows + r) * kWidth;
++    float y[kFuseCtrlLw][kPer];
++    load_row3(yb, y);
++    norm_out3(y, nw, a.eps, a.q8[s], s == 0 ? a.xh : nullptr, a.xh_bf16, s == 0 ? a.norm_out : nullptr, r, red);
++}
++// One grid of G = streams (kNd + kWidth / 32 + rows) CTAs, rank 64, up to kDecodeRows rows, <= kMaxStreams streams: the
++// roles, in ticket order, are the down CTAs (stream-major), the up CTAs, the blend CTAs (stream-major, then row).
++template <int O, int RMAX>
++__global__ void __launch_bounds__(kFuseCtrlThreads) ctrl_fused_kernel(CtrlArgs a, int rows, int streams) {
++    constexpr int kNd = 64 / O, kNu = kWidth / 32;
++    static_assert(64 % O == 0, "the outputs split into whole CTAs");
++    unsigned* const tk = reinterpret_cast<unsigned*>(a.scratch + ctrl_scratch_base(64)) + 16 * a.tk_set;
++    __shared__ unsigned s_ticket;
++    if (threadIdx.x == 0) s_ticket = atomicAdd(&tk[0], 1u);
++    __syncthreads();
++    const int t = (int) s_ticket;
++    const int n_down = streams * kNd, n_up = streams * kNu;
++    if (t < n_down) {
++        const int s = t / kNd;
++        ctrl_down_body<O, RMAX>(a, rows, (unsigned) (t % kNd), (unsigned) s, 0u, NoHook{});
++        publish(&tk[2 + s]);
++    } else if (t < n_down + n_up) {
++        const int u = t - n_down, s = u / kNu;
++        ctrl_up_rows_body<64>(a, rows, (unsigned) (u % kNu), (unsigned) s, 0u, WaitHook{&tk[2 + s], (unsigned) kNd});
++        publish(&tk[6 + s]);
++    } else {
++        const int b = t - n_down - n_up, s = b / rows;
++        ctrl_blend_body(a, b % rows, s, WaitHook{&tk[6 + s], (unsigned) kNu});
++    }
++    __syncthreads();
++    if (threadIdx.x == 0 && atomicAdd(&tk[1], 1u) == gridDim.x - 1) {   // the last CTA: the next call starts from zero
++        for (int i = 0; i < 16; ++i) tk[i] = 0u;
++        __threadfence();
++    }
++}
++// The fused launch of controllers(): ctrl_down_kernel's <O, RMAX> choice by rows (rows 1..kDecodeRows).
++template <int O, int RMAX>
++void launch_ctrl_fused(const CtrlArgs& a, int streams, int rows, cudaStream_t s) {
++    const unsigned g = (unsigned) (streams * (64 / O + kWidth / 32 + rows));
++    bk::launch_pdl(ctrl_fused_kernel<O, RMAX>, dim3(g), dim3(kFuseCtrlThreads), 0, s, a, rows, streams);
++}
++void controllers_fused(const CtrlArgs& a, int streams, int rows, cudaStream_t s) {
++    if (a.tk_set < 0 || a.tk_set > 1) throw std::runtime_error("inkling2 controllers: tk_set");
++    if (rows >= 9) launch_ctrl_fused<2, kDecodeRows>(a, streams, rows, s);
++    else if (rows >= 5) launch_ctrl_fused<2, 8>(a, streams, rows, s);
++    else if (rows >= 3) launch_ctrl_fused<4, 4>(a, streams, rows, s);
++    else launch_ctrl_fused<1, 2>(a, streams, rows, s);
++    check("controllers/fused");
++}
+diff --git a/src/models/inkling2/kernels/glue.cu b/src/models/inkling2/kernels/glue.cu
+index f76e3062..cfff6ea6 100644
+--- a/src/models/inkling2/kernels/glue.cu
++++ b/src/models/inkling2/kernels/glue.cu
+@@ -11,6 +11,7 @@
+ #include "basalt/kernels/expert_rows.hpp"
+ #include "basalt/kernels/pdl.hpp"
+ #include "basalt/kernels/q8_1_finite.hpp"
++#include "basalt/models/inkling2/decode_fuse.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include "prep.cuh"
+ 
+@@ -308,12 +309,27 @@ constexpr int kSlice = 2 * kWidth / kDownWarps;   // 576 inputs a warp
+ static_assert(kWidth % (kSlice / 2) == 0 && kSlice % 64 == 0, "a slice is whole pairs of every lane, inside one half");
+ // RMAX: the rows a launch takes at most (2, 4 or kDecodeRows). A lane loads all of its input pairs of up to 4 rows before
+ // their first sum; 8 rows take two such passes (registers).
+-template<int O, int RMAX>
+-__global__ void __launch_bounds__(kDownWarps * 32) ctrl_down_kernel(CtrlArgs a, int rows_all) {
++// The kernels' bodies (ctrl_down_body, ctrl_up_rows_body) are device functions of the block's index (bx, by, bz), so the
++// fused kernel (fuse_ctrl.cuh) runs the same arithmetic as the kernels: no copy of it. `hook` is called right after the
++// body's pdl_wait and pdl_launch_dependents, before the first read of anything another block of the fused kernel writes;
++// the kernels' hook is empty.
++struct NoHook {
++    __device__ __forceinline__ void operator()() const {}
++};
++// The ranges nvcc knows of threadIdx and blockIdx in a __global__ function (its __launch_bounds__, the grid's limits) but
++// not of a device function's arguments: with them the kernels' wrappers compile to their former registers and code.
++#define BODY_RANGES(threads)                     \
++    __builtin_assume(threadIdx.x < (threads));   \
++    __builtin_assume(bx < 2147483647u);          \
++    __builtin_assume(by < 65535u);               \
++    __builtin_assume(bz < 65535u)
++template<int O, int RMAX, class Hook>
++__device__ __forceinline__ void ctrl_down_body(const CtrlArgs& a, int rows_all, unsigned bx, unsigned by, unsigned bz, const Hook& hook) {
++    BODY_RANGES(kDownWarps * 32);
+     __shared__ float part[kDownWarps][O][RMAX][2];
+-    const int r0 = (int) blockIdx.z * RMAX;
++    const int r0 = (int) bz * RMAX;
+     const int rows = min(RMAX, rows_all - r0);
+-    const int o0 = blockIdx.x * O, s = blockIdx.y, w = threadIdx.x >> 5, lane = threadIdx.x & 31;
++    const int o0 = bx * O, s = by, w = threadIdx.x >> 5, lane = threadIdx.x & 31;
+     const bool second = w >= kDownWarps / 2;
+     const int c0 = (w % (kDownWarps / 2)) * kSlice;   // the slice's first channel in its half
+     const float* in = (second ? a.msg[s] : a.dest[s]) + (size_t) r0 * kWidth;
+@@ -334,6 +350,7 @@ __global__ void __launch_bounds__(kDownWarps * 32) ctrl_down_kernel(CtrlArgs a,
+             for (int j = 0; j < O; ++j) wu[it][b][j] = wr[(size_t) j * kWidth + lane + 32 * (it * kIn + b)];   // output o0 + j: 2 kWidth bf16, kWidth words
+     bk::pdl_wait();
+     bk::pdl_launch_dependents();
++    hook();
+     float dot[O][RMAX], sq[RMAX];
+ #pragma unroll
+     for (int t = 0; t < RMAX; ++t) {
+@@ -400,6 +417,10 @@ __global__ void __launch_bounds__(kDownWarps * 32) ctrl_down_kernel(CtrlArgs a,
+             dd * rsqrtf(sd / (float) kWidth + 1e-6f) + dm * rsqrtf(sm / (float) kWidth + 1e-6f);
+     }
+ }
++template<int O, int RMAX>
++__global__ void __launch_bounds__(kDownWarps * 32) ctrl_down_kernel(CtrlArgs a, int rows_all) {
++    ctrl_down_body<O, RMAX>(a, rows_all, blockIdx.x, blockIdx.y, blockIdx.z, NoHook{});
++}
+ 
+ // One level of warp_sum's butterfly (mask M) over a lane's L values, keeping half: the lane with bit M set keeps the upper
+ // half, its partner the lower, each adding the other's copy (a + b is b + a: warp_sum's bits for every value it keeps).
+@@ -646,15 +667,16 @@ __global__ void __launch_bounds__(256) ctrl_up_kernel(CtrlArgs a, int rows_all)
+ // forms that row's gate and filter for 2 of the block's 16 rows whole: the 8 parts' chains ctrl_up_kernel's eight lanes
+ // form (part p: weights p rank / 8 .. in order), added in its butterfly's tree (a + b is b + a), so the same bits
+ // without shuffles; warp w takes rows 2 w and 2 w + 1, lane l output row 32 blockIdx.x + l.
+-template <int RANK>
+-__global__ void __launch_bounds__(256) ctrl_up_rows_kernel(CtrlArgs a, int rows_all) {
++template <int RANK, class Hook>
++__device__ __forceinline__ void ctrl_up_rows_body(const CtrlArgs& a, int rows_all, unsigned bx, unsigned by, unsigned bz, const Hook& hook) {
++    BODY_RANGES(256);
+     constexpr int kParts = 8, kPer = RANK / kParts, kT = 2, kWords = RANK / 2;
+     static_assert(RANK % 16 == 0 && kT * 8 == kDecodeRows, "parts of whole words; 8 warps of kT rows");
+     __shared__ __align__(16) float hs[kDecodeRows][RANK];
+-    const int r0 = (int) blockIdx.z * kDecodeRows;
++    const int r0 = (int) bz * kDecodeRows;
+     const int rows = min(kDecodeRows, rows_all - r0);
+-    const int s = blockIdx.y;
+-    const int row = blockIdx.x * 32 + (threadIdx.x & 31), t0 = (threadIdx.x >> 5) * kT;
++    const int s = by;
++    const int row = bx * 32 + (threadIdx.x & 31), t0 = (threadIdx.x >> 5) * kT;
+     uint32_t ug[kWords], uf[kWords];
+     {
+         const uint4* pg = reinterpret_cast<const uint4*>(a.up[s] + (size_t) row * RANK);
+@@ -668,6 +690,7 @@ __global__ void __launch_bounds__(256) ctrl_up_rows_kernel(CtrlArgs a, int rows_
+     }
+     bk::pdl_wait();
+     bk::pdl_launch_dependents();
++    hook();
+     const float* hid = a.scratch + ((size_t) s * kBatchRows + r0) * RANK;
+     for (int i = threadIdx.x; i < rows * RANK; i += blockDim.x) hs[i / RANK][i % RANK] = hid[i];
+     __syncthreads();
+@@ -704,6 +727,10 @@ __global__ void __launch_bounds__(256) ctrl_up_rows_kernel(CtrlArgs a, int rows_
+         yb[((size_t) s * kBatchRows + r0 + t) * kWidth + row] = (1.f - f) * a.dest[s][idx] + g * a.msg[s][idx];
+     }
+ }
++template <int RANK>
++__global__ void __launch_bounds__(256) ctrl_up_rows_kernel(CtrlArgs a, int rows_all) {
++    ctrl_up_rows_body<RANK>(a, rows_all, blockIdx.x, blockIdx.y, blockIdx.z, NoHook{});
++}
+ 
+ // The norm into q8_1 (stream 0: or the experts' rows) of stream s and row r's blended controller state.
+ __global__ void __launch_bounds__(kThreads) ctrl_blend_kernel(CtrlArgs a) {
+@@ -718,6 +745,7 @@ __global__ void __launch_bounds__(kThreads) ctrl_blend_kernel(CtrlArgs a) {
+     load_row(yb, y);
+     norm_out(y, nw, a.eps, a.q8[s], s == 0 ? a.xh : nullptr, a.xh_bf16, s == 0 ? a.norm_out : nullptr, r, red);
+ }
++#include "fuse_ctrl.cuh"
+ 
+ // ---- attention preparation ---------------------------------------------------------------------------------------------
+ 
+@@ -845,8 +873,9 @@ void mix_norm(const MixNorm& a, int n_out, int rows, void* stream) {
+     check("mix_norm");
+ }
+ 
++// The last kCtrlCounterWords words are the fused path's counters (fuse_ctrl.cuh): they must be zero when the scratch is allocated.
+ size_t ctrl_scratch_floats(int rank) {
+-    return (size_t) kMaxStreams * kBatchRows * ((size_t) rank + 2 * kWidth);
++    return ctrl_scratch_base(rank) + kCtrlCounterWords;
+ }
+ 
+ void controllers(const CtrlArgs& a, int streams, int rows, void* stream) {
+@@ -854,6 +883,10 @@ void controllers(const CtrlArgs& a, int streams, int rows, void* stream) {
+     check_rows(rows, "controllers");
+     if (streams < 1 || streams > kMaxStreams || a.rank <= 0 || a.rank % 16) throw std::runtime_error("inkling2 controllers: streams or rank");
+     cudaStream_t s = (cudaStream_t) stream;
++    if ((decode_fuse_mode() & kFuseCtrl) && a.rank == 64 && rows <= kDecodeRows) {   // BASALT_INK_FUSE bit 2: one launch
++        controllers_fused(a, streams, rows, s);
++        return;
++    }
+     const unsigned z = (unsigned) ((rows + kDecodeRows - 1) / kDecodeRows);
+     const int up_rows = std::min(rows, kDecodeRows);
+     // 3-4 rows read their inputs once for 4 outputs (they are 8 rows x 18 KB), 5+ rows once for 2 (twice the blocks, half
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index fb51a33d..99816f40 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -190,6 +190,8 @@ struct Shared {
+         x.mix_ = f(3 * R * E);
+         x.msg_ = f((int64_t) (g.loop_end - g.loop_start) * kStreams * R * E);
+         x.ctrl_scr_ = f((int64_t) ctrl_scratch_floats(g.gate_rank));
++        // the fused controllers' counters (BASALT_INK_FUSE bit 2) are the tail of the scratch and start at zero
++        if (ok && cudaMemset(x.ctrl_scr_ + ctrl_scratch_floats(g.gate_rank) - kCtrlCounterWords, 0, kCtrlCounterWords * 4) != cudaSuccess) ok = false;
+         x.nrm_ = f(R * E);
+         x.y_ = f(R * kProj);
+         x.q_ = f(R * kHeads * kHeadDim); x.r_ = f(R * kHeads * kRel); x.sink_ = f(R * kHeads);
+@@ -1577,6 +1579,7 @@ private:
+             ca.scratch = x.ctrl_scr_;
+             ca.rank = g_.gate_rank;
+             ca.eps = g_.rms_eps;
++            ca.tk_set = 1;
+             controllers(ca, 1, rows, k.stream);
+         }
+         // the experts
+-- 
+2.56.1
+
