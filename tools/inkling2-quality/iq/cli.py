@@ -40,7 +40,26 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("nvfp4_run")
     c.add_argument("--floor", default=None, help="fp8 rerun (noise floor)")
     c.add_argument("--out", default=None, help="write compare.json and compare.md here")
+    c.add_argument("--estimator", choices=("legacy", "exact", "coarse"), default="legacy",
+                   help="KLD estimator for G4 (default legacy = the old top-K one; exact and coarse need binary rows "
+                        "from `kld-matrix`); all available estimators are printed during the transition")
 
+    m = sub.add_parser("kld-matrix", help="same-engine exact-KLD reference matrix (plan, run on the GPU, report)")
+    m.add_argument("action", choices=("plan", "run", "report"))
+    m.add_argument("--out", default="kld-truth")
+    m.add_argument("--engine-bin", default=None)
+    m.add_argument("--model", default=None, help="the .basalt pack")
+    m.add_argument("--basalt-root", default=None)
+    m.add_argument("--depths", default="32K,64K,128K,256K,500K", help="comma list; 500K is 512,000 tokens")
+    m.add_argument("--seeds", default="1,2,3", help="corpus seeds, one independent stream per seed and depth")
+    m.add_argument("--pairs", default=None, help="REF:TEST,... over fp16,fp16b,fp8,nvfp4-legacy,nvfp4-f6,nvfp4-f6r0,k8v4")
+    m.add_argument("--estimators", default="exact,coarse,legacy", type=_csv)
+    m.add_argument("--determinism-streams", type=int, default=1, help="streams in the second fp16 launch")
+    m.add_argument("--gpu", default="0")
+    m.add_argument("--max-context", type=int, default=None, help="one value for every launch (default depth + 5,120)")
+    m.add_argument("--engine-arg", action="append", default=[])
+    m.add_argument("--cleanup", action="store_true", help="delete each candidate's rows after its comparisons, the references at the end of a depth")
+    m.add_argument("--reps", type=int, default=10000, help="bootstrap replicates for the report")
     sub.add_parser("list", help="tests, profiles and time estimates")
 
     w = sub.add_parser("power", help="power table for the paired gate")
@@ -118,13 +137,18 @@ def cmd_compare(a) -> int:
     from .tests import kld
     ra, rb = report.load_results(a.fp8_run), report.load_results(a.nvfp4_run)
     fl = report.load_results(a.floor) if a.floor else None
+    seen: list = []
     try:
-        c = report.compare(ra, rb, fl, kld_fn=kld.kld_fn)
+        c = report.compare(ra, rb, fl, kld_fn=kld.kld_fn_for(a.estimator, seen))
     except report.CompareError as e:
         print(f"compare refused: {e}", file=sys.stderr)
         return 2
     md = report.compare_md(c)
     print(md)
+    if seen:
+        print("\nKLD estimators per call (transition; G4 used --estimator " + a.estimator + "):")
+        for ctx, est in seen:
+            print(f"  ctx {ctx}: " + ", ".join(f"{k} {v:.6f}" for k, v in est.items()))
     if a.out:
         os.makedirs(a.out, exist_ok=True)
         with open(os.path.join(a.out, "compare.json"), "w") as f:
@@ -134,6 +158,12 @@ def cmd_compare(a) -> int:
     return 0
 
 
+def cmd_kld_matrix(a) -> int:
+    from . import kldmatrix
+    if a.action == "run" and not (a.engine_bin and a.model):
+        print("kld-matrix run needs --engine-bin and --model", file=sys.stderr)
+        return 2
+    return kldmatrix.main(a)
 def cmd_run(a) -> int:
     from . import runner
     return runner.run(a)
@@ -145,4 +175,5 @@ def main(argv=None) -> int:
         from . import selftest
         return selftest.main(a.only)
     return {"run": cmd_run, "compare": cmd_compare, "list": cmd_list, "power": cmd_power,
-            "calibrate": cmd_calibrate}[a.cmd](a)
+            "calibrate": cmd_calibrate,
+                                  "kld-matrix": cmd_kld_matrix}[a.cmd](a)
