@@ -1,0 +1,303 @@
+From b1718543e1211d54812d5c8c9b3fe8f385dc5239 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 22:19:11 -0800
+Subject: [PATCH] inkling2: kivi5 prompt path flushes the open ring after the
+ attention, mid-group and multi-chunk prompt parity
+
+kivi_ring_flush ran before attention_prompt, so a chunk that starts mid-group and spans two group ends overwrote the ring slots (p & 255) of its first group's rows below pos0 before the attention read them. The flush now runs after the attention. The parity check covers mid-group starts and chunked sequences against the CPU reference and a whole-prompt run.
+---
+ src/models/inkling2/kernels/kivi_seal.hpp     |   5 +-
+ .../inkling2/kernels/kv_nvfp4_parity.cu       | 207 ++++++++++++------
+ src/models/inkling2/prompt.cpp                |   6 +-
+ 3 files changed, 147 insertions(+), 71 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/kivi_seal.hpp b/src/models/inkling2/kernels/kivi_seal.hpp
+index 4822b424..74908271 100644
+--- a/src/models/inkling2/kernels/kivi_seal.hpp
++++ b/src/models/inkling2/kernels/kivi_seal.hpp
+@@ -10,7 +10,8 @@ namespace basalt::models::inkling2 {
+ /// Everything derives from `pos`, so the launch is CUDA-graph capturable.
+ void kivi_seal(const AttnPrep& a, int rows, void* stream);
+ /// A prompt chunk's open-group rows (positions >= ring_from, staged in `k_stage`, row i at position pos[i]) into the open ring. The prompt
+-/// path runs it AFTER kivi_seal, with attn_prepare told to write no ring rows (kivi_ring_from = INT_MAX): a chunk that completes the group of
+-/// its first position and ends two groups later would otherwise overwrite, in the 256-row ring, the rows the seal still has to read.
++/// path runs it AFTER kivi_seal AND after the chunk's attention, with attn_prepare told to write no ring rows (kivi_ring_from = INT_MAX): a
++/// chunk that completes the group of its first position and ends two groups later would otherwise overwrite, in the 256-row ring, the rows
++/// the seal and the attention (keys below pos0 of the first group, read from the ring) still have to read.
+ void kivi_ring_flush(const AttnPrep& a, int rows, int ring_from, void* stream);
+ }  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index 648a70e6..99687ee1 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -19,6 +19,7 @@
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <numeric>
+ #include <random>
+ #include <string>
+ #include <vector>
+@@ -1701,96 +1702,168 @@ static bool check_attention_kivi(const KiviFixture& fx, bool extended) {
+         if (p) cudaFree(p);
+     return ok;
+ }
+-// attention_prompt over a chunk of 160 rows at pos0 = depth (depth 127: the chunk crosses 128; 128: aligned; 129): the groups below pos0's
+-// are sealed, pos0's group is open in the ring below pos0, the chunk's keys are staged; kivi_seal seals the groups the chunk completes from
+-// both (and must give the host's bytes), then the reader is compared with the CPU reference on sampled rows (the first and last rows, the
+-// rows at positions 127 / 128 / 129 of a group, every 37th), tolerance 4e-3 of max, as the other formats (gate saturated: no gate).
+-static bool check_kivi_prompt(const KiviFixture& fx) {
+-    constexpr int rows = 160, cap = kKiviN;
+-    std::mt19937 rng(0x5f4a24);
+-    std::normal_distribution<float> normal(0.f, 0.4f);
+-    std::vector<float> q((size_t) rows * kOutput), r((size_t) rows * ink::kHeads * ink::kRel), sink((size_t) rows * ink::kHeads), table(ink::kRel * ink::kExtent);
+-    for (auto* a : {&q, &r, &sink, &table})
+-        for (float& x : *a) x = normal(rng);
++// attention_prompt over prompt chunks of a fixture, as PromptRunner::chunk runs them for one full visit: per chunk attn_prepare's staging of
++// the chunk's fp16 keys (k_stage, positions pos0 + i), kivi_seal (groups the chunk completes, from the ring below pos0 and the staging), the
++// attention, and only then kivi_ring_flush (the rows >= 128 * floor(end / 128) into the 256-row ring: a chunk that spans two group ends
++// reuses the slots of the rows below pos0 that the attention still reads; before patch 0022 the flush ran before the attention). The start
++// state is the fixture's: groups below start / 128 sealed, the ring holding the rows before `start`.
++struct KiviPromptRun {
++    int rows_total = 0;
+     float *dq = nullptr, *dr = nullptr, *ds = nullptr, *dt = nullptr, *dout = nullptr;
+     uint8_t *dk = nullptr, *dv = nullptr, *dm = nullptr, *dring = nullptr, *dstage = nullptr;
+     int32_t* dpos = nullptr;
+-    const auto upload = [&](float** ptr, const std::vector<float>& v) {
+-        return check_cuda(cudaMalloc((void**) ptr, v.size() * 4), "kivi prompt allocate") &&
+-               check_cuda(basalt::core::device_copy(*ptr, v.data(), v.size() * 4, cudaMemcpyHostToDevice), "kivi prompt copy");
+-    };
+-    bool ok = upload(&dq, q) && upload(&dr, r) && upload(&ds, sink) && upload(&dt, table) && upload_period_cache(&dv, fx.vp, kivi_vcell(), cap) &&
+-              check_cuda(cudaMalloc((void**) &dout, (size_t) rows * kOutput * 4), "kivi prompt output") && check_cuda(cudaMalloc((void**) &dk, (size_t) cap * kKiviKCell), "kivi prompt k") &&
+-              check_cuda(cudaMalloc((void**) &dm, fx.keys.meta.size()), "kivi prompt meta") && check_cuda(cudaMalloc((void**) &dring, ink::kKiviOpenBytes), "kivi prompt ring") &&
+-              check_cuda(cudaMalloc((void**) &dstage, (size_t) rows * kKiviRowFp16), "kivi prompt stage") && check_cuda(cudaMalloc((void**) &dpos, rows * 4), "kivi prompt positions");
+-    for (const int depth : {127, 128, 129, 1023, 4096, 32768, 131072}) {
+-        if (!ok) break;
+-        const int64_t pos0 = depth;
+-        const size_t g0 = (size_t) (pos0 / ink::kKiviGroup);   // groups below pos0's are sealed already; the others the seal kernel produces
+-        std::vector<int32_t> hp(rows);
+-        std::vector<uint8_t> stage((size_t) rows * kKiviRowFp16);
+-        for (int i = 0; i < rows; ++i) {
+-            hp[i] = (int32_t) (pos0 + i);
+-            for (int h = 0; h < ink::kKvHeads; ++h)
+-                std::memcpy(stage.data() + ((size_t) i * ink::kKvHeads + h) * ink::kHeadDim * 2, fx.open_row(pos0 + i, h), ink::kHeadDim * 2);
+-        }
+-        const std::vector<uint8_t> ring = kivi_ring_bytes(fx, pos0);
+-        ok = check_cuda(cudaMemset(dk, 0, (size_t) cap * kKiviKCell), "kivi prompt clear") && check_cuda(cudaMemset(dm, 0, fx.keys.meta.size()), "kivi prompt clear") &&
+-             check_cuda(basalt::core::device_copy(dk, fx.keys.rows.data(), g0 * ink::kKiviGroup * kKiviKCell, cudaMemcpyHostToDevice), "kivi prompt k copy") &&
+-             check_cuda(basalt::core::device_copy(dm, fx.keys.meta.data(), g0 * ink::kKvHeads * ink::kKiviMetaGroupBytes, cudaMemcpyHostToDevice), "kivi prompt meta copy") &&
+-             check_cuda(basalt::core::device_copy(dring, ring.data(), ring.size(), cudaMemcpyHostToDevice), "kivi prompt ring copy") &&
+-             check_cuda(basalt::core::device_copy(dstage, stage.data(), stage.size(), cudaMemcpyHostToDevice), "kivi prompt stage copy") &&
+-             check_cuda(basalt::core::device_copy(dpos, hp.data(), rows * 4, cudaMemcpyHostToDevice), "kivi prompt positions copy");
+-        std::vector<float> got((size_t) rows * kOutput, 0.f);
+-        int seal_bad = 0;
+-        if (ok) {
++    std::vector<float> q, r, sink, table;
++    void release() {
++        for (void* p : {(void*) dq, (void*) dr, (void*) ds, (void*) dt, (void*) dout, (void*) dk, (void*) dv, (void*) dm, (void*) dring, (void*) dstage, (void*) dpos})
++            if (p) cudaFree(p);
++        dq = dr = ds = dt = dout = nullptr;
++        dk = dv = dm = dring = dstage = nullptr;
++        dpos = nullptr;
++    }
++    // random inputs for up to `rows_max` rows, and the device buffers
++    bool init(const KiviFixture& fx, int rows_max) {
++        constexpr int cap = kKiviN;
++        rows_total = rows_max;
++        std::mt19937 rng(0x5f4a24);
++        std::normal_distribution<float> normal(0.f, 0.4f);
++        q.resize((size_t) rows_max * kOutput);
++        r.resize((size_t) rows_max * ink::kHeads * ink::kRel);
++        sink.resize((size_t) rows_max * ink::kHeads);
++        table.resize(ink::kRel * ink::kExtent);
++        for (auto* a : {&q, &r, &sink, &table})
++            for (float& x : *a) x = normal(rng);
++        const auto upload = [&](float** ptr, const std::vector<float>& v) {
++            return check_cuda(cudaMalloc((void**) ptr, v.size() * 4), "kivi prompt allocate") &&
++                   check_cuda(basalt::core::device_copy(*ptr, v.data(), v.size() * 4, cudaMemcpyHostToDevice), "kivi prompt copy");
++        };
++        return upload(&dq, q) && upload(&dr, r) && upload(&ds, sink) && upload(&dt, table) && upload_period_cache(&dv, fx.vp, kivi_vcell(), cap) &&
++               check_cuda(cudaMalloc((void**) &dout, (size_t) rows_max * kOutput * 4), "kivi prompt output") &&
++               check_cuda(cudaMalloc((void**) &dk, (size_t) cap * kKiviKCell), "kivi prompt k") && check_cuda(cudaMalloc((void**) &dm, fx.keys.meta.size()), "kivi prompt meta") &&
++               check_cuda(cudaMalloc((void**) &dring, ink::kKiviOpenBytes), "kivi prompt ring") &&
++               check_cuda(cudaMalloc((void**) &dstage, (size_t) rows_max * kKiviRowFp16), "kivi prompt stage") && check_cuda(cudaMalloc((void**) &dpos, rows_max * 4), "kivi prompt positions");
++    }
++    // The chunks `sizes` from position `start` (input rows 0 ..), `got` the attention outputs of all rows. `seal_bad` counts the sealed group bytes (groups
++    // start / 128 .. end / 128) and metadata that differ from the host's.
++    bool run(const KiviFixture& fx, int64_t start, const std::vector<int>& sizes, std::vector<float>& got, int& seal_bad) {
++        constexpr int cap = kKiviN;
++        int total = 0;
++        for (const int n : sizes) total += n;
++        const size_t g0 = (size_t) (start / ink::kKiviGroup);
++        const std::vector<uint8_t> ring = kivi_ring_bytes(fx, start);
++        bool ok = check_cuda(cudaMemset(dk, 0, (size_t) cap * kKiviKCell), "kivi prompt clear") && check_cuda(cudaMemset(dm, 0, fx.keys.meta.size()), "kivi prompt clear") &&
++                  check_cuda(basalt::core::device_copy(dk, fx.keys.rows.data(), g0 * ink::kKiviGroup * kKiviKCell, cudaMemcpyHostToDevice), "kivi prompt k copy") &&
++                  check_cuda(basalt::core::device_copy(dm, fx.keys.meta.data(), g0 * ink::kKvHeads * ink::kKiviMetaGroupBytes, cudaMemcpyHostToDevice), "kivi prompt meta copy") &&
++                  check_cuda(basalt::core::device_copy(dring, ring.data(), ring.size(), cudaMemcpyHostToDevice), "kivi prompt ring copy");
++        int row0 = 0;
++        for (const int rows : sizes) {
++            if (!ok) break;
++            const int64_t pos0 = start + row0;
++            std::vector<int32_t> hp(rows);
++            std::vector<uint8_t> stage((size_t) rows * kKiviRowFp16);
++            for (int i = 0; i < rows; ++i) {
++                hp[i] = (int32_t) (pos0 + i);
++                for (int h = 0; h < ink::kKvHeads; ++h)
++                    std::memcpy(stage.data() + ((size_t) i * ink::kKvHeads + h) * ink::kHeadDim * 2, fx.open_row(pos0 + i, h), ink::kHeadDim * 2);
++            }
++            ok = check_cuda(basalt::core::device_copy(dstage, stage.data(), stage.size(), cudaMemcpyHostToDevice), "kivi prompt stage copy") &&
++                 check_cuda(basalt::core::device_copy(dpos, hp.data(), rows * 4, cudaMemcpyHostToDevice), "kivi prompt positions copy");
++            if (!ok) break;
+             ink::AttnPrep ap;
+             ap.pos = dpos; ap.k_cache = dk; ap.cap = cap; ap.kivi = true; ap.k_open = dring; ap.k_meta = dm; ap.k_stage = dstage;
+             const int ring_from = (int) ((pos0 + rows) / ink::kKiviGroup * ink::kKiviGroup);
+             ink::kivi_seal(ap, rows, nullptr);
+-            ink::kivi_ring_flush(ap, rows, ring_from, nullptr);
+             ink::AttnPromptArgs pr;
+-            pr.q = dq; pr.r = dr; pr.sink = ds; pr.rel_table = dt; pr.pos0 = pos0;
++            pr.q = dq + (size_t) row0 * kOutput; pr.r = dr + (size_t) row0 * ink::kHeads * ink::kRel; pr.sink = ds + (size_t) row0 * ink::kHeads; pr.rel_table = dt; pr.pos0 = pos0;
+             pr.k_cache = dk; pr.v_cache = dv; pr.cap = cap; pr.k_chunk = dk; pr.v_chunk = dv; pr.chunk_cap = cap;
+             pr.kivi = true; pr.i4v = g_kivi_i4; pr.k_open = dring; pr.k_meta = dm; pr.k_stage = dstage; pr.kivi_ring_from = ring_from;
+-            ink::attention_prompt(pr, rows, dout, nullptr);
+-            ok = check_cuda(cudaGetLastError(), "kivi prompt launch") && check_cuda(cudaDeviceSynchronize(), "kivi prompt sync") &&
+-                 check_cuda(basalt::core::device_copy(got.data(), dout, got.size() * 4, cudaMemcpyDeviceToHost), "kivi prompt readback");
+-            std::vector<uint8_t> gk, gm;
+-            const size_t g1 = (size_t) ((pos0 + rows) / ink::kKiviGroup);
+-            ok = ok && download(gk, dk, (size_t) cap * kKiviKCell, "kivi prompt k readback") && download(gm, dm, fx.keys.meta.size(), "kivi prompt meta readback");
+-            if (ok) {   // the seal's groups (g0, g1) equal the host's, bytes of the rows and the metadata
+-                seal_bad += std::memcmp(gk.data() + g0 * ink::kKiviGroup * kKiviKCell, fx.keys.rows.data() + g0 * ink::kKiviGroup * kKiviKCell,
+-                                        (g1 - g0) * ink::kKiviGroup * kKiviKCell) != 0;
+-                seal_bad += std::memcmp(gm.data() + g0 * ink::kKvHeads * ink::kKiviMetaGroupBytes, fx.keys.meta.data() + g0 * ink::kKvHeads * ink::kKiviMetaGroupBytes,
+-                                        (g1 - g0) * ink::kKvHeads * ink::kKiviMetaGroupBytes) != 0;
+-            }
++            ink::attention_prompt(pr, rows, dout + (size_t) row0 * kOutput, nullptr);
++            ink::kivi_ring_flush(ap, rows, ring_from, nullptr);   // after the attention, as prompt.cpp
++            ok = check_cuda(cudaGetLastError(), "kivi prompt launch") && check_cuda(cudaDeviceSynchronize(), "kivi prompt sync");
++            row0 += rows;
++        }
++        got.assign((size_t) total * kOutput, 0.f);
++        ok = ok && check_cuda(basalt::core::device_copy(got.data(), dout, got.size() * 4, cudaMemcpyDeviceToHost), "kivi prompt readback");
++        seal_bad = 0;
++        std::vector<uint8_t> gk, gm;
++        const size_t g1 = (size_t) ((start + total) / ink::kKiviGroup);
++        ok = ok && download(gk, dk, (size_t) cap * kKiviKCell, "kivi prompt k readback") && download(gm, dm, fx.keys.meta.size(), "kivi prompt meta readback");
++        if (ok && g1 > g0) {   // the seal's groups (g0, g1) equal the host's, bytes of the rows and the metadata
++            seal_bad += std::memcmp(gk.data() + g0 * ink::kKiviGroup * kKiviKCell, fx.keys.rows.data() + g0 * ink::kKiviGroup * kKiviKCell,
++                                    (g1 - g0) * ink::kKiviGroup * kKiviKCell) != 0;
++            seal_bad += std::memcmp(gm.data() + g0 * ink::kKvHeads * ink::kKiviMetaGroupBytes, fx.keys.meta.data() + g0 * ink::kKvHeads * ink::kKiviMetaGroupBytes,
++                                    (g1 - g0) * ink::kKvHeads * ink::kKiviMetaGroupBytes) != 0;
++        }
++        return ok;
++    }
++    // CPU reference of input row i (position start + i) on the fixture
++    void reference(const KiviFixture& fx, int64_t start, int i, double* want) const {
++        kiviref::kivi_attention_ref_fn(start + i, q.data() + (size_t) i * kOutput, r.data() + (size_t) i * ink::kHeads * ink::kRel, sink.data() + (size_t) i * ink::kHeads,
++                                       table.data(), fx.keys, [&](int64_t j, int kvh) { return fx.value(j, kvh); }, ink::AttnArgs{}.scale, want);
++    }
++};
++// Single chunks of 160 rows at pos0 = depth (127: the chunk crosses 128 and 256, the case that failed before patch 0022; 128 aligned; 129; and the
++// mid-group starts 1, 63, 255, 1000, 4095 and the deeper ones), then multi-chunk prefill sequences with chunk sizes that are not multiples of 128,
++// each compared with the CPU reference and with the whole prompt in one call. Sampled rows: the first and last rows of every chunk, the rows at
++// 0, 1 and 127 of a group, every 37th. Tolerance 4e-3 of max, as the other formats (gate saturated: no gate).
++static bool check_kivi_prompt(const KiviFixture& fx) {
++    const char* const name = g_kivi_i4 ? "kivi5i4" : "kivi5";
++    struct Case { int64_t start; std::vector<int> sizes; };
++    std::vector<Case> cases;
++    for (const int depth : {127, 128, 129, 1, 63, 255, 1000, 1023, 4095, 4096, 32768, 131072}) cases.push_back({depth, {160}});
++    cases.push_back({0, {100, 157, 129, 1, 213}});             // from 0, every chunk ends mid-group
++    cases.push_back({127, {33, 200, 129, 258}});               // starts one row before a boundary
++    cases.push_back({63, {300, 77, 1, 255, 127}});             // 300 spans three group ends
++    cases.push_back({1000, {1, 130, 257, 129}});
++    cases.push_back({4095, {2, 129, 383}});
++    int rows_max = 0;
++    for (const Case& c : cases) rows_max = std::max(rows_max, std::accumulate(c.sizes.begin(), c.sizes.end(), 0));
++    KiviPromptRun run;
++    bool ok = run.init(fx, rows_max);
++    for (const Case& c : cases) {
++        if (!ok) break;
++        const int total = std::accumulate(c.sizes.begin(), c.sizes.end(), 0);
++        std::vector<float> got, whole;
++        int seal_bad = 0, seal_bad_whole = 0;
++        ok = run.run(fx, c.start, c.sizes, got, seal_bad);
++        const bool multi = c.sizes.size() > 1;
++        if (ok && multi) ok = run.run(fx, c.start, {total}, whole, seal_bad_whole);
++        std::vector<bool> sample((size_t) total, false);
++        int row0 = 0;
++        for (const int n : c.sizes) {
++            sample[(size_t) row0] = sample[(size_t) (row0 + n - 1)] = true;
++            row0 += n;
+         }
+-        double max_abs = 0., max_ref = 0.;
++        double max_abs = 0., max_ref = 0., whole_abs = 0.;
+         bool finite = true;
+         int sampled = 0;
+-        for (int i = 0; ok && i < rows; ++i) {
+-            const int64_t p = pos0 + i;
+-            const int in_group = (int) (p % ink::kKiviGroup);
+-            if (!(i < 4 || i >= rows - 2 || in_group < 2 || in_group == 127 || i % 37 == 0)) continue;
++        for (int i = 0; ok && i < total; ++i) {
++            const int in_group = (int) ((c.start + i) % ink::kKiviGroup);
++            if (!(sample[(size_t) i] || i < 4 || i >= total - 2 || in_group < 2 || in_group == 127 || i % 37 == 0)) continue;
+             ++sampled;
+             std::vector<double> want(kOutput, 0.);
+-            kiviref::kivi_attention_ref_fn(p, q.data() + (size_t) i * kOutput, r.data() + (size_t) i * ink::kHeads * ink::kRel, sink.data() + (size_t) i * ink::kHeads,
+-                                           table.data(), fx.keys, [&](int64_t j, int kvh) { return fx.value(j, kvh); }, ink::AttnArgs{}.scale, want.data());
++            run.reference(fx, c.start, i, want.data());
+             for (int d = 0; d < kOutput; ++d) {
+                 const double g = got[(size_t) i * kOutput + d];
+                 finite &= std::isfinite(g);
+                 max_abs = std::max(max_abs, std::abs(g - want[d]));
+                 max_ref = std::max(max_ref, std::abs(want[d]));
++                if (multi) whole_abs = std::max(whole_abs, std::abs(g - (double) whole[(size_t) i * kOutput + d]));
+             }
+         }
+-        const double rel = max_abs / std::max(max_ref, 1e-30);
+-        std::printf("kv kivi5 prompt parity: pos0=%d rows=%d sampled=%d max_abs=%.3e max_ref=%.3e max_abs/max_ref=%.3e finite=%d seal_bytes_differ=%d (gate 4e-3)\n",
+-                    depth, rows, sampled, max_abs, max_ref, rel, finite, seal_bad);
+-        ok = ok && finite && rel <= 4e-3 && seal_bad == 0;
++        const double rel = max_abs / std::max(max_ref, 1e-30), whole_rel = whole_abs / std::max(max_ref, 1e-30);
++        if (!multi) {
++            std::printf("kv %s prompt parity: pos0=%d rows=%d sampled=%d max_abs=%.3e max_ref=%.3e max_abs/max_ref=%.3e finite=%d seal_bytes_differ=%d (gate 4e-3)\n",
++                        name, (int) c.start, total, sampled, max_abs, max_ref, rel, finite, seal_bad);
++            ok = ok && finite && rel <= 4e-3 && seal_bad == 0;
++        } else {
++            std::string sz;
++            for (const int n : c.sizes) sz += (sz.empty() ? "" : ",") + std::to_string(n);
++            std::printf("kv %s prompt chunked parity: pos0=%d chunks=%s rows=%d sampled=%d max_abs/max_ref=%.3e chunked_vs_whole=%.3e finite=%d seal_bytes_differ=%d whole_seal_bytes_differ=%d (gate 4e-3)\n",
++                        name, (int) c.start, sz.c_str(), total, sampled, rel, whole_rel, finite, seal_bad, seal_bad_whole);
++            ok = ok && finite && rel <= 4e-3 && whole_rel <= 4e-3 && seal_bad == 0 && seal_bad_whole == 0;
++        }
+     }
+-    for (void* p : {(void*) dq, (void*) dr, (void*) ds, (void*) dt, (void*) dout, (void*) dk, (void*) dv, (void*) dm, (void*) dring, (void*) dstage, (void*) dpos})
+-        if (p) cudaFree(p);
++    run.release();
+     return ok;
+ }
+ // The device state of one decode slot's full visit at cap cells: key cells, value cells, group metadata and the open ring.
+diff --git a/src/models/inkling2/prompt.cpp b/src/models/inkling2/prompt.cpp
+index f4dc50ae..5010fe28 100644
+--- a/src/models/inkling2/prompt.cpp
++++ b/src/models/inkling2/prompt.cpp
+@@ -759,8 +759,7 @@ private:
+         if (dump_ord >= 0 && !dump_.attach(ap, rows, pos0)) dump_ord = -1;
+         attn_prepare(ap, rows, strm());
+         if (kivi) {
+-            kivi_seal(ap, rows, strm());   // the groups this chunk completes, before the attention reads them
+-            kivi_ring_flush(ap, rows, kivi_ring_from, strm());
++            kivi_seal(ap, rows, strm());   // the groups this chunk completes, before the attention reads them (the ring is not written yet)
+         }
+         if (dump_ord >= 0) dump_.collect(strm(), dump_ord, rows, pos0, w.rel_table, dump_meta_);
+         AttnPromptArgs aa;
+@@ -789,6 +788,9 @@ private:
+         aa.window = c.ring ? g_.window : 0;
+         aa.scale = 1.0f / std::sqrt((float) kHeadDim);
+         attention_prompt(aa, rows, b().attn, strm());
++        // kivi5: the open-group rows go to the ring only now: the attention reads this chunk's first group's rows below pos0 from the ring, and the
++        // flush's slots (p & 255, p >= 128 * floor(end / 128)) overwrite the slots of those rows once the chunk spans two group ends
++        if (kivi) kivi_ring_flush(ap, rows, kivi_ring_from, strm());
+         if (c.ring) stage_to_ring(b().k_stage, b().v_stage, chunk_, c.k, c.v, c.cap, pos0, rows, g_.window,
+                                   kv_cache_row_bytes(fp8, int8, nvfp4), strm());
+         attn_gate_q8_planes_prompt(b().attn, b().yq, one ? kProj : kProjQ, rows, b().xqd, strm());
+-- 
+2.56.1
+
