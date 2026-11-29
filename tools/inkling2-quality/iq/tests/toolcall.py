@@ -4,7 +4,20 @@ planted in an early tool result. Sent as chat `messages` + `tools` (the server r
 module never writes <|message_*|> text). Score on the parsed `tool_calls`; `finish_reason` is recorded.
 
 The runner must send `tools=case.meta["tools"]` with `case.messages`.
-Limit: the server may recover a drifted call (e.g. XML form), so a clean call cannot be told from a recovered one."""
+Limit: the server may recover a drifted call (e.g. XML form), so a clean call cannot be told from a recovered one.
+
+Scorers. `strict` (default for v1 and v2 cases, unchanged so old results stay reproducible) compares arguments
+exactly (or as a verbatim substring of the source up to 2x). `norm` (default for v3 cases; selectable with
+`score(case, response, scorer="norm")`) first applies ONLY these normalizations, each one a convention that a real
+tool layer accepts and that the stored failures neither need nor contradict (the failure analysis in
+docs/quality-toolcall-v2-analysis.md found 0 format-only failures in 6 x 60 stored replies):
+  1. leading/trailing whitespace of string argument values is stripped;
+  2. an integer-typed parameter given as an integral float (286.0) is read as the integer (JSON Schema treats 286.0
+     as a valid integer).
+Deliberately NOT normalized: surrounding quotes or backticks, a trailing slash (a path prefix `src/x/` is not
+`src/x`), a leading `./`, case, and everything about wrong values, decoy values, enums, unknown keys, missing
+planted keys and the wrong tool. A decoy value is never rescued: the decoy check compares the same normalized
+value to the decoy's value."""
 from __future__ import annotations
 import json
 from .. import rng as rngmod
@@ -267,6 +280,19 @@ def _arg_ok(got, want, source: str) -> bool:
             and len(got) <= SUBSTRING_SLACK * len(want))
 
 
+def _norm_value(got, prop: dict):
+    if isinstance(got, str):
+        return got.strip()
+    if prop.get("type") == "integer" and isinstance(got, float) and got.is_integer():
+        return int(got)
+    return got
+def _norm_args(name: str, args):
+    if not isinstance(args, dict):
+        return args
+    props = SCHEMAS[name]["properties"]
+    return {k: _norm_value(v, props[k]) if k in props else v for k, v in args.items()}
+def _arg_ok_norm(got, want, source: str, schema_prop: dict) -> bool:
+    return _arg_ok(_norm_value(got, schema_prop), want, source)
 def _v2_metrics(case, name, args, m: dict) -> None:
     """v2 only: tool_ok, one arg_<name> flag per planted argument and decoy_arg (an argument equals the value that
     a decoy project's note gave for the same argument)."""
@@ -277,7 +303,13 @@ def _v2_metrics(case, name, args, m: dict) -> None:
         m[f"arg_{k}"] = bool(m["tool_ok"] and k in got and _arg_ok(got[k], v, t["source"]))
     m["decoy_arg"] = any(k in got and any(type(got[k]) is type(d) and got[k] == d for d in ds)
                          for k, ds in t["decoys"].items())
-def score(case, response) -> dict:
+def score(case, response, scorer: str | None = None) -> dict:
+    """scorer None: `strict` for v1/v2 cases, `norm` for v3 cases (see the module docstring)."""
+    scorer = scorer or ("norm" if case.meta.get("variant") == "v3" else "strict")
+    if scorer not in ("strict", "norm"):
+        raise ValueError(f"unknown scorer {scorer!r}")
+    return _score(case, response, scorer == "norm")
+def _score(case, response, norm: bool) -> dict:
     calls = _tool_calls(response)
     finish = response.get("finish_reason") if isinstance(response, dict) else None
     m = {"finish_reason": finish, "n_calls": len(calls), "name_ok": False, "json_ok": False, "schema_ok": False,
@@ -294,6 +326,8 @@ def score(case, response) -> dict:
             m["json_ok"] = isinstance(args, dict)
         except (TypeError, ValueError):
             args = None
+        if norm and m["name_ok"] and m["json_ok"]:
+            args = _norm_args(name, args)
         if m["name_ok"] and m["json_ok"]:
             m["schema_ok"] = _check_schema(name, args)
         if m["schema_ok"] and name == case.truth["tool"]:
@@ -301,6 +335,8 @@ def score(case, response) -> dict:
         ok = 1.0 if m["name_ok"] and m["schema_ok"] and m["args_ok"] else 0.0
         if "decoys" in case.truth:
             _v2_metrics(case, name, args, m)
+    if norm:
+        m["scorer"] = "norm"
     return {"items": [{"item_id": case.case_id, "score": ok, "metrics": m}]}
 
 

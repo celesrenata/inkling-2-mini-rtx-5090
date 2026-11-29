@@ -158,6 +158,57 @@ class ToolcallV2Tests(unittest.TestCase):
         asked = c.meta["asked_project"]
         text = "\n".join(m["content"] for m in c.messages if m["role"] == "tool")
         self.assertEqual(sum(1 for ln in text.splitlines() if ln.startswith("# ") and f"project {asked} " in ln), 2)
+    def test_default_score_is_strict_and_norm_agrees_on_oracle(self):
+        for c in self.cases:
+            o = toolcall.oracle(c)
+            strict, norm = toolcall.score(c, o), toolcall.score(c, o, scorer="norm")
+            self.assertEqual(strict["items"][0]["score"], 1.0)
+            self.assertEqual(norm["items"][0]["score"], 1.0)
+            self.assertNotIn("scorer", strict["items"][0]["metrics"])
+            self.assertEqual(norm["items"][0]["metrics"]["scorer"], "norm")
+            self.assertEqual(toolcall.score(c, o, scorer="strict"), strict)
+        with self.assertRaises(ValueError):
+            toolcall.score(self.cases[0], toolcall.oracle(self.cases[0]), scorer="loose")
+    def test_default_score_matches_recorded_strict_results(self):
+        """Replies recorded in results/2026-11-28-quality-full2/fp8: (case index, reply args, strict score)."""
+        by_tool = {c.truth["tool"]: c for c in self.cases}
+        table = [("search_code", {"query": "harbor"}, 0.0), ("search_code", {"query": by_tool["search_code"].truth["args"]["query"]}, 0.0),
+                 ("http_request", {"method": "GET", "url": by_tool["http_request"].truth["args"]["url"]},
+                  float(by_tool["http_request"].truth["args"]["method"] == "GET")),
+                 ("run_tests", dict(by_tool["run_tests"].truth["args"]), 1.0)]
+        for tool, args, want in table:
+            c = by_tool[tool]
+            r = {"finish_reason": "tool_calls", "tool_calls": [{"id": "c", "type": "function",
+                                                                 "function": {"name": tool, "arguments": json.dumps(args)}}]}
+            self.assertEqual(toolcall.score(c, r)["items"][0]["score"], want, (tool, args))
+    def test_norm_normalizations_accept_variants_and_reject_near_misses(self):
+        rf = next(c for c in self.cases if c.truth["tool"] == "read_file")
+        sc = next(c for c in self.cases if c.truth["tool"] == "search_code")
+        def norm(c, **over):
+            return toolcall.score(c, self._resp(c, **over), scorer="norm")["items"][0]["score"]
+        def strict(c, **over):
+            return toolcall.score(c, self._resp(c, **over))["items"][0]["score"]
+        t = rf.truth["args"]
+        self.assertEqual((strict(rf, path="\t" + t["path"] + "\t"), norm(rf, path="\t" + t["path"] + "\t")), (0.0, 1.0))
+        self.assertEqual(norm(rf, path=t["path"][:-1]), 0.0)  # a truncated value is still wrong
+        self.assertEqual((strict(rf, start_line=float(t["start_line"])), norm(rf, start_line=float(t["start_line"]))), (0.0, 1.0))
+        self.assertEqual(norm(rf, start_line=t["start_line"] + 0.5), 0.0)
+        self.assertEqual(norm(rf, start_line=t["start_line"] + 1), 0.0)
+        q = sc.truth["args"]
+        self.assertEqual(norm(sc, path_prefix=q["path_prefix"].rstrip("/")), 0.0)  # trailing slash is not normalized
+        self.assertEqual(norm(sc, query="`" + q["query"] + "`"), 0.0)  # backticks are not normalized
+        self.assertEqual(norm(sc, path_prefix="./" + q["path_prefix"]), 0.0)
+        # a whitespace-padded decoy value stays a decoy
+        dec = sc.truth["decoys"]["query"][0]
+        got = toolcall.score(sc, self._resp(sc, query=" " + dec + " "), scorer="norm")["items"][0]
+        self.assertEqual(got["score"], 0.0)
+        self.assertFalse(got["metrics"]["arg_query"])
+    def test_v3_default_is_norm(self):
+        c = self.cases[0]
+        v3 = type(c)(**{**c.to_dict(), "meta": dict(c.meta, variant="v3")})
+        r = self._resp(v3, **{next(k for k, v in v3.truth["args"].items() if isinstance(v, str)): " " + next(
+            v for v in v3.truth["args"].values() if isinstance(v, str)) + " "})
+        self.assertEqual(toolcall.score(v3, r)["items"][0]["metrics"].get("scorer"), "norm")
 class CodeeditV2Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
