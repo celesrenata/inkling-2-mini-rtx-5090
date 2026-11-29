@@ -1,0 +1,65 @@
+From 76dba8daa25d5e2344cec00a04a1e2c932654c30 Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sun, 29 Nov 2026 15:51:15 -0800
+Subject: [PATCH] serve: park a slot's conversation when a request that does
+ not continue it takes the slot
+
+With --parallel N, a request admitted into a slot whose cached conversation it does not continue overwrote that
+conversation: parking (--conversation-cache-mib) ran only under KV-pool pressure. Measured 2026-11-29 on a 120-minute
+workload replay: 0 parks, prompt-token reuse 37.9% against 46.8% achievable with unlimited retention.
+
+Runtime gains park_slot_on_reuse(b) (default: no-op). The session engine implements it as park_idle_slot(b) when the
+conversation cache is enabled; request_restore calls it for a cached, idle, non-partial slot whose ids the new prompt
+does not start with. The lookup that follows (conversations->best) finds a shared start in the parked image. Without
+--conversation-cache-mib nothing changes.
+---
+ src/program/serve/request_restore.cpp | 5 +++++
+ src/program/serve/session_engine.cpp  | 1 +
+ src/program/serve/state.hpp           | 3 +++
+ 3 files changed, 9 insertions(+)
+
+diff --git a/src/program/serve/request_restore.cpp b/src/program/serve/request_restore.cpp
+index a06f8c6..ec7bb0d 100644
+--- a/src/program/serve/request_restore.cpp
++++ b/src/program/serve/request_restore.cpp
+@@ -90,6 +90,11 @@ Flow Request::restore() {
+         runtime_.solo_out = &solo_book;   // idle while this request works in its slot
+         slot_swapped = true;
+         BSlot& sb = runtime_.bs[(size_t) slot_b];
++        // the slot's own conversation, when this request does not continue it, goes to the RAM tier instead of being
++        // overwritten (only with --conversation-cache-mib): it can come back later, and a shared start (a system
++        // prompt) is found in the cache by the lookup below
++        if (sb.cached && !sb.active && !sb.partial && !sb.ids.empty() && !starts_with(sb.ids, sb.imgs))
++            (void) runtime_.park_slot_on_reuse(slot_b);
+         runtime_.live.clear();
+         runtime_.live_imgs.clear();
+         runtime_.checks.clear();
+diff --git a/src/program/serve/session_engine.cpp b/src/program/serve/session_engine.cpp
+index 73ebe23..25e95f5 100644
+--- a/src/program/serve/session_engine.cpp
++++ b/src/program/serve/session_engine.cpp
+@@ -255,6 +255,7 @@ public:
+     }
+ 
+     // Move an idle elastic-KV session's conversation out of VRAM (to RAM, or disk if already stored) and trim its KV to base.
++    bool park_slot_on_reuse(int b) override { return conversations->enabled() && park_idle_slot(b); }
+     bool park_idle_slot(int b) {
+         ckd_finish();
+         const int idx = b >= 0 ? b : 0;
+diff --git a/src/program/serve/state.hpp b/src/program/serve/state.hpp
+index 07ad7dd..c9656c5 100644
+--- a/src/program/serve/state.hpp
++++ b/src/program/serve/state.hpp
+@@ -124,6 +124,9 @@ public:
+     /// capture_admit, then refuse_parking or parking_admitted by its verdict.
+     bool admit_parking(uint64_t need, uint64_t floor, const char* what, size_t tokens, uint64_t snapshot_bytes);
+     virtual bool park_current(size_t held, int64_t kept) = 0;
++    // A slot a new request takes holds a conversation the request does not continue: park it (RAM tier) rather
++    // than overwrite it. Default: no (the slot's conversation is overwritten, the behaviour before).
++    virtual bool park_slot_on_reuse(int b) { (void) b; return false; }
+     virtual bool copy_from_slot(int b, const ConvCheckpoint* at, std::string& e) = 0;
+     /// Waits for the checkpoint save still on its way to the host, if any; a save that failed drops its checkpoint.  Every
+     /// reader of a checkpoint's bytes (a restore, a copy, a park) calls it first.
+-- 
+2.56.0
+
