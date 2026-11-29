@@ -1,0 +1,4 @@
+item pre-f16 kv=nvfp4 tests=- env=BASALT_PROMPT_ATTN=f16 build=/nix/store/4imc57li3crbzvplib2i98wmnpgm51x4-basalt-inkling2-prefill-0.5.7
+5412cfe33aaecf41a8ad76fe99b9c098d3760b81f311697de563068e6c296992  /nix/store/4imc57li3crbzvplib2i98wmnpgm51x4-basalt-inkling2-prefill-0.5.7/bin/basalt
+28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99  /home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt
+58a9006 docs: full project status brief for outside decision-making

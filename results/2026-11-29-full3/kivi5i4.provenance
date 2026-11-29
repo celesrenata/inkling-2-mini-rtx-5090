@@ -1,0 +1,4 @@
+item kivi5i4 kv=kivi5i4 tests=crossfile,toolcall,codeedit env= build=/nix/store/70ss1vdl4icxwsqcclgcla1prnp9fiqy-basalt-inkling2-kivi-tests-0.5.7
+c5f43d80d76544d467aed4d441e8860a07720c9dfcb653227d3a9fa588c0e424  /nix/store/70ss1vdl4icxwsqcclgcla1prnp9fiqy-basalt-inkling2-kivi-tests-0.5.7/bin/basalt
+28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99  /home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt
+58a9006 docs: full project status brief for outside decision-making
