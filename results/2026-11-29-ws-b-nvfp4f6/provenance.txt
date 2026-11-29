@@ -1,0 +1,8 @@
+c5f43d80d76544d467aed4d441e8860a07720c9dfcb653227d3a9fa588c0e424  /nix/store/70ss1vdl4icxwsqcclgcla1prnp9fiqy-basalt-inkling2-kivi-tests-0.5.7/bin/basalt
+20e68bed78e9209ef18b18c4d4065b7a737eb24b1ff31bae94f15301ee7a81db  /nix/store/70ss1vdl4icxwsqcclgcla1prnp9fiqy-basalt-inkling2-kivi-tests-0.5.7/bin/inkling2_kv_nvfp4_parity
+36b177e1d1f0b296a5ac6cc6aaddb2d28e736c5ae22d50c3b2208eb8209b69d3  /nix/store/70ss1vdl4icxwsqcclgcla1prnp9fiqy-basalt-inkling2-kivi-tests-0.5.7/tools/batch_identity.py
+28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99  /home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt
+BASALT_NVFP4_READER=d1
+BASALT_NVFP4_WRITER=f6
+NVIDIA GeForce RTX 5090, 620.70.06, 575.00 W
+2026-11-29T07:26:50-08:00

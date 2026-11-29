@@ -1,0 +1,3216 @@
+basalt: system: Linux, CUDA driver 13.5 / runtime 13.3
+basalt: gpus: GPU
+basalt load: planning
+basalt inkling2: drafter: DSpark, 3 layers reading target visits 5, 23, 41, 0.49 GiB on the GPU (NVFP4 block products, Q8_0 context projections, the screen's copies), 102 MB of token rows in host memory
+basalt inkling2: card plan: 28.18 GiB free; experts 14.62 GiB, the slots' own 0.49 GiB (125.7 MiB each), shared and spare 3.46 GiB, the least pool 0.14 GiB
+basalt inkling2: KV pool: 9835 MiB, 32768 positions across the 4 slots (8192 a slot when all are full; one slot can reach 8192)
+basalt inkling2: weights on the GPU: dense 1.14 GiB, experts 14.59 GiB; the embedding in host memory (0.86 GiB)
+basalt load: total 18249225440
+basalt load: weights 0 18249225440
+basalt load: share cuda0 0 17224928480
+basalt load: share ram 0 1024296960
+basalt load: stages cuda0 ram
+basalt load: into cuda0
+basalt load: weights 187826176 18249225440
+basalt load: share cuda0 20054016 17224928480
+basalt load: weights 380108800 18249225440
+basalt load: share cuda0 44564480 17224928480
+basalt load: weights 563478528 18249225440
+basalt load: share cuda0 60162048 17224928480
+basalt load: weights 751304704 18249225440
+basalt load: share cuda0 80216064 17224928480
+basalt load: weights 941359104 18249225440
+basalt load: share cuda0 102498304 17224928480
+basalt load: weights 1126077440 18249225440
+basalt load: share cuda0 120324096 17224928480
+basalt load: share ram 1024296960 1024296960
+basalt load: weights 1309509632 18249225440
+basalt load: share cuda0 285212672 17224928480
+basalt load: weights 1492224000 18249225440
+basalt load: share cuda0 467927040 17224928480
+basalt load: weights 1675179936 18249225440
+basalt load: share cuda0 650882976 17224928480
+basalt load: weights 1862897440 18249225440
+basalt load: share cuda0 838600480 17224928480
+basalt load: weights 2047647776 18249225440
+basalt load: share cuda0 1023350816 17224928480
+basalt load: weights 2231232800 18249225440
+basalt load: share cuda0 1206935840 17224928480
+basalt load: weights 2415850656 18249225440
+basalt load: share cuda0 1391553696 17224928480
+basalt load: weights 2598907184 18249225440
+basalt load: share cuda0 1574610224 17224928480
+basalt load: weights 2784774080 18249225440
+basalt load: share cuda0 1760477120 17224928480
+basalt load: weights 2968412752 18249225440
+basalt load: share cuda0 1944115792 17224928480
+basalt load: weights 3152051424 18249225440
+basalt load: share cuda0 2127754464 17224928480
+basalt load: weights 3335690096 18249225440
+basalt load: share cuda0 2311393136 17224928480
+basalt load: weights 3519328768 18249225440
+basalt load: share cuda0 2495031808 17224928480
+basalt load: weights 3702967440 18249225440
+basalt load: share cuda0 2678670480 17224928480
+basalt load: weights 3886606112 18249225440
+basalt load: share cuda0 2862309152 17224928480
+basalt load: weights 4070244784 18249225440
+basalt load: share cuda0 3045947824 17224928480
+basalt load: weights 4253883456 18249225440
+basalt load: share cuda0 3229586496 17224928480
+basalt load: weights 4437522128 18249225440
+basalt load: share cuda0 3413225168 17224928480
+basalt load: weights 4621160800 18249225440
+basalt load: share cuda0 3596863840 17224928480
+basalt load: weights 4804799472 18249225440
+basalt load: share cuda0 3780502512 17224928480
+basalt load: weights 4988438144 18249225440
+basalt load: share cuda0 3964141184 17224928480
+basalt load: weights 5172076816 18249225440
+basalt load: share cuda0 4147779856 17224928480
+basalt load: weights 5355715488 18249225440
+basalt load: share cuda0 4331418528 17224928480
+basalt load: weights 5539354160 18249225440
+basalt load: share cuda0 4515057200 17224928480
+basalt load: weights 5722992832 18249225440
+basalt load: share cuda0 4698695872 17224928480
+basalt load: weights 5906631504 18249225440
+basalt load: share cuda0 4882334544 17224928480
+basalt load: weights 6090270176 18249225440
+basalt load: share cuda0 5065973216 17224928480
+basalt load: weights 6273908848 18249225440
+basalt load: share cuda0 5249611888 17224928480
+basalt load: weights 6457547520 18249225440
+basalt load: share cuda0 5433250560 17224928480
+basalt load: weights 6641186192 18249225440
+basalt load: share cuda0 5616889232 17224928480
+basalt load: weights 6824824864 18249225440
+basalt load: share cuda0 5800527904 17224928480
+basalt load: weights 7008463536 18249225440
+basalt load: share cuda0 5984166576 17224928480
+basalt load: weights 7192102208 18249225440
+basalt load: share cuda0 6167805248 17224928480
+basalt load: weights 7375740880 18249225440
+basalt load: share cuda0 6351443920 17224928480
+basalt load: weights 7559379552 18249225440
+basalt load: share cuda0 6535082592 17224928480
+basalt load: weights 7743018224 18249225440
+basalt load: share cuda0 6718721264 17224928480
+basalt load: weights 7926656896 18249225440
+basalt load: share cuda0 6902359936 17224928480
+basalt load: weights 8110295568 18249225440
+basalt load: share cuda0 7085998608 17224928480
+basalt load: weights 8293934240 18249225440
+basalt load: share cuda0 7269637280 17224928480
+basalt load: weights 8477572912 18249225440
+basalt load: share cuda0 7453275952 17224928480
+basalt load: weights 8661211584 18249225440
+basalt load: share cuda0 7636914624 17224928480
+basalt load: weights 8844850256 18249225440
+basalt load: share cuda0 7820553296 17224928480
+basalt load: weights 9028488928 18249225440
+basalt load: share cuda0 8004191968 17224928480
+basalt load: weights 9212127600 18249225440
+basalt load: share cuda0 8187830640 17224928480
+basalt load: weights 9395766272 18249225440
+basalt load: share cuda0 8371469312 17224928480
+basalt load: weights 9579404944 18249225440
+basalt load: share cuda0 8555107984 17224928480
+basalt load: weights 9763043616 18249225440
+basalt load: share cuda0 8738746656 17224928480
+basalt load: weights 9946682288 18249225440
+basalt load: share cuda0 8922385328 17224928480
+basalt load: weights 10130320960 18249225440
+basalt load: share cuda0 9106024000 17224928480
+basalt load: weights 10313959632 18249225440
+basalt load: share cuda0 9289662672 17224928480
+basalt load: weights 10497598304 18249225440
+basalt load: share cuda0 9473301344 17224928480
+basalt load: weights 10681236976 18249225440
+basalt load: share cuda0 9656940016 17224928480
+basalt load: weights 10864875648 18249225440
+basalt load: share cuda0 9840578688 17224928480
+basalt load: weights 11048514320 18249225440
+basalt load: share cuda0 10024217360 17224928480
+basalt load: weights 11232152992 18249225440
+basalt load: share cuda0 10207856032 17224928480
+basalt load: weights 11415791664 18249225440
+basalt load: share cuda0 10391494704 17224928480
+basalt load: weights 11599430336 18249225440
+basalt load: share cuda0 10575133376 17224928480
+basalt load: weights 11783069008 18249225440
+basalt load: share cuda0 10758772048 17224928480
+basalt load: weights 11966707680 18249225440
+basalt load: share cuda0 10942410720 17224928480
+basalt load: weights 12150346352 18249225440
+basalt load: share cuda0 11126049392 17224928480
+basalt load: weights 12333985024 18249225440
+basalt load: share cuda0 11309688064 17224928480
+basalt load: weights 12517623696 18249225440
+basalt load: share cuda0 11493326736 17224928480
+basalt load: weights 12701262368 18249225440
+basalt load: share cuda0 11676965408 17224928480
+basalt load: weights 12884901040 18249225440
+basalt load: share cuda0 11860604080 17224928480
+basalt load: weights 13068539712 18249225440
+basalt load: share cuda0 12044242752 17224928480
+basalt load: weights 13252178384 18249225440
+basalt load: share cuda0 12227881424 17224928480
+basalt load: weights 13435817056 18249225440
+basalt load: share cuda0 12411520096 17224928480
+basalt load: weights 13619455728 18249225440
+basalt load: share cuda0 12595158768 17224928480
+basalt load: weights 13803094400 18249225440
+basalt load: share cuda0 12778797440 17224928480
+basalt load: weights 13986733072 18249225440
+basalt load: share cuda0 12962436112 17224928480
+basalt load: weights 14179177696 18249225440
+basalt load: share cuda0 13154880736 17224928480
+basalt load: weights 14363727072 18249225440
+basalt load: share cuda0 13339430112 17224928480
+basalt load: weights 14548276448 18249225440
+basalt load: share cuda0 13523979488 17224928480
+basalt load: weights 14732825824 18249225440
+basalt load: share cuda0 13708528864 17224928480
+basalt load: weights 14917375200 18249225440
+basalt load: share cuda0 13893078240 17224928480
+basalt load: weights 15112803552 18249225440
+basalt load: share cuda0 14088506592 17224928480
+basalt load: weights 15297352928 18249225440
+basalt load: share cuda0 14273055968 17224928480
+basalt load: weights 15481902304 18249225440
+basalt load: share cuda0 14457605344 17224928480
+basalt load: weights 15666451680 18249225440
+basalt load: share cuda0 14642154720 17224928480
+basalt load: weights 15851001056 18249225440
+basalt load: share cuda0 14826704096 17224928480
+basalt load: weights 16035550432 18249225440
+basalt load: share cuda0 15011253472 17224928480
+basalt load: weights 16230978784 18249225440
+basalt load: share cuda0 15206681824 17224928480
+basalt load: weights 16415528160 18249225440
+basalt load: share cuda0 15391231200 17224928480
+basalt load: weights 16600077536 18249225440
+basalt load: share cuda0 15575780576 17224928480
+basalt load: weights 16784626912 18249225440
+basalt load: share cuda0 15760329952 17224928480
+basalt load: weights 16969176288 18249225440
+basalt load: share cuda0 15944879328 17224928480
+basalt load: weights 17164604640 18249225440
+basalt load: share cuda0 16140307680 17224928480
+basalt load: weights 17349154016 18249225440
+basalt load: share cuda0 16324857056 17224928480
+basalt load: weights 17533703392 18249225440
+basalt load: share cuda0 16509406432 17224928480
+basalt load: weights 17718252768 18249225440
+basalt load: share cuda0 16693955808 17224928480
+basalt load: weights 17902802144 18249225440
+basalt load: share cuda0 16878505184 17224928480
+basalt load: weights 18087351520 18249225440
+basalt load: share cuda0 17063054560 17224928480
+basalt load: share cuda0 17224928480 17224928480
+basalt load: into ram
+basalt loader: the cards' share is read (16.67 GiB in 1.8 s); RAM next
+basalt load: weights 18249225440 18249225440
+round 0, session x rows: 0x1 1x3 2x2 3x1: identical
+round 0, session x rows: 3x1 2x1 1x1 0x1: identical
+round 0, session x rows: 0x1 1x3: identical
+round 0, session x rows: 1x2 2x1: identical
+round 0, session x rows: 2x3 3x2: identical
+round 1, session x rows: 0x2 1x1 2x3 3x2: identical
+round 1, session x rows: 3x2 2x2 1x2 0x2: identical
+round 1, session x rows: 0x2 1x1: identical
+round 1, session x rows: 1x3 2x2: identical
+round 1, session x rows: 2x1 3x3: identical
+round 2, session x rows: 0x3 1x2 2x1 3x3: identical
+round 2, session x rows: 3x3 2x3 1x3 0x3: identical
+round 2, session x rows: 0x3 1x2: identical
+round 2, session x rows: 1x1 2x3: identical
+round 2, session x rows: 2x2 3x1: identical
+round 3, session x rows: 0x1 1x3 2x2 3x1: identical
+round 3, session x rows: 3x1 2x1 1x1 0x1: identical
+round 3, session x rows: 0x1 1x3: identical
+round 3, session x rows: 1x2 2x1: identical
+round 3, session x rows: 2x3 3x2: identical
+round 4, session x rows: 0x2 1x1 2x3 3x2: identical
+round 4, session x rows: 3x2 2x2 1x2 0x2: identical
+round 4, session x rows: 0x2 1x1: identical
+round 4, session x rows: 1x3 2x2: identical
+round 4, session x rows: 2x1 3x3: identical
+round 5, session x rows: 0x3 1x2 2x1 3x3: identical
+round 5, session x rows: 3x3 2x3 1x3 0x3: identical
+round 5, session x rows: 0x3 1x2: identical
+round 5, session x rows: 1x1 2x3: identical
+round 5, session x rows: 2x2 3x1: identical
+round 6, session x rows: 0x1 1x3 2x2 3x1: identical
+round 6, session x rows: 3x1 2x1 1x1 0x1: identical
+round 6, session x rows: 0x1 1x3: identical
+round 6, session x rows: 1x2 2x1: identical
+round 6, session x rows: 2x3 3x2: identical
+round 7, session x rows: 0x2 1x1 2x3 3x2: identical
+round 7, session x rows: 3x2 2x2 1x2 0x2: identical
+round 7, session x rows: 0x2 1x1: identical
+round 7, session x rows: 1x3 2x2: identical
+round 7, session x rows: 2x1 3x3: identical
+round 8, session x rows: 0x3 1x2 2x1 3x3: identical
+round 8, session x rows: 3x3 2x3 1x3 0x3: identical
+round 8, session x rows: 0x3 1x2: identical
+round 8, session x rows: 1x1 2x3: identical
+round 8, session x rows: 2x2 3x1: identical
+round 9, session x rows: 0x1 1x3 2x2 3x1: identical
+round 9, session x rows: 3x1 2x1 1x1 0x1: identical
+round 9, session x rows: 0x1 1x3: identical
+round 9, session x rows: 1x2 2x1: identical
+round 9, session x rows: 2x3 3x2: identical
+round 10, session x rows: 0x2 1x1 2x3 3x2: identical
+round 10, session x rows: 3x2 2x2 1x2 0x2: identical
+round 10, session x rows: 0x2 1x1: identical
+round 10, session x rows: 1x3 2x2: identical
+round 10, session x rows: 2x1 3x3: identical
+round 11, session x rows: 0x3 1x2 2x1 3x3: identical
+round 11, session x rows: 3x3 2x3 1x3 0x3: identical
+round 11, session x rows: 0x3 1x2: identical
+round 11, session x rows: 1x1 2x3: identical
+round 11, session x rows: 2x2 3x1: identical
+round 12, session x rows: 0x1 1x3 2x2 3x1: identical
+round 12, session x rows: 3x1 2x1 1x1 0x1: identical
+round 12, session x rows: 0x1 1x3: identical
+round 12, session x rows: 1x2 2x1: identical
+round 12, session x rows: 2x3 3x2: identical
+round 13, session x rows: 0x2 1x1 2x3 3x2: identical
+round 13, session x rows: 3x2 2x2 1x2 0x2: identical
+round 13, session x rows: 0x2 1x1: identical
+round 13, session x rows: 1x3 2x2: identical
+round 13, session x rows: 2x1 3x3: identical
+round 14, session x rows: 0x3 1x2 2x1 3x3: identical
+round 14, session x rows: 3x3 2x3 1x3 0x3: identical
+round 14, session x rows: 0x3 1x2: identical
+round 14, session x rows: 1x1 2x3: identical
+round 14, session x rows: 2x2 3x1: identical
+round 15, session x rows: 0x1 1x3 2x2 3x1: identical
+round 15, session x rows: 3x1 2x1 1x1 0x1: identical
+round 15, session x rows: 0x1 1x3: identical
+round 15, session x rows: 1x2 2x1: identical
+round 15, session x rows: 2x3 3x2: identical
+round 16, session x rows: 0x2 1x1 2x3 3x2: identical
+round 16, session x rows: 3x2 2x2 1x2 0x2: identical
+round 16, session x rows: 0x2 1x1: identical
+round 16, session x rows: 1x3 2x2: identical
+round 16, session x rows: 2x1 3x3: identical
+round 17, session x rows: 0x3 1x2 2x1 3x3: identical
+round 17, session x rows: 3x3 2x3 1x3 0x3: identical
+round 17, session x rows: 0x3 1x2: identical
+round 17, session x rows: 1x1 2x3: identical
+round 17, session x rows: 2x2 3x1: identical
+round 18, session x rows: 0x1 1x3 2x2 3x1: identical
+round 18, session x rows: 3x1 2x1 1x1 0x1: identical
+round 18, session x rows: 0x1 1x3: identical
+round 18, session x rows: 1x2 2x1: identical
+round 18, session x rows: 2x3 3x2: identical
+round 19, session x rows: 0x2 1x1 2x3 3x2: identical
+round 19, session x rows: 3x2 2x2 1x2 0x2: identical
+round 19, session x rows: 0x2 1x1: identical
+round 19, session x rows: 1x3 2x2: identical
+round 19, session x rows: 2x1 3x3: identical
+round 20, session x rows: 0x3 1x2 2x1 3x3: identical
+round 20, session x rows: 3x3 2x3 1x3 0x3: identical
+round 20, session x rows: 0x3 1x2: identical
+round 20, session x rows: 1x1 2x3: identical
+round 20, session x rows: 2x2 3x1: identical
+round 21, session x rows: 0x1 1x3 2x2 3x1: identical
+round 21, session x rows: 3x1 2x1 1x1 0x1: identical
+round 21, session x rows: 0x1 1x3: identical
+round 21, session x rows: 1x2 2x1: identical
+round 21, session x rows: 2x3 3x2: identical
+round 22, session x rows: 0x2 1x1 2x3 3x2: identical
+round 22, session x rows: 3x2 2x2 1x2 0x2: identical
+round 22, session x rows: 0x2 1x1: identical
+round 22, session x rows: 1x3 2x2: identical
+round 22, session x rows: 2x1 3x3: identical
+round 23, session x rows: 0x3 1x2 2x1 3x3: identical
+round 23, session x rows: 3x3 2x3 1x3 0x3: identical
+round 23, session x rows: 0x3 1x2: identical
+round 23, session x rows: 1x1 2x3: identical
+round 23, session x rows: 2x2 3x1: identical
+round 24, session x rows: 0x1 1x3 2x2 3x1: identical
+round 24, session x rows: 3x1 2x1 1x1 0x1: identical
+round 24, session x rows: 0x1 1x3: identical
+round 24, session x rows: 1x2 2x1: identical
+round 24, session x rows: 2x3 3x2: identical
+round 25, session x rows: 0x2 1x1 2x3 3x2: identical
+round 25, session x rows: 3x2 2x2 1x2 0x2: identical
+round 25, session x rows: 0x2 1x1: identical
+round 25, session x rows: 1x3 2x2: identical
+round 25, session x rows: 2x1 3x3: identical
+round 26, session x rows: 0x3 1x2 2x1 3x3: identical
+round 26, session x rows: 3x3 2x3 1x3 0x3: identical
+round 26, session x rows: 0x3 1x2: identical
+round 26, session x rows: 1x1 2x3: identical
+round 26, session x rows: 2x2 3x1: identical
+round 27, session x rows: 0x1 1x3 2x2 3x1: identical
+round 27, session x rows: 3x1 2x1 1x1 0x1: identical
+round 27, session x rows: 0x1 1x3: identical
+round 27, session x rows: 1x2 2x1: identical
+round 27, session x rows: 2x3 3x2: identical
+round 28, session x rows: 0x2 1x1 2x3 3x2: identical
+round 28, session x rows: 3x2 2x2 1x2 0x2: identical
+round 28, session x rows: 0x2 1x1: identical
+round 28, session x rows: 1x3 2x2: identical
+round 28, session x rows: 2x1 3x3: identical
+round 29, session x rows: 0x3 1x2 2x1 3x3: identical
+round 29, session x rows: 3x3 2x3 1x3 0x3: identical
+round 29, session x rows: 0x3 1x2: identical
+round 29, session x rows: 1x1 2x3: identical
+round 29, session x rows: 2x2 3x1: identical
+round 30, session x rows: 0x1 1x3 2x2 3x1: identical
+round 30, session x rows: 3x1 2x1 1x1 0x1: identical
+round 30, session x rows: 0x1 1x3: identical
+round 30, session x rows: 1x2 2x1: identical
+round 30, session x rows: 2x3 3x2: identical
+round 31, session x rows: 0x2 1x1 2x3 3x2: identical
+round 31, session x rows: 3x2 2x2 1x2 0x2: identical
+round 31, session x rows: 0x2 1x1: identical
+round 31, session x rows: 1x3 2x2: identical
+round 31, session x rows: 2x1 3x3: identical
+round 32, session x rows: 0x3 1x2 2x1 3x3: identical
+round 32, session x rows: 3x3 2x3 1x3 0x3: identical
+round 32, session x rows: 0x3 1x2: identical
+round 32, session x rows: 1x1 2x3: identical
+round 32, session x rows: 2x2 3x1: identical
+round 33, session x rows: 0x1 1x3 2x2 3x1: identical
+round 33, session x rows: 3x1 2x1 1x1 0x1: identical
+round 33, session x rows: 0x1 1x3: identical
+round 33, session x rows: 1x2 2x1: identical
+round 33, session x rows: 2x3 3x2: identical
+round 34, session x rows: 0x2 1x1 2x3 3x2: identical
+round 34, session x rows: 3x2 2x2 1x2 0x2: identical
+round 34, session x rows: 0x2 1x1: identical
+round 34, session x rows: 1x3 2x2: identical
+round 34, session x rows: 2x1 3x3: identical
+round 35, session x rows: 0x3 1x2 2x1 3x3: identical
+round 35, session x rows: 3x3 2x3 1x3 0x3: identical
+round 35, session x rows: 0x3 1x2: identical
+round 35, session x rows: 1x1 2x3: identical
+round 35, session x rows: 2x2 3x1: identical
+round 36, session x rows: 0x1 1x3 2x2 3x1: identical
+round 36, session x rows: 3x1 2x1 1x1 0x1: identical
+round 36, session x rows: 0x1 1x3: identical
+round 36, session x rows: 1x2 2x1: identical
+round 36, session x rows: 2x3 3x2: identical
+round 37, session x rows: 0x2 1x1 2x3 3x2: identical
+round 37, session x rows: 3x2 2x2 1x2 0x2: identical
+round 37, session x rows: 0x2 1x1: identical
+round 37, session x rows: 1x3 2x2: identical
+round 37, session x rows: 2x1 3x3: identical
+round 38, session x rows: 0x3 1x2 2x1 3x3: identical
+round 38, session x rows: 3x3 2x3 1x3 0x3: identical
+round 38, session x rows: 0x3 1x2: identical
+round 38, session x rows: 1x1 2x3: identical
+round 38, session x rows: 2x2 3x1: identical
+round 39, session x rows: 0x1 1x3 2x2 3x1: identical
+round 39, session x rows: 3x1 2x1 1x1 0x1: identical
+round 39, session x rows: 0x1 1x3: identical
+round 39, session x rows: 1x2 2x1: identical
+round 39, session x rows: 2x3 3x2: identical
+round 40, session x rows: 0x2 1x1 2x3 3x2: identical
+round 40, session x rows: 3x2 2x2 1x2 0x2: identical
+round 40, session x rows: 0x2 1x1: identical
+round 40, session x rows: 1x3 2x2: identical
+round 40, session x rows: 2x1 3x3: identical
+round 41, session x rows: 0x3 1x2 2x1 3x3: identical
+round 41, session x rows: 3x3 2x3 1x3 0x3: identical
+round 41, session x rows: 0x3 1x2: identical
+round 41, session x rows: 1x1 2x3: identical
+round 41, session x rows: 2x2 3x1: identical
+round 42, session x rows: 0x1 1x3 2x2 3x1: identical
+round 42, session x rows: 3x1 2x1 1x1 0x1: identical
+round 42, session x rows: 0x1 1x3: identical
+round 42, session x rows: 1x2 2x1: identical
+round 42, session x rows: 2x3 3x2: identical
+round 43, session x rows: 0x2 1x1 2x3 3x2: identical
+round 43, session x rows: 3x2 2x2 1x2 0x2: identical
+round 43, session x rows: 0x2 1x1: identical
+round 43, session x rows: 1x3 2x2: identical
+round 43, session x rows: 2x1 3x3: identical
+round 44, session x rows: 0x3 1x2 2x1 3x3: identical
+round 44, session x rows: 3x3 2x3 1x3 0x3: identical
+round 44, session x rows: 0x3 1x2: identical
+round 44, session x rows: 1x1 2x3: identical
+round 44, session x rows: 2x2 3x1: identical
+round 45, session x rows: 0x1 1x3 2x2 3x1: identical
+round 45, session x rows: 3x1 2x1 1x1 0x1: identical
+round 45, session x rows: 0x1 1x3: identical
+round 45, session x rows: 1x2 2x1: identical
+round 45, session x rows: 2x3 3x2: identical
+round 46, session x rows: 0x2 1x1 2x3 3x2: identical
+round 46, session x rows: 3x2 2x2 1x2 0x2: identical
+round 46, session x rows: 0x2 1x1: identical
+round 46, session x rows: 1x3 2x2: identical
+round 46, session x rows: 2x1 3x3: identical
+round 47, session x rows: 0x3 1x2 2x1 3x3: identical
+round 47, session x rows: 3x3 2x3 1x3 0x3: identical
+round 47, session x rows: 0x3 1x2: identical
+round 47, session x rows: 1x1 2x3: identical
+round 47, session x rows: 2x2 3x1: identical
+round 48, session x rows: 0x1 1x3 2x2 3x1: identical
+round 48, session x rows: 3x1 2x1 1x1 0x1: identical
+round 48, session x rows: 0x1 1x3: identical
+round 48, session x rows: 1x2 2x1: identical
+round 48, session x rows: 2x3 3x2: identical
+round 49, session x rows: 0x2 1x1 2x3 3x2: identical
+round 49, session x rows: 3x2 2x2 1x2 0x2: identical
+round 49, session x rows: 0x2 1x1: identical
+round 49, session x rows: 1x3 2x2: identical
+round 49, session x rows: 2x1 3x3: identical
+round 50, session x rows: 0x3 1x2 2x1 3x3: identical
+round 50, session x rows: 3x3 2x3 1x3 0x3: identical
+round 50, session x rows: 0x3 1x2: identical
+round 50, session x rows: 1x1 2x3: identical
+round 50, session x rows: 2x2 3x1: identical
+round 51, session x rows: 0x1 1x3 2x2 3x1: identical
+round 51, session x rows: 3x1 2x1 1x1 0x1: identical
+round 51, session x rows: 0x1 1x3: identical
+round 51, session x rows: 1x2 2x1: identical
+round 51, session x rows: 2x3 3x2: identical
+round 52, session x rows: 0x2 1x1 2x3 3x2: identical
+round 52, session x rows: 3x2 2x2 1x2 0x2: identical
+round 52, session x rows: 0x2 1x1: identical
+round 52, session x rows: 1x3 2x2: identical
+round 52, session x rows: 2x1 3x3: identical
+round 53, session x rows: 0x3 1x2 2x1 3x3: identical
+round 53, session x rows: 3x3 2x3 1x3 0x3: identical
+round 53, session x rows: 0x3 1x2: identical
+round 53, session x rows: 1x1 2x3: identical
+round 53, session x rows: 2x2 3x1: identical
+round 54, session x rows: 0x1 1x3 2x2 3x1: identical
+round 54, session x rows: 3x1 2x1 1x1 0x1: identical
+round 54, session x rows: 0x1 1x3: identical
+round 54, session x rows: 1x2 2x1: identical
+round 54, session x rows: 2x3 3x2: identical
+round 55, session x rows: 0x2 1x1 2x3 3x2: identical
+round 55, session x rows: 3x2 2x2 1x2 0x2: identical
+round 55, session x rows: 0x2 1x1: identical
+round 55, session x rows: 1x3 2x2: identical
+round 55, session x rows: 2x1 3x3: identical
+round 56, session x rows: 0x3 1x2 2x1 3x3: identical
+round 56, session x rows: 3x3 2x3 1x3 0x3: identical
+round 56, session x rows: 0x3 1x2: identical
+round 56, session x rows: 1x1 2x3: identical
+round 56, session x rows: 2x2 3x1: identical
+round 57, session x rows: 0x1 1x3 2x2 3x1: identical
+round 57, session x rows: 3x1 2x1 1x1 0x1: identical
+round 57, session x rows: 0x1 1x3: identical
+round 57, session x rows: 1x2 2x1: identical
+round 57, session x rows: 2x3 3x2: identical
+round 58, session x rows: 0x2 1x1 2x3 3x2: identical
+round 58, session x rows: 3x2 2x2 1x2 0x2: identical
+round 58, session x rows: 0x2 1x1: identical
+round 58, session x rows: 1x3 2x2: identical
+round 58, session x rows: 2x1 3x3: identical
+round 59, session x rows: 0x3 1x2 2x1 3x3: identical
+round 59, session x rows: 3x3 2x3 1x3 0x3: identical
+round 59, session x rows: 0x3 1x2: identical
+round 59, session x rows: 1x1 2x3: identical
+round 59, session x rows: 2x2 3x1: identical
+round 60, session x rows: 0x1 1x3 2x2 3x1: identical
+round 60, session x rows: 3x1 2x1 1x1 0x1: identical
+round 60, session x rows: 0x1 1x3: identical
+round 60, session x rows: 1x2 2x1: identical
+round 60, session x rows: 2x3 3x2: identical
+round 61, session x rows: 0x2 1x1 2x3 3x2: identical
+round 61, session x rows: 3x2 2x2 1x2 0x2: identical
+round 61, session x rows: 0x2 1x1: identical
+round 61, session x rows: 1x3 2x2: identical
+round 61, session x rows: 2x1 3x3: identical
+round 62, session x rows: 0x3 1x2 2x1 3x3: identical
+round 62, session x rows: 3x3 2x3 1x3 0x3: identical
+round 62, session x rows: 0x3 1x2: identical
+round 62, session x rows: 1x1 2x3: identical
+round 62, session x rows: 2x2 3x1: identical
+round 63, session x rows: 0x1 1x3 2x2 3x1: identical
+round 63, session x rows: 3x1 2x1 1x1 0x1: identical
+round 63, session x rows: 0x1 1x3: identical
+round 63, session x rows: 1x2 2x1: identical
+round 63, session x rows: 2x3 3x2: identical
+round 64, session x rows: 0x2 1x1 2x3 3x2: identical
+round 64, session x rows: 3x2 2x2 1x2 0x2: identical
+round 64, session x rows: 0x2 1x1: identical
+round 64, session x rows: 1x3 2x2: identical
+round 64, session x rows: 2x1 3x3: identical
+round 65, session x rows: 0x3 1x2 2x1 3x3: identical
+round 65, session x rows: 3x3 2x3 1x3 0x3: identical
+round 65, session x rows: 0x3 1x2: identical
+round 65, session x rows: 1x1 2x3: identical
+round 65, session x rows: 2x2 3x1: identical
+round 66, session x rows: 0x1 1x3 2x2 3x1: identical
+round 66, session x rows: 3x1 2x1 1x1 0x1: identical
+round 66, session x rows: 0x1 1x3: identical
+round 66, session x rows: 1x2 2x1: identical
+round 66, session x rows: 2x3 3x2: identical
+round 67, session x rows: 0x2 1x1 2x3 3x2: identical
+round 67, session x rows: 3x2 2x2 1x2 0x2: identical
+round 67, session x rows: 0x2 1x1: identical
+round 67, session x rows: 1x3 2x2: identical
+round 67, session x rows: 2x1 3x3: identical
+round 68, session x rows: 0x3 1x2 2x1 3x3: identical
+round 68, session x rows: 3x3 2x3 1x3 0x3: identical
+round 68, session x rows: 0x3 1x2: identical
+round 68, session x rows: 1x1 2x3: identical
+round 68, session x rows: 2x2 3x1: identical
+round 69, session x rows: 0x1 1x3 2x2 3x1: identical
+round 69, session x rows: 3x1 2x1 1x1 0x1: identical
+round 69, session x rows: 0x1 1x3: identical
+round 69, session x rows: 1x2 2x1: identical
+round 69, session x rows: 2x3 3x2: identical
+round 70, session x rows: 0x2 1x1 2x3 3x2: identical
+round 70, session x rows: 3x2 2x2 1x2 0x2: identical
+round 70, session x rows: 0x2 1x1: identical
+round 70, session x rows: 1x3 2x2: identical
+round 70, session x rows: 2x1 3x3: identical
+round 71, session x rows: 0x3 1x2 2x1 3x3: identical
+round 71, session x rows: 3x3 2x3 1x3 0x3: identical
+round 71, session x rows: 0x3 1x2: identical
+round 71, session x rows: 1x1 2x3: identical
+round 71, session x rows: 2x2 3x1: identical
+round 72, session x rows: 0x1 1x3 2x2 3x1: identical
+round 72, session x rows: 3x1 2x1 1x1 0x1: identical
+round 72, session x rows: 0x1 1x3: identical
+round 72, session x rows: 1x2 2x1: identical
+round 72, session x rows: 2x3 3x2: identical
+round 73, session x rows: 0x2 1x1 2x3 3x2: identical
+round 73, session x rows: 3x2 2x2 1x2 0x2: identical
+round 73, session x rows: 0x2 1x1: identical
+round 73, session x rows: 1x3 2x2: identical
+round 73, session x rows: 2x1 3x3: identical
+round 74, session x rows: 0x3 1x2 2x1 3x3: identical
+round 74, session x rows: 3x3 2x3 1x3 0x3: identical
+round 74, session x rows: 0x3 1x2: identical
+round 74, session x rows: 1x1 2x3: identical
+round 74, session x rows: 2x2 3x1: identical
+round 75, session x rows: 0x1 1x3 2x2 3x1: identical
+round 75, session x rows: 3x1 2x1 1x1 0x1: identical
+round 75, session x rows: 0x1 1x3: identical
+round 75, session x rows: 1x2 2x1: identical
+round 75, session x rows: 2x3 3x2: identical
+round 76, session x rows: 0x2 1x1 2x3 3x2: identical
+round 76, session x rows: 3x2 2x2 1x2 0x2: identical
+round 76, session x rows: 0x2 1x1: identical
+round 76, session x rows: 1x3 2x2: identical
+round 76, session x rows: 2x1 3x3: identical
+round 77, session x rows: 0x3 1x2 2x1 3x3: identical
+round 77, session x rows: 3x3 2x3 1x3 0x3: identical
+round 77, session x rows: 0x3 1x2: identical
+round 77, session x rows: 1x1 2x3: identical
+round 77, session x rows: 2x2 3x1: identical
+round 78, session x rows: 0x1 1x3 2x2 3x1: identical
+round 78, session x rows: 3x1 2x1 1x1 0x1: identical
+round 78, session x rows: 0x1 1x3: identical
+round 78, session x rows: 1x2 2x1: identical
+round 78, session x rows: 2x3 3x2: identical
+round 79, session x rows: 0x2 1x1 2x3 3x2: identical
+round 79, session x rows: 3x2 2x2 1x2 0x2: identical
+round 79, session x rows: 0x2 1x1: identical
+round 79, session x rows: 1x3 2x2: identical
+round 79, session x rows: 2x1 3x3: identical
+round 80, session x rows: 0x3 1x2 2x1 3x3: identical
+round 80, session x rows: 3x3 2x3 1x3 0x3: identical
+round 80, session x rows: 0x3 1x2: identical
+round 80, session x rows: 1x1 2x3: identical
+round 80, session x rows: 2x2 3x1: identical
+round 81, session x rows: 0x1 1x3 2x2 3x1: identical
+round 81, session x rows: 3x1 2x1 1x1 0x1: identical
+round 81, session x rows: 0x1 1x3: identical
+round 81, session x rows: 1x2 2x1: identical
+round 81, session x rows: 2x3 3x2: identical
+round 82, session x rows: 0x2 1x1 2x3 3x2: identical
+round 82, session x rows: 3x2 2x2 1x2 0x2: identical
+round 82, session x rows: 0x2 1x1: identical
+round 82, session x rows: 1x3 2x2: identical
+round 82, session x rows: 2x1 3x3: identical
+round 83, session x rows: 0x3 1x2 2x1 3x3: identical
+round 83, session x rows: 3x3 2x3 1x3 0x3: identical
+round 83, session x rows: 0x3 1x2: identical
+round 83, session x rows: 1x1 2x3: identical
+round 83, session x rows: 2x2 3x1: identical
+round 84, session x rows: 0x1 1x3 2x2 3x1: identical
+round 84, session x rows: 3x1 2x1 1x1 0x1: identical
+round 84, session x rows: 0x1 1x3: identical
+round 84, session x rows: 1x2 2x1: identical
+round 84, session x rows: 2x3 3x2: identical
+round 85, session x rows: 0x2 1x1 2x3 3x2: identical
+round 85, session x rows: 3x2 2x2 1x2 0x2: identical
+round 85, session x rows: 0x2 1x1: identical
+round 85, session x rows: 1x3 2x2: identical
+round 85, session x rows: 2x1 3x3: identical
+round 86, session x rows: 0x3 1x2 2x1 3x3: identical
+round 86, session x rows: 3x3 2x3 1x3 0x3: identical
+round 86, session x rows: 0x3 1x2: identical
+round 86, session x rows: 1x1 2x3: identical
+round 86, session x rows: 2x2 3x1: identical
+round 87, session x rows: 0x1 1x3 2x2 3x1: identical
+round 87, session x rows: 3x1 2x1 1x1 0x1: identical
+round 87, session x rows: 0x1 1x3: identical
+round 87, session x rows: 1x2 2x1: identical
+round 87, session x rows: 2x3 3x2: identical
+round 88, session x rows: 0x2 1x1 2x3 3x2: identical
+round 88, session x rows: 3x2 2x2 1x2 0x2: identical
+round 88, session x rows: 0x2 1x1: identical
+round 88, session x rows: 1x3 2x2: identical
+round 88, session x rows: 2x1 3x3: identical
+round 89, session x rows: 0x3 1x2 2x1 3x3: identical
+round 89, session x rows: 3x3 2x3 1x3 0x3: identical
+round 89, session x rows: 0x3 1x2: identical
+round 89, session x rows: 1x1 2x3: identical
+round 89, session x rows: 2x2 3x1: identical
+round 90, session x rows: 0x1 1x3 2x2 3x1: identical
+round 90, session x rows: 3x1 2x1 1x1 0x1: identical
+round 90, session x rows: 0x1 1x3: identical
+round 90, session x rows: 1x2 2x1: identical
+round 90, session x rows: 2x3 3x2: identical
+round 91, session x rows: 0x2 1x1 2x3 3x2: identical
+round 91, session x rows: 3x2 2x2 1x2 0x2: identical
+round 91, session x rows: 0x2 1x1: identical
+round 91, session x rows: 1x3 2x2: identical
+round 91, session x rows: 2x1 3x3: identical
+round 92, session x rows: 0x3 1x2 2x1 3x3: identical
+round 92, session x rows: 3x3 2x3 1x3 0x3: identical
+round 92, session x rows: 0x3 1x2: identical
+round 92, session x rows: 1x1 2x3: identical
+round 92, session x rows: 2x2 3x1: identical
+round 93, session x rows: 0x1 1x3 2x2 3x1: identical
+round 93, session x rows: 3x1 2x1 1x1 0x1: identical
+round 93, session x rows: 0x1 1x3: identical
+round 93, session x rows: 1x2 2x1: identical
+round 93, session x rows: 2x3 3x2: identical
+round 94, session x rows: 0x2 1x1 2x3 3x2: identical
+round 94, session x rows: 3x2 2x2 1x2 0x2: identical
+round 94, session x rows: 0x2 1x1: identical
+round 94, session x rows: 1x3 2x2: identical
+round 94, session x rows: 2x1 3x3: identical
+round 95, session x rows: 0x3 1x2 2x1 3x3: identical
+round 95, session x rows: 3x3 2x3 1x3 0x3: identical
+round 95, session x rows: 0x3 1x2: identical
+round 95, session x rows: 1x1 2x3: identical
+round 95, session x rows: 2x2 3x1: identical
+round 96, session x rows: 0x1 1x3 2x2 3x1: identical
+round 96, session x rows: 3x1 2x1 1x1 0x1: identical
+round 96, session x rows: 0x1 1x3: identical
+round 96, session x rows: 1x2 2x1: identical
+round 96, session x rows: 2x3 3x2: identical
+round 97, session x rows: 0x2 1x1 2x3 3x2: identical
+round 97, session x rows: 3x2 2x2 1x2 0x2: identical
+round 97, session x rows: 0x2 1x1: identical
+round 97, session x rows: 1x3 2x2: identical
+round 97, session x rows: 2x1 3x3: identical
+round 98, session x rows: 0x3 1x2 2x1 3x3: identical
+round 98, session x rows: 3x3 2x3 1x3 0x3: identical
+round 98, session x rows: 0x3 1x2: identical
+round 98, session x rows: 1x1 2x3: identical
+round 98, session x rows: 2x2 3x1: identical
+round 99, session x rows: 0x1 1x3 2x2 3x1: identical
+round 99, session x rows: 3x1 2x1 1x1 0x1: identical
+round 99, session x rows: 0x1 1x3: identical
+round 99, session x rows: 1x2 2x1: identical
+round 99, session x rows: 2x3 3x2: identical
+round 100, session x rows: 0x2 1x1 2x3 3x2: identical
+round 100, session x rows: 3x2 2x2 1x2 0x2: identical
+round 100, session x rows: 0x2 1x1: identical
+round 100, session x rows: 1x3 2x2: identical
+round 100, session x rows: 2x1 3x3: identical
+round 101, session x rows: 0x3 1x2 2x1 3x3: identical
+round 101, session x rows: 3x3 2x3 1x3 0x3: identical
+round 101, session x rows: 0x3 1x2: identical
+round 101, session x rows: 1x1 2x3: identical
+round 101, session x rows: 2x2 3x1: identical
+round 102, session x rows: 0x1 1x3 2x2 3x1: identical
+round 102, session x rows: 3x1 2x1 1x1 0x1: identical
+round 102, session x rows: 0x1 1x3: identical
+round 102, session x rows: 1x2 2x1: identical
+round 102, session x rows: 2x3 3x2: identical
+round 103, session x rows: 0x2 1x1 2x3 3x2: identical
+round 103, session x rows: 3x2 2x2 1x2 0x2: identical
+round 103, session x rows: 0x2 1x1: identical
+round 103, session x rows: 1x3 2x2: identical
+round 103, session x rows: 2x1 3x3: identical
+round 104, session x rows: 0x3 1x2 2x1 3x3: identical
+round 104, session x rows: 3x3 2x3 1x3 0x3: identical
+round 104, session x rows: 0x3 1x2: identical
+round 104, session x rows: 1x1 2x3: identical
+round 104, session x rows: 2x2 3x1: identical
+round 105, session x rows: 0x1 1x3 2x2 3x1: identical
+round 105, session x rows: 3x1 2x1 1x1 0x1: identical
+round 105, session x rows: 0x1 1x3: identical
+round 105, session x rows: 1x2 2x1: identical
+round 105, session x rows: 2x3 3x2: identical
+round 106, session x rows: 0x2 1x1 2x3 3x2: identical
+round 106, session x rows: 3x2 2x2 1x2 0x2: identical
+round 106, session x rows: 0x2 1x1: identical
+round 106, session x rows: 1x3 2x2: identical
+round 106, session x rows: 2x1 3x3: identical
+round 107, session x rows: 0x3 1x2 2x1 3x3: identical
+round 107, session x rows: 3x3 2x3 1x3 0x3: identical
+round 107, session x rows: 0x3 1x2: identical
+round 107, session x rows: 1x1 2x3: identical
+round 107, session x rows: 2x2 3x1: identical
+round 108, session x rows: 0x1 1x3 2x2 3x1: identical
+round 108, session x rows: 3x1 2x1 1x1 0x1: identical
+round 108, session x rows: 0x1 1x3: identical
+round 108, session x rows: 1x2 2x1: identical
+round 108, session x rows: 2x3 3x2: identical
+round 109, session x rows: 0x2 1x1 2x3 3x2: identical
+round 109, session x rows: 3x2 2x2 1x2 0x2: identical
+round 109, session x rows: 0x2 1x1: identical
+round 109, session x rows: 1x3 2x2: identical
+round 109, session x rows: 2x1 3x3: identical
+round 110, session x rows: 0x3 1x2 2x1 3x3: identical
+round 110, session x rows: 3x3 2x3 1x3 0x3: identical
+round 110, session x rows: 0x3 1x2: identical
+round 110, session x rows: 1x1 2x3: identical
+round 110, session x rows: 2x2 3x1: identical
+round 111, session x rows: 0x1 1x3 2x2 3x1: identical
+round 111, session x rows: 3x1 2x1 1x1 0x1: identical
+round 111, session x rows: 0x1 1x3: identical
+round 111, session x rows: 1x2 2x1: identical
+round 111, session x rows: 2x3 3x2: identical
+round 112, session x rows: 0x2 1x1 2x3 3x2: identical
+round 112, session x rows: 3x2 2x2 1x2 0x2: identical
+round 112, session x rows: 0x2 1x1: identical
+round 112, session x rows: 1x3 2x2: identical
+round 112, session x rows: 2x1 3x3: identical
+round 113, session x rows: 0x3 1x2 2x1 3x3: identical
+round 113, session x rows: 3x3 2x3 1x3 0x3: identical
+round 113, session x rows: 0x3 1x2: identical
+round 113, session x rows: 1x1 2x3: identical
+round 113, session x rows: 2x2 3x1: identical
+round 114, session x rows: 0x1 1x3 2x2 3x1: identical
+round 114, session x rows: 3x1 2x1 1x1 0x1: identical
+round 114, session x rows: 0x1 1x3: identical
+round 114, session x rows: 1x2 2x1: identical
+round 114, session x rows: 2x3 3x2: identical
+round 115, session x rows: 0x2 1x1 2x3 3x2: identical
+round 115, session x rows: 3x2 2x2 1x2 0x2: identical
+round 115, session x rows: 0x2 1x1: identical
+round 115, session x rows: 1x3 2x2: identical
+round 115, session x rows: 2x1 3x3: identical
+round 116, session x rows: 0x3 1x2 2x1 3x3: identical
+round 116, session x rows: 3x3 2x3 1x3 0x3: identical
+round 116, session x rows: 0x3 1x2: identical
+round 116, session x rows: 1x1 2x3: identical
+round 116, session x rows: 2x2 3x1: identical
+round 117, session x rows: 0x1 1x3 2x2 3x1: identical
+round 117, session x rows: 3x1 2x1 1x1 0x1: identical
+round 117, session x rows: 0x1 1x3: identical
+round 117, session x rows: 1x2 2x1: identical
+round 117, session x rows: 2x3 3x2: identical
+round 118, session x rows: 0x2 1x1 2x3 3x2: identical
+round 118, session x rows: 3x2 2x2 1x2 0x2: identical
+round 118, session x rows: 0x2 1x1: identical
+round 118, session x rows: 1x3 2x2: identical
+round 118, session x rows: 2x1 3x3: identical
+round 119, session x rows: 0x3 1x2 2x1 3x3: identical
+round 119, session x rows: 3x3 2x3 1x3 0x3: identical
+round 119, session x rows: 0x3 1x2: identical
+round 119, session x rows: 1x1 2x3: identical
+round 119, session x rows: 2x2 3x1: identical
+round 120, session x rows: 0x1 1x3 2x2 3x1: identical
+round 120, session x rows: 3x1 2x1 1x1 0x1: identical
+round 120, session x rows: 0x1 1x3: identical
+round 120, session x rows: 1x2 2x1: identical
+round 120, session x rows: 2x3 3x2: identical
+round 121, session x rows: 0x2 1x1 2x3 3x2: identical
+round 121, session x rows: 3x2 2x2 1x2 0x2: identical
+round 121, session x rows: 0x2 1x1: identical
+round 121, session x rows: 1x3 2x2: identical
+round 121, session x rows: 2x1 3x3: identical
+round 122, session x rows: 0x3 1x2 2x1 3x3: identical
+round 122, session x rows: 3x3 2x3 1x3 0x3: identical
+round 122, session x rows: 0x3 1x2: identical
+round 122, session x rows: 1x1 2x3: identical
+round 122, session x rows: 2x2 3x1: identical
+round 123, session x rows: 0x1 1x3 2x2 3x1: identical
+round 123, session x rows: 3x1 2x1 1x1 0x1: identical
+round 123, session x rows: 0x1 1x3: identical
+round 123, session x rows: 1x2 2x1: identical
+round 123, session x rows: 2x3 3x2: identical
+round 124, session x rows: 0x2 1x1 2x3 3x2: identical
+round 124, session x rows: 3x2 2x2 1x2 0x2: identical
+round 124, session x rows: 0x2 1x1: identical
+round 124, session x rows: 1x3 2x2: identical
+round 124, session x rows: 2x1 3x3: identical
+round 125, session x rows: 0x3 1x2 2x1 3x3: identical
+round 125, session x rows: 3x3 2x3 1x3 0x3: identical
+round 125, session x rows: 0x3 1x2: identical
+round 125, session x rows: 1x1 2x3: identical
+round 125, session x rows: 2x2 3x1: identical
+round 126, session x rows: 0x1 1x3 2x2 3x1: identical
+round 126, session x rows: 3x1 2x1 1x1 0x1: identical
+round 126, session x rows: 0x1 1x3: identical
+round 126, session x rows: 1x2 2x1: identical
+round 126, session x rows: 2x3 3x2: identical
+round 127, session x rows: 0x2 1x1 2x3 3x2: identical
+round 127, session x rows: 3x2 2x2 1x2 0x2: identical
+round 127, session x rows: 0x2 1x1: identical
+round 127, session x rows: 1x3 2x2: identical
+round 127, session x rows: 2x1 3x3: identical
+round 128, session x rows: 0x3 1x2 2x1 3x3: identical
+round 128, session x rows: 3x3 2x3 1x3 0x3: identical
+round 128, session x rows: 0x3 1x2: identical
+round 128, session x rows: 1x1 2x3: identical
+round 128, session x rows: 2x2 3x1: identical
+round 129, session x rows: 0x1 1x3 2x2 3x1: identical
+round 129, session x rows: 3x1 2x1 1x1 0x1: identical
+round 129, session x rows: 0x1 1x3: identical
+round 129, session x rows: 1x2 2x1: identical
+round 129, session x rows: 2x3 3x2: identical
+round 130, session x rows: 0x2 1x1 2x3 3x2: identical
+round 130, session x rows: 3x2 2x2 1x2 0x2: identical
+round 130, session x rows: 0x2 1x1: identical
+round 130, session x rows: 1x3 2x2: identical
+round 130, session x rows: 2x1 3x3: identical
+round 131, session x rows: 0x3 1x2 2x1 3x3: identical
+round 131, session x rows: 3x3 2x3 1x3 0x3: identical
+round 131, session x rows: 0x3 1x2: identical
+round 131, session x rows: 1x1 2x3: identical
+round 131, session x rows: 2x2 3x1: identical
+round 132, session x rows: 0x1 1x3 2x2 3x1: identical
+round 132, session x rows: 3x1 2x1 1x1 0x1: identical
+round 132, session x rows: 0x1 1x3: identical
+round 132, session x rows: 1x2 2x1: identical
+round 132, session x rows: 2x3 3x2: identical
+round 133, session x rows: 0x2 1x1 2x3 3x2: identical
+round 133, session x rows: 3x2 2x2 1x2 0x2: identical
+round 133, session x rows: 0x2 1x1: identical
+round 133, session x rows: 1x3 2x2: identical
+round 133, session x rows: 2x1 3x3: identical
+round 134, session x rows: 0x3 1x2 2x1 3x3: identical
+round 134, session x rows: 3x3 2x3 1x3 0x3: identical
+round 134, session x rows: 0x3 1x2: identical
+round 134, session x rows: 1x1 2x3: identical
+round 134, session x rows: 2x2 3x1: identical
+round 135, session x rows: 0x1 1x3 2x2 3x1: identical
+round 135, session x rows: 3x1 2x1 1x1 0x1: identical
+round 135, session x rows: 0x1 1x3: identical
+round 135, session x rows: 1x2 2x1: identical
+round 135, session x rows: 2x3 3x2: identical
+round 136, session x rows: 0x2 1x1 2x3 3x2: identical
+round 136, session x rows: 3x2 2x2 1x2 0x2: identical
+round 136, session x rows: 0x2 1x1: identical
+round 136, session x rows: 1x3 2x2: identical
+round 136, session x rows: 2x1 3x3: identical
+round 137, session x rows: 0x3 1x2 2x1 3x3: identical
+round 137, session x rows: 3x3 2x3 1x3 0x3: identical
+round 137, session x rows: 0x3 1x2: identical
+round 137, session x rows: 1x1 2x3: identical
+round 137, session x rows: 2x2 3x1: identical
+round 138, session x rows: 0x1 1x3 2x2 3x1: identical
+round 138, session x rows: 3x1 2x1 1x1 0x1: identical
+round 138, session x rows: 0x1 1x3: identical
+round 138, session x rows: 1x2 2x1: identical
+round 138, session x rows: 2x3 3x2: identical
+round 139, session x rows: 0x2 1x1 2x3 3x2: identical
+round 139, session x rows: 3x2 2x2 1x2 0x2: identical
+round 139, session x rows: 0x2 1x1: identical
+round 139, session x rows: 1x3 2x2: identical
+round 139, session x rows: 2x1 3x3: identical
+round 140, session x rows: 0x3 1x2 2x1 3x3: identical
+round 140, session x rows: 3x3 2x3 1x3 0x3: identical
+round 140, session x rows: 0x3 1x2: identical
+round 140, session x rows: 1x1 2x3: identical
+round 140, session x rows: 2x2 3x1: identical
+round 141, session x rows: 0x1 1x3 2x2 3x1: identical
+round 141, session x rows: 3x1 2x1 1x1 0x1: identical
+round 141, session x rows: 0x1 1x3: identical
+round 141, session x rows: 1x2 2x1: identical
+round 141, session x rows: 2x3 3x2: identical
+round 142, session x rows: 0x2 1x1 2x3 3x2: identical
+round 142, session x rows: 3x2 2x2 1x2 0x2: identical
+round 142, session x rows: 0x2 1x1: identical
+round 142, session x rows: 1x3 2x2: identical
+round 142, session x rows: 2x1 3x3: identical
+round 143, session x rows: 0x3 1x2 2x1 3x3: identical
+round 143, session x rows: 3x3 2x3 1x3 0x3: identical
+round 143, session x rows: 0x3 1x2: identical
+round 143, session x rows: 1x1 2x3: identical
+round 143, session x rows: 2x2 3x1: identical
+round 144, session x rows: 0x1 1x3 2x2 3x1: identical
+round 144, session x rows: 3x1 2x1 1x1 0x1: identical
+round 144, session x rows: 0x1 1x3: identical
+round 144, session x rows: 1x2 2x1: identical
+round 144, session x rows: 2x3 3x2: identical
+round 145, session x rows: 0x2 1x1 2x3 3x2: identical
+round 145, session x rows: 3x2 2x2 1x2 0x2: identical
+round 145, session x rows: 0x2 1x1: identical
+round 145, session x rows: 1x3 2x2: identical
+round 145, session x rows: 2x1 3x3: identical
+round 146, session x rows: 0x3 1x2 2x1 3x3: identical
+round 146, session x rows: 3x3 2x3 1x3 0x3: identical
+round 146, session x rows: 0x3 1x2: identical
+round 146, session x rows: 1x1 2x3: identical
+round 146, session x rows: 2x2 3x1: identical
+round 147, session x rows: 0x1 1x3 2x2 3x1: identical
+round 147, session x rows: 3x1 2x1 1x1 0x1: identical
+round 147, session x rows: 0x1 1x3: identical
+round 147, session x rows: 1x2 2x1: identical
+round 147, session x rows: 2x3 3x2: identical
+round 148, session x rows: 0x2 1x1 2x3 3x2: identical
+round 148, session x rows: 3x2 2x2 1x2 0x2: identical
+round 148, session x rows: 0x2 1x1: identical
+round 148, session x rows: 1x3 2x2: identical
+round 148, session x rows: 2x1 3x3: identical
+round 149, session x rows: 0x3 1x2 2x1 3x3: identical
+round 149, session x rows: 3x3 2x3 1x3 0x3: identical
+round 149, session x rows: 0x3 1x2: identical
+round 149, session x rows: 1x1 2x3: identical
+round 149, session x rows: 2x2 3x1: identical
+round 150, session x rows: 0x1 1x3 2x2 3x1: identical
+round 150, session x rows: 3x1 2x1 1x1 0x1: identical
+round 150, session x rows: 0x1 1x3: identical
+round 150, session x rows: 1x2 2x1: identical
+round 150, session x rows: 2x3 3x2: identical
+round 151, session x rows: 0x2 1x1 2x3 3x2: identical
+round 151, session x rows: 3x2 2x2 1x2 0x2: identical
+round 151, session x rows: 0x2 1x1: identical
+round 151, session x rows: 1x3 2x2: identical
+round 151, session x rows: 2x1 3x3: identical
+round 152, session x rows: 0x3 1x2 2x1 3x3: identical
+round 152, session x rows: 3x3 2x3 1x3 0x3: identical
+round 152, session x rows: 0x3 1x2: identical
+round 152, session x rows: 1x1 2x3: identical
+round 152, session x rows: 2x2 3x1: identical
+round 153, session x rows: 0x1 1x3 2x2 3x1: identical
+round 153, session x rows: 3x1 2x1 1x1 0x1: identical
+round 153, session x rows: 0x1 1x3: identical
+round 153, session x rows: 1x2 2x1: identical
+round 153, session x rows: 2x3 3x2: identical
+round 154, session x rows: 0x2 1x1 2x3 3x2: identical
+round 154, session x rows: 3x2 2x2 1x2 0x2: identical
+round 154, session x rows: 0x2 1x1: identical
+round 154, session x rows: 1x3 2x2: identical
+round 154, session x rows: 2x1 3x3: identical
+round 155, session x rows: 0x3 1x2 2x1 3x3: identical
+round 155, session x rows: 3x3 2x3 1x3 0x3: identical
+round 155, session x rows: 0x3 1x2: identical
+round 155, session x rows: 1x1 2x3: identical
+round 155, session x rows: 2x2 3x1: identical
+round 156, session x rows: 0x1 1x3 2x2 3x1: identical
+round 156, session x rows: 3x1 2x1 1x1 0x1: identical
+round 156, session x rows: 0x1 1x3: identical
+round 156, session x rows: 1x2 2x1: identical
+round 156, session x rows: 2x3 3x2: identical
+round 157, session x rows: 0x2 1x1 2x3 3x2: identical
+round 157, session x rows: 3x2 2x2 1x2 0x2: identical
+round 157, session x rows: 0x2 1x1: identical
+round 157, session x rows: 1x3 2x2: identical
+round 157, session x rows: 2x1 3x3: identical
+round 158, session x rows: 0x3 1x2 2x1 3x3: identical
+round 158, session x rows: 3x3 2x3 1x3 0x3: identical
+round 158, session x rows: 0x3 1x2: identical
+round 158, session x rows: 1x1 2x3: identical
+round 158, session x rows: 2x2 3x1: identical
+round 159, session x rows: 0x1 1x3 2x2 3x1: identical
+round 159, session x rows: 3x1 2x1 1x1 0x1: identical
+round 159, session x rows: 0x1 1x3: identical
+round 159, session x rows: 1x2 2x1: identical
+round 159, session x rows: 2x3 3x2: identical
+round 160, session x rows: 0x2 1x1 2x3 3x2: identical
+round 160, session x rows: 3x2 2x2 1x2 0x2: identical
+round 160, session x rows: 0x2 1x1: identical
+round 160, session x rows: 1x3 2x2: identical
+round 160, session x rows: 2x1 3x3: identical
+round 161, session x rows: 0x3 1x2 2x1 3x3: identical
+round 161, session x rows: 3x3 2x3 1x3 0x3: identical
+round 161, session x rows: 0x3 1x2: identical
+round 161, session x rows: 1x1 2x3: identical
+round 161, session x rows: 2x2 3x1: identical
+round 162, session x rows: 0x1 1x3 2x2 3x1: identical
+round 162, session x rows: 3x1 2x1 1x1 0x1: identical
+round 162, session x rows: 0x1 1x3: identical
+round 162, session x rows: 1x2 2x1: identical
+round 162, session x rows: 2x3 3x2: identical
+round 163, session x rows: 0x2 1x1 2x3 3x2: identical
+round 163, session x rows: 3x2 2x2 1x2 0x2: identical
+round 163, session x rows: 0x2 1x1: identical
+round 163, session x rows: 1x3 2x2: identical
+round 163, session x rows: 2x1 3x3: identical
+round 164, session x rows: 0x3 1x2 2x1 3x3: identical
+round 164, session x rows: 3x3 2x3 1x3 0x3: identical
+round 164, session x rows: 0x3 1x2: identical
+round 164, session x rows: 1x1 2x3: identical
+round 164, session x rows: 2x2 3x1: identical
+round 165, session x rows: 0x1 1x3 2x2 3x1: identical
+round 165, session x rows: 3x1 2x1 1x1 0x1: identical
+round 165, session x rows: 0x1 1x3: identical
+round 165, session x rows: 1x2 2x1: identical
+round 165, session x rows: 2x3 3x2: identical
+round 166, session x rows: 0x2 1x1 2x3 3x2: identical
+round 166, session x rows: 3x2 2x2 1x2 0x2: identical
+round 166, session x rows: 0x2 1x1: identical
+round 166, session x rows: 1x3 2x2: identical
+round 166, session x rows: 2x1 3x3: identical
+round 167, session x rows: 0x3 1x2 2x1 3x3: identical
+round 167, session x rows: 3x3 2x3 1x3 0x3: identical
+round 167, session x rows: 0x3 1x2: identical
+round 167, session x rows: 1x1 2x3: identical
+round 167, session x rows: 2x2 3x1: identical
+round 168, session x rows: 0x1 1x3 2x2 3x1: identical
+round 168, session x rows: 3x1 2x1 1x1 0x1: identical
+round 168, session x rows: 0x1 1x3: identical
+round 168, session x rows: 1x2 2x1: identical
+round 168, session x rows: 2x3 3x2: identical
+round 169, session x rows: 0x2 1x1 2x3 3x2: identical
+round 169, session x rows: 3x2 2x2 1x2 0x2: identical
+round 169, session x rows: 0x2 1x1: identical
+round 169, session x rows: 1x3 2x2: identical
+round 169, session x rows: 2x1 3x3: identical
+round 170, session x rows: 0x3 1x2 2x1 3x3: identical
+round 170, session x rows: 3x3 2x3 1x3 0x3: identical
+round 170, session x rows: 0x3 1x2: identical
+round 170, session x rows: 1x1 2x3: identical
+round 170, session x rows: 2x2 3x1: identical
+round 171, session x rows: 0x1 1x3 2x2 3x1: identical
+round 171, session x rows: 3x1 2x1 1x1 0x1: identical
+round 171, session x rows: 0x1 1x3: identical
+round 171, session x rows: 1x2 2x1: identical
+round 171, session x rows: 2x3 3x2: identical
+round 172, session x rows: 0x2 1x1 2x3 3x2: identical
+round 172, session x rows: 3x2 2x2 1x2 0x2: identical
+round 172, session x rows: 0x2 1x1: identical
+round 172, session x rows: 1x3 2x2: identical
+round 172, session x rows: 2x1 3x3: identical
+round 173, session x rows: 0x3 1x2 2x1 3x3: identical
+round 173, session x rows: 3x3 2x3 1x3 0x3: identical
+round 173, session x rows: 0x3 1x2: identical
+round 173, session x rows: 1x1 2x3: identical
+round 173, session x rows: 2x2 3x1: identical
+round 174, session x rows: 0x1 1x3 2x2 3x1: identical
+round 174, session x rows: 3x1 2x1 1x1 0x1: identical
+round 174, session x rows: 0x1 1x3: identical
+round 174, session x rows: 1x2 2x1: identical
+round 174, session x rows: 2x3 3x2: identical
+round 175, session x rows: 0x2 1x1 2x3 3x2: identical
+round 175, session x rows: 3x2 2x2 1x2 0x2: identical
+round 175, session x rows: 0x2 1x1: identical
+round 175, session x rows: 1x3 2x2: identical
+round 175, session x rows: 2x1 3x3: identical
+round 176, session x rows: 0x3 1x2 2x1 3x3: identical
+round 176, session x rows: 3x3 2x3 1x3 0x3: identical
+round 176, session x rows: 0x3 1x2: identical
+round 176, session x rows: 1x1 2x3: identical
+round 176, session x rows: 2x2 3x1: identical
+round 177, session x rows: 0x1 1x3 2x2 3x1: identical
+round 177, session x rows: 3x1 2x1 1x1 0x1: identical
+round 177, session x rows: 0x1 1x3: identical
+round 177, session x rows: 1x2 2x1: identical
+round 177, session x rows: 2x3 3x2: identical
+round 178, session x rows: 0x2 1x1 2x3 3x2: identical
+round 178, session x rows: 3x2 2x2 1x2 0x2: identical
+round 178, session x rows: 0x2 1x1: identical
+round 178, session x rows: 1x3 2x2: identical
+round 178, session x rows: 2x1 3x3: identical
+round 179, session x rows: 0x3 1x2 2x1 3x3: identical
+round 179, session x rows: 3x3 2x3 1x3 0x3: identical
+round 179, session x rows: 0x3 1x2: identical
+round 179, session x rows: 1x1 2x3: identical
+round 179, session x rows: 2x2 3x1: identical
+round 180, session x rows: 0x1 1x3 2x2 3x1: identical
+round 180, session x rows: 3x1 2x1 1x1 0x1: identical
+round 180, session x rows: 0x1 1x3: identical
+round 180, session x rows: 1x2 2x1: identical
+round 180, session x rows: 2x3 3x2: identical
+round 181, session x rows: 0x2 1x1 2x3 3x2: identical
+round 181, session x rows: 3x2 2x2 1x2 0x2: identical
+round 181, session x rows: 0x2 1x1: identical
+round 181, session x rows: 1x3 2x2: identical
+round 181, session x rows: 2x1 3x3: identical
+round 182, session x rows: 0x3 1x2 2x1 3x3: identical
+round 182, session x rows: 3x3 2x3 1x3 0x3: identical
+round 182, session x rows: 0x3 1x2: identical
+round 182, session x rows: 1x1 2x3: identical
+round 182, session x rows: 2x2 3x1: identical
+round 183, session x rows: 0x1 1x3 2x2 3x1: identical
+round 183, session x rows: 3x1 2x1 1x1 0x1: identical
+round 183, session x rows: 0x1 1x3: identical
+round 183, session x rows: 1x2 2x1: identical
+round 183, session x rows: 2x3 3x2: identical
+round 184, session x rows: 0x2 1x1 2x3 3x2: identical
+round 184, session x rows: 3x2 2x2 1x2 0x2: identical
+round 184, session x rows: 0x2 1x1: identical
+round 184, session x rows: 1x3 2x2: identical
+round 184, session x rows: 2x1 3x3: identical
+round 185, session x rows: 0x3 1x2 2x1 3x3: identical
+round 185, session x rows: 3x3 2x3 1x3 0x3: identical
+round 185, session x rows: 0x3 1x2: identical
+round 185, session x rows: 1x1 2x3: identical
+round 185, session x rows: 2x2 3x1: identical
+round 186, session x rows: 0x1 1x3 2x2 3x1: identical
+round 186, session x rows: 3x1 2x1 1x1 0x1: identical
+round 186, session x rows: 0x1 1x3: identical
+round 186, session x rows: 1x2 2x1: identical
+round 186, session x rows: 2x3 3x2: identical
+round 187, session x rows: 0x2 1x1 2x3 3x2: identical
+round 187, session x rows: 3x2 2x2 1x2 0x2: identical
+round 187, session x rows: 0x2 1x1: identical
+round 187, session x rows: 1x3 2x2: identical
+round 187, session x rows: 2x1 3x3: identical
+round 188, session x rows: 0x3 1x2 2x1 3x3: identical
+round 188, session x rows: 3x3 2x3 1x3 0x3: identical
+round 188, session x rows: 0x3 1x2: identical
+round 188, session x rows: 1x1 2x3: identical
+round 188, session x rows: 2x2 3x1: identical
+round 189, session x rows: 0x1 1x3 2x2 3x1: identical
+round 189, session x rows: 3x1 2x1 1x1 0x1: identical
+round 189, session x rows: 0x1 1x3: identical
+round 189, session x rows: 1x2 2x1: identical
+round 189, session x rows: 2x3 3x2: identical
+round 190, session x rows: 0x2 1x1 2x3 3x2: identical
+round 190, session x rows: 3x2 2x2 1x2 0x2: identical
+round 190, session x rows: 0x2 1x1: identical
+round 190, session x rows: 1x3 2x2: identical
+round 190, session x rows: 2x1 3x3: identical
+round 191, session x rows: 0x3 1x2 2x1 3x3: identical
+round 191, session x rows: 3x3 2x3 1x3 0x3: identical
+round 191, session x rows: 0x3 1x2: identical
+round 191, session x rows: 1x1 2x3: identical
+round 191, session x rows: 2x2 3x1: identical
+round 192, session x rows: 0x1 1x3 2x2 3x1: identical
+round 192, session x rows: 3x1 2x1 1x1 0x1: identical
+round 192, session x rows: 0x1 1x3: identical
+round 192, session x rows: 1x2 2x1: identical
+round 192, session x rows: 2x3 3x2: identical
+round 193, session x rows: 0x2 1x1 2x3 3x2: identical
+round 193, session x rows: 3x2 2x2 1x2 0x2: identical
+round 193, session x rows: 0x2 1x1: identical
+round 193, session x rows: 1x3 2x2: identical
+round 193, session x rows: 2x1 3x3: identical
+round 194, session x rows: 0x3 1x2 2x1 3x3: identical
+round 194, session x rows: 3x3 2x3 1x3 0x3: identical
+round 194, session x rows: 0x3 1x2: identical
+round 194, session x rows: 1x1 2x3: identical
+round 194, session x rows: 2x2 3x1: identical
+round 195, session x rows: 0x1 1x3 2x2 3x1: identical
+round 195, session x rows: 3x1 2x1 1x1 0x1: identical
+round 195, session x rows: 0x1 1x3: identical
+round 195, session x rows: 1x2 2x1: identical
+round 195, session x rows: 2x3 3x2: identical
+round 196, session x rows: 0x2 1x1 2x3 3x2: identical
+round 196, session x rows: 3x2 2x2 1x2 0x2: identical
+round 196, session x rows: 0x2 1x1: identical
+round 196, session x rows: 1x3 2x2: identical
+round 196, session x rows: 2x1 3x3: identical
+round 197, session x rows: 0x3 1x2 2x1 3x3: identical
+round 197, session x rows: 3x3 2x3 1x3 0x3: identical
+round 197, session x rows: 0x3 1x2: identical
+round 197, session x rows: 1x1 2x3: identical
+round 197, session x rows: 2x2 3x1: identical
+round 198, session x rows: 0x1 1x3 2x2 3x1: identical
+round 198, session x rows: 3x1 2x1 1x1 0x1: identical
+round 198, session x rows: 0x1 1x3: identical
+round 198, session x rows: 1x2 2x1: identical
+round 198, session x rows: 2x3 3x2: identical
+round 199, session x rows: 0x2 1x1 2x3 3x2: identical
+round 199, session x rows: 3x2 2x2 1x2 0x2: identical
+round 199, session x rows: 0x2 1x1: identical
+round 199, session x rows: 1x3 2x2: identical
+round 199, session x rows: 2x1 3x3: identical
+round 200, session x rows: 0x3 1x2 2x1 3x3: identical
+round 200, session x rows: 3x3 2x3 1x3 0x3: identical
+round 200, session x rows: 0x3 1x2: identical
+round 200, session x rows: 1x1 2x3: identical
+round 200, session x rows: 2x2 3x1: identical
+round 201, session x rows: 0x1 1x3 2x2 3x1: identical
+round 201, session x rows: 3x1 2x1 1x1 0x1: identical
+round 201, session x rows: 0x1 1x3: identical
+round 201, session x rows: 1x2 2x1: identical
+round 201, session x rows: 2x3 3x2: identical
+round 202, session x rows: 0x2 1x1 2x3 3x2: identical
+round 202, session x rows: 3x2 2x2 1x2 0x2: identical
+round 202, session x rows: 0x2 1x1: identical
+round 202, session x rows: 1x3 2x2: identical
+round 202, session x rows: 2x1 3x3: identical
+round 203, session x rows: 0x3 1x2 2x1 3x3: identical
+round 203, session x rows: 3x3 2x3 1x3 0x3: identical
+round 203, session x rows: 0x3 1x2: identical
+round 203, session x rows: 1x1 2x3: identical
+round 203, session x rows: 2x2 3x1: identical
+round 204, session x rows: 0x1 1x3 2x2 3x1: identical
+round 204, session x rows: 3x1 2x1 1x1 0x1: identical
+round 204, session x rows: 0x1 1x3: identical
+round 204, session x rows: 1x2 2x1: identical
+round 204, session x rows: 2x3 3x2: identical
+round 205, session x rows: 0x2 1x1 2x3 3x2: identical
+round 205, session x rows: 3x2 2x2 1x2 0x2: identical
+round 205, session x rows: 0x2 1x1: identical
+round 205, session x rows: 1x3 2x2: identical
+round 205, session x rows: 2x1 3x3: identical
+round 206, session x rows: 0x3 1x2 2x1 3x3: identical
+round 206, session x rows: 3x3 2x3 1x3 0x3: identical
+round 206, session x rows: 0x3 1x2: identical
+round 206, session x rows: 1x1 2x3: identical
+round 206, session x rows: 2x2 3x1: identical
+round 207, session x rows: 0x1 1x3 2x2 3x1: identical
+round 207, session x rows: 3x1 2x1 1x1 0x1: identical
+round 207, session x rows: 0x1 1x3: identical
+round 207, session x rows: 1x2 2x1: identical
+round 207, session x rows: 2x3 3x2: identical
+round 208, session x rows: 0x2 1x1 2x3 3x2: identical
+round 208, session x rows: 3x2 2x2 1x2 0x2: identical
+round 208, session x rows: 0x2 1x1: identical
+round 208, session x rows: 1x3 2x2: identical
+round 208, session x rows: 2x1 3x3: identical
+round 209, session x rows: 0x3 1x2 2x1 3x3: identical
+round 209, session x rows: 3x3 2x3 1x3 0x3: identical
+round 209, session x rows: 0x3 1x2: identical
+round 209, session x rows: 1x1 2x3: identical
+round 209, session x rows: 2x2 3x1: identical
+round 210, session x rows: 0x1 1x3 2x2 3x1: identical
+round 210, session x rows: 3x1 2x1 1x1 0x1: identical
+round 210, session x rows: 0x1 1x3: identical
+round 210, session x rows: 1x2 2x1: identical
+round 210, session x rows: 2x3 3x2: identical
+round 211, session x rows: 0x2 1x1 2x3 3x2: identical
+round 211, session x rows: 3x2 2x2 1x2 0x2: identical
+round 211, session x rows: 0x2 1x1: identical
+round 211, session x rows: 1x3 2x2: identical
+round 211, session x rows: 2x1 3x3: identical
+round 212, session x rows: 0x3 1x2 2x1 3x3: identical
+round 212, session x rows: 3x3 2x3 1x3 0x3: identical
+round 212, session x rows: 0x3 1x2: identical
+round 212, session x rows: 1x1 2x3: identical
+round 212, session x rows: 2x2 3x1: identical
+round 213, session x rows: 0x1 1x3 2x2 3x1: identical
+round 213, session x rows: 3x1 2x1 1x1 0x1: identical
+round 213, session x rows: 0x1 1x3: identical
+round 213, session x rows: 1x2 2x1: identical
+round 213, session x rows: 2x3 3x2: identical
+round 214, session x rows: 0x2 1x1 2x3 3x2: identical
+round 214, session x rows: 3x2 2x2 1x2 0x2: identical
+round 214, session x rows: 0x2 1x1: identical
+round 214, session x rows: 1x3 2x2: identical
+round 214, session x rows: 2x1 3x3: identical
+round 215, session x rows: 0x3 1x2 2x1 3x3: identical
+round 215, session x rows: 3x3 2x3 1x3 0x3: identical
+round 215, session x rows: 0x3 1x2: identical
+round 215, session x rows: 1x1 2x3: identical
+round 215, session x rows: 2x2 3x1: identical
+round 216, session x rows: 0x1 1x3 2x2 3x1: identical
+round 216, session x rows: 3x1 2x1 1x1 0x1: identical
+round 216, session x rows: 0x1 1x3: identical
+round 216, session x rows: 1x2 2x1: identical
+round 216, session x rows: 2x3 3x2: identical
+round 217, session x rows: 0x2 1x1 2x3 3x2: identical
+round 217, session x rows: 3x2 2x2 1x2 0x2: identical
+round 217, session x rows: 0x2 1x1: identical
+round 217, session x rows: 1x3 2x2: identical
+round 217, session x rows: 2x1 3x3: identical
+round 218, session x rows: 0x3 1x2 2x1 3x3: identical
+round 218, session x rows: 3x3 2x3 1x3 0x3: identical
+round 218, session x rows: 0x3 1x2: identical
+round 218, session x rows: 1x1 2x3: identical
+round 218, session x rows: 2x2 3x1: identical
+round 219, session x rows: 0x1 1x3 2x2 3x1: identical
+round 219, session x rows: 3x1 2x1 1x1 0x1: identical
+round 219, session x rows: 0x1 1x3: identical
+round 219, session x rows: 1x2 2x1: identical
+round 219, session x rows: 2x3 3x2: identical
+round 220, session x rows: 0x2 1x1 2x3 3x2: identical
+round 220, session x rows: 3x2 2x2 1x2 0x2: identical
+round 220, session x rows: 0x2 1x1: identical
+round 220, session x rows: 1x3 2x2: identical
+round 220, session x rows: 2x1 3x3: identical
+round 221, session x rows: 0x3 1x2 2x1 3x3: identical
+round 221, session x rows: 3x3 2x3 1x3 0x3: identical
+round 221, session x rows: 0x3 1x2: identical
+round 221, session x rows: 1x1 2x3: identical
+round 221, session x rows: 2x2 3x1: identical
+round 222, session x rows: 0x1 1x3 2x2 3x1: identical
+round 222, session x rows: 3x1 2x1 1x1 0x1: identical
+round 222, session x rows: 0x1 1x3: identical
+round 222, session x rows: 1x2 2x1: identical
+round 222, session x rows: 2x3 3x2: identical
+round 223, session x rows: 0x2 1x1 2x3 3x2: identical
+round 223, session x rows: 3x2 2x2 1x2 0x2: identical
+round 223, session x rows: 0x2 1x1: identical
+round 223, session x rows: 1x3 2x2: identical
+round 223, session x rows: 2x1 3x3: identical
+round 224, session x rows: 0x3 1x2 2x1 3x3: identical
+round 224, session x rows: 3x3 2x3 1x3 0x3: identical
+round 224, session x rows: 0x3 1x2: identical
+round 224, session x rows: 1x1 2x3: identical
+round 224, session x rows: 2x2 3x1: identical
+round 225, session x rows: 0x1 1x3 2x2 3x1: identical
+round 225, session x rows: 3x1 2x1 1x1 0x1: identical
+round 225, session x rows: 0x1 1x3: identical
+round 225, session x rows: 1x2 2x1: identical
+round 225, session x rows: 2x3 3x2: identical
+round 226, session x rows: 0x2 1x1 2x3 3x2: identical
+round 226, session x rows: 3x2 2x2 1x2 0x2: identical
+round 226, session x rows: 0x2 1x1: identical
+round 226, session x rows: 1x3 2x2: identical
+round 226, session x rows: 2x1 3x3: identical
+round 227, session x rows: 0x3 1x2 2x1 3x3: identical
+round 227, session x rows: 3x3 2x3 1x3 0x3: identical
+round 227, session x rows: 0x3 1x2: identical
+round 227, session x rows: 1x1 2x3: identical
+round 227, session x rows: 2x2 3x1: identical
+round 228, session x rows: 0x1 1x3 2x2 3x1: identical
+round 228, session x rows: 3x1 2x1 1x1 0x1: identical
+round 228, session x rows: 0x1 1x3: identical
+round 228, session x rows: 1x2 2x1: identical
+round 228, session x rows: 2x3 3x2: identical
+round 229, session x rows: 0x2 1x1 2x3 3x2: identical
+round 229, session x rows: 3x2 2x2 1x2 0x2: identical
+round 229, session x rows: 0x2 1x1: identical
+round 229, session x rows: 1x3 2x2: identical
+round 229, session x rows: 2x1 3x3: identical
+round 230, session x rows: 0x3 1x2 2x1 3x3: identical
+round 230, session x rows: 3x3 2x3 1x3 0x3: identical
+round 230, session x rows: 0x3 1x2: identical
+round 230, session x rows: 1x1 2x3: identical
+round 230, session x rows: 2x2 3x1: identical
+round 231, session x rows: 0x1 1x3 2x2 3x1: identical
+round 231, session x rows: 3x1 2x1 1x1 0x1: identical
+round 231, session x rows: 0x1 1x3: identical
+round 231, session x rows: 1x2 2x1: identical
+round 231, session x rows: 2x3 3x2: identical
+round 232, session x rows: 0x2 1x1 2x3 3x2: identical
+round 232, session x rows: 3x2 2x2 1x2 0x2: identical
+round 232, session x rows: 0x2 1x1: identical
+round 232, session x rows: 1x3 2x2: identical
+round 232, session x rows: 2x1 3x3: identical
+round 233, session x rows: 0x3 1x2 2x1 3x3: identical
+round 233, session x rows: 3x3 2x3 1x3 0x3: identical
+round 233, session x rows: 0x3 1x2: identical
+round 233, session x rows: 1x1 2x3: identical
+round 233, session x rows: 2x2 3x1: identical
+round 234, session x rows: 0x1 1x3 2x2 3x1: identical
+round 234, session x rows: 3x1 2x1 1x1 0x1: identical
+round 234, session x rows: 0x1 1x3: identical
+round 234, session x rows: 1x2 2x1: identical
+round 234, session x rows: 2x3 3x2: identical
+round 235, session x rows: 0x2 1x1 2x3 3x2: identical
+round 235, session x rows: 3x2 2x2 1x2 0x2: identical
+round 235, session x rows: 0x2 1x1: identical
+round 235, session x rows: 1x3 2x2: identical
+round 235, session x rows: 2x1 3x3: identical
+round 236, session x rows: 0x3 1x2 2x1 3x3: identical
+round 236, session x rows: 3x3 2x3 1x3 0x3: identical
+round 236, session x rows: 0x3 1x2: identical
+round 236, session x rows: 1x1 2x3: identical
+round 236, session x rows: 2x2 3x1: identical
+round 237, session x rows: 0x1 1x3 2x2 3x1: identical
+round 237, session x rows: 3x1 2x1 1x1 0x1: identical
+round 237, session x rows: 0x1 1x3: identical
+round 237, session x rows: 1x2 2x1: identical
+round 237, session x rows: 2x3 3x2: identical
+round 238, session x rows: 0x2 1x1 2x3 3x2: identical
+round 238, session x rows: 3x2 2x2 1x2 0x2: identical
+round 238, session x rows: 0x2 1x1: identical
+round 238, session x rows: 1x3 2x2: identical
+round 238, session x rows: 2x1 3x3: identical
+round 239, session x rows: 0x3 1x2 2x1 3x3: identical
+round 239, session x rows: 3x3 2x3 1x3 0x3: identical
+round 239, session x rows: 0x3 1x2: identical
+round 239, session x rows: 1x1 2x3: identical
+round 239, session x rows: 2x2 3x1: identical
+round 240, session x rows: 0x1 1x3 2x2 3x1: identical
+round 240, session x rows: 3x1 2x1 1x1 0x1: identical
+round 240, session x rows: 0x1 1x3: identical
+round 240, session x rows: 1x2 2x1: identical
+round 240, session x rows: 2x3 3x2: identical
+round 241, session x rows: 0x2 1x1 2x3 3x2: identical
+round 241, session x rows: 3x2 2x2 1x2 0x2: identical
+round 241, session x rows: 0x2 1x1: identical
+round 241, session x rows: 1x3 2x2: identical
+round 241, session x rows: 2x1 3x3: identical
+round 242, session x rows: 0x3 1x2 2x1 3x3: identical
+round 242, session x rows: 3x3 2x3 1x3 0x3: identical
+round 242, session x rows: 0x3 1x2: identical
+round 242, session x rows: 1x1 2x3: identical
+round 242, session x rows: 2x2 3x1: identical
+round 243, session x rows: 0x1 1x3 2x2 3x1: identical
+round 243, session x rows: 3x1 2x1 1x1 0x1: identical
+round 243, session x rows: 0x1 1x3: identical
+round 243, session x rows: 1x2 2x1: identical
+round 243, session x rows: 2x3 3x2: identical
+round 244, session x rows: 0x2 1x1 2x3 3x2: identical
+round 244, session x rows: 3x2 2x2 1x2 0x2: identical
+round 244, session x rows: 0x2 1x1: identical
+round 244, session x rows: 1x3 2x2: identical
+round 244, session x rows: 2x1 3x3: identical
+round 245, session x rows: 0x3 1x2 2x1 3x3: identical
+round 245, session x rows: 3x3 2x3 1x3 0x3: identical
+round 245, session x rows: 0x3 1x2: identical
+round 245, session x rows: 1x1 2x3: identical
+round 245, session x rows: 2x2 3x1: identical
+round 246, session x rows: 0x1 1x3 2x2 3x1: identical
+round 246, session x rows: 3x1 2x1 1x1 0x1: identical
+round 246, session x rows: 0x1 1x3: identical
+round 246, session x rows: 1x2 2x1: identical
+round 246, session x rows: 2x3 3x2: identical
+round 247, session x rows: 0x2 1x1 2x3 3x2: identical
+round 247, session x rows: 3x2 2x2 1x2 0x2: identical
+round 247, session x rows: 0x2 1x1: identical
+round 247, session x rows: 1x3 2x2: identical
+round 247, session x rows: 2x1 3x3: identical
+round 248, session x rows: 0x3 1x2 2x1 3x3: identical
+round 248, session x rows: 3x3 2x3 1x3 0x3: identical
+round 248, session x rows: 0x3 1x2: identical
+round 248, session x rows: 1x1 2x3: identical
+round 248, session x rows: 2x2 3x1: identical
+round 249, session x rows: 0x1 1x3 2x2 3x1: identical
+round 249, session x rows: 3x1 2x1 1x1 0x1: identical
+round 249, session x rows: 0x1 1x3: identical
+round 249, session x rows: 1x2 2x1: identical
+round 249, session x rows: 2x3 3x2: identical
+round 250, session x rows: 0x2 1x1 2x3 3x2: identical
+round 250, session x rows: 3x2 2x2 1x2 0x2: identical
+round 250, session x rows: 0x2 1x1: identical
+round 250, session x rows: 1x3 2x2: identical
+round 250, session x rows: 2x1 3x3: identical
+round 251, session x rows: 0x3 1x2 2x1 3x3: identical
+round 251, session x rows: 3x3 2x3 1x3 0x3: identical
+round 251, session x rows: 0x3 1x2: identical
+round 251, session x rows: 1x1 2x3: identical
+round 251, session x rows: 2x2 3x1: identical
+round 252, session x rows: 0x1 1x3 2x2 3x1: identical
+round 252, session x rows: 3x1 2x1 1x1 0x1: identical
+round 252, session x rows: 0x1 1x3: identical
+round 252, session x rows: 1x2 2x1: identical
+round 252, session x rows: 2x3 3x2: identical
+round 253, session x rows: 0x2 1x1 2x3 3x2: identical
+round 253, session x rows: 3x2 2x2 1x2 0x2: identical
+round 253, session x rows: 0x2 1x1: identical
+round 253, session x rows: 1x3 2x2: identical
+round 253, session x rows: 2x1 3x3: identical
+round 254, session x rows: 0x3 1x2 2x1 3x3: identical
+round 254, session x rows: 3x3 2x3 1x3 0x3: identical
+round 254, session x rows: 0x3 1x2: identical
+round 254, session x rows: 1x1 2x3: identical
+round 254, session x rows: 2x2 3x1: identical
+round 255, session x rows: 0x1 1x3 2x2 3x1: identical
+round 255, session x rows: 3x1 2x1 1x1 0x1: identical
+round 255, session x rows: 0x1 1x3: identical
+round 255, session x rows: 1x2 2x1: identical
+round 255, session x rows: 2x3 3x2: identical
+round 256, session x rows: 0x2 1x1 2x3 3x2: identical
+round 256, session x rows: 3x2 2x2 1x2 0x2: identical
+round 256, session x rows: 0x2 1x1: identical
+round 256, session x rows: 1x3 2x2: identical
+round 256, session x rows: 2x1 3x3: identical
+round 257, session x rows: 0x3 1x2 2x1 3x3: identical
+round 257, session x rows: 3x3 2x3 1x3 0x3: identical
+round 257, session x rows: 0x3 1x2: identical
+round 257, session x rows: 1x1 2x3: identical
+round 257, session x rows: 2x2 3x1: identical
+round 258, session x rows: 0x1 1x3 2x2 3x1: identical
+round 258, session x rows: 3x1 2x1 1x1 0x1: identical
+round 258, session x rows: 0x1 1x3: identical
+round 258, session x rows: 1x2 2x1: identical
+round 258, session x rows: 2x3 3x2: identical
+round 259, session x rows: 0x2 1x1 2x3 3x2: identical
+round 259, session x rows: 3x2 2x2 1x2 0x2: identical
+round 259, session x rows: 0x2 1x1: identical
+round 259, session x rows: 1x3 2x2: identical
+round 259, session x rows: 2x1 3x3: identical
+round 260, session x rows: 0x3 1x2 2x1 3x3: identical
+round 260, session x rows: 3x3 2x3 1x3 0x3: identical
+round 260, session x rows: 0x3 1x2: identical
+round 260, session x rows: 1x1 2x3: identical
+round 260, session x rows: 2x2 3x1: identical
+round 261, session x rows: 0x1 1x3 2x2 3x1: identical
+round 261, session x rows: 3x1 2x1 1x1 0x1: identical
+round 261, session x rows: 0x1 1x3: identical
+round 261, session x rows: 1x2 2x1: identical
+round 261, session x rows: 2x3 3x2: identical
+round 262, session x rows: 0x2 1x1 2x3 3x2: identical
+round 262, session x rows: 3x2 2x2 1x2 0x2: identical
+round 262, session x rows: 0x2 1x1: identical
+round 262, session x rows: 1x3 2x2: identical
+round 262, session x rows: 2x1 3x3: identical
+round 263, session x rows: 0x3 1x2 2x1 3x3: identical
+round 263, session x rows: 3x3 2x3 1x3 0x3: identical
+round 263, session x rows: 0x3 1x2: identical
+round 263, session x rows: 1x1 2x3: identical
+round 263, session x rows: 2x2 3x1: identical
+round 264, session x rows: 0x1 1x3 2x2 3x1: identical
+round 264, session x rows: 3x1 2x1 1x1 0x1: identical
+round 264, session x rows: 0x1 1x3: identical
+round 264, session x rows: 1x2 2x1: identical
+round 264, session x rows: 2x3 3x2: identical
+round 265, session x rows: 0x2 1x1 2x3 3x2: identical
+round 265, session x rows: 3x2 2x2 1x2 0x2: identical
+round 265, session x rows: 0x2 1x1: identical
+round 265, session x rows: 1x3 2x2: identical
+round 265, session x rows: 2x1 3x3: identical
+round 266, session x rows: 0x3 1x2 2x1 3x3: identical
+round 266, session x rows: 3x3 2x3 1x3 0x3: identical
+round 266, session x rows: 0x3 1x2: identical
+round 266, session x rows: 1x1 2x3: identical
+round 266, session x rows: 2x2 3x1: identical
+round 267, session x rows: 0x1 1x3 2x2 3x1: identical
+round 267, session x rows: 3x1 2x1 1x1 0x1: identical
+round 267, session x rows: 0x1 1x3: identical
+round 267, session x rows: 1x2 2x1: identical
+round 267, session x rows: 2x3 3x2: identical
+round 268, session x rows: 0x2 1x1 2x3 3x2: identical
+round 268, session x rows: 3x2 2x2 1x2 0x2: identical
+round 268, session x rows: 0x2 1x1: identical
+round 268, session x rows: 1x3 2x2: identical
+round 268, session x rows: 2x1 3x3: identical
+round 269, session x rows: 0x3 1x2 2x1 3x3: identical
+round 269, session x rows: 3x3 2x3 1x3 0x3: identical
+round 269, session x rows: 0x3 1x2: identical
+round 269, session x rows: 1x1 2x3: identical
+round 269, session x rows: 2x2 3x1: identical
+round 270, session x rows: 0x1 1x3 2x2 3x1: identical
+round 270, session x rows: 3x1 2x1 1x1 0x1: identical
+round 270, session x rows: 0x1 1x3: identical
+round 270, session x rows: 1x2 2x1: identical
+round 270, session x rows: 2x3 3x2: identical
+round 271, session x rows: 0x2 1x1 2x3 3x2: identical
+round 271, session x rows: 3x2 2x2 1x2 0x2: identical
+round 271, session x rows: 0x2 1x1: identical
+round 271, session x rows: 1x3 2x2: identical
+round 271, session x rows: 2x1 3x3: identical
+round 272, session x rows: 0x3 1x2 2x1 3x3: identical
+round 272, session x rows: 3x3 2x3 1x3 0x3: identical
+round 272, session x rows: 0x3 1x2: identical
+round 272, session x rows: 1x1 2x3: identical
+round 272, session x rows: 2x2 3x1: identical
+round 273, session x rows: 0x1 1x3 2x2 3x1: identical
+round 273, session x rows: 3x1 2x1 1x1 0x1: identical
+round 273, session x rows: 0x1 1x3: identical
+round 273, session x rows: 1x2 2x1: identical
+round 273, session x rows: 2x3 3x2: identical
+round 274, session x rows: 0x2 1x1 2x3 3x2: identical
+round 274, session x rows: 3x2 2x2 1x2 0x2: identical
+round 274, session x rows: 0x2 1x1: identical
+round 274, session x rows: 1x3 2x2: identical
+round 274, session x rows: 2x1 3x3: identical
+round 275, session x rows: 0x3 1x2 2x1 3x3: identical
+round 275, session x rows: 3x3 2x3 1x3 0x3: identical
+round 275, session x rows: 0x3 1x2: identical
+round 275, session x rows: 1x1 2x3: identical
+round 275, session x rows: 2x2 3x1: identical
+round 276, session x rows: 0x1 1x3 2x2 3x1: identical
+round 276, session x rows: 3x1 2x1 1x1 0x1: identical
+round 276, session x rows: 0x1 1x3: identical
+round 276, session x rows: 1x2 2x1: identical
+round 276, session x rows: 2x3 3x2: identical
+round 277, session x rows: 0x2 1x1 2x3 3x2: identical
+round 277, session x rows: 3x2 2x2 1x2 0x2: identical
+round 277, session x rows: 0x2 1x1: identical
+round 277, session x rows: 1x3 2x2: identical
+round 277, session x rows: 2x1 3x3: identical
+round 278, session x rows: 0x3 1x2 2x1 3x3: identical
+round 278, session x rows: 3x3 2x3 1x3 0x3: identical
+round 278, session x rows: 0x3 1x2: identical
+round 278, session x rows: 1x1 2x3: identical
+round 278, session x rows: 2x2 3x1: identical
+round 279, session x rows: 0x1 1x3 2x2 3x1: identical
+round 279, session x rows: 3x1 2x1 1x1 0x1: identical
+round 279, session x rows: 0x1 1x3: identical
+round 279, session x rows: 1x2 2x1: identical
+round 279, session x rows: 2x3 3x2: identical
+round 280, session x rows: 0x2 1x1 2x3 3x2: identical
+round 280, session x rows: 3x2 2x2 1x2 0x2: identical
+round 280, session x rows: 0x2 1x1: identical
+round 280, session x rows: 1x3 2x2: identical
+round 280, session x rows: 2x1 3x3: identical
+round 281, session x rows: 0x3 1x2 2x1 3x3: identical
+round 281, session x rows: 3x3 2x3 1x3 0x3: identical
+round 281, session x rows: 0x3 1x2: identical
+round 281, session x rows: 1x1 2x3: identical
+round 281, session x rows: 2x2 3x1: identical
+round 282, session x rows: 0x1 1x3 2x2 3x1: identical
+round 282, session x rows: 3x1 2x1 1x1 0x1: identical
+round 282, session x rows: 0x1 1x3: identical
+round 282, session x rows: 1x2 2x1: identical
+round 282, session x rows: 2x3 3x2: identical
+round 283, session x rows: 0x2 1x1 2x3 3x2: identical
+round 283, session x rows: 3x2 2x2 1x2 0x2: identical
+round 283, session x rows: 0x2 1x1: identical
+round 283, session x rows: 1x3 2x2: identical
+round 283, session x rows: 2x1 3x3: identical
+round 284, session x rows: 0x3 1x2 2x1 3x3: identical
+round 284, session x rows: 3x3 2x3 1x3 0x3: identical
+round 284, session x rows: 0x3 1x2: identical
+round 284, session x rows: 1x1 2x3: identical
+round 284, session x rows: 2x2 3x1: identical
+round 285, session x rows: 0x1 1x3 2x2 3x1: identical
+round 285, session x rows: 3x1 2x1 1x1 0x1: identical
+round 285, session x rows: 0x1 1x3: identical
+round 285, session x rows: 1x2 2x1: identical
+round 285, session x rows: 2x3 3x2: identical
+round 286, session x rows: 0x2 1x1 2x3 3x2: identical
+round 286, session x rows: 3x2 2x2 1x2 0x2: identical
+round 286, session x rows: 0x2 1x1: identical
+round 286, session x rows: 1x3 2x2: identical
+round 286, session x rows: 2x1 3x3: identical
+round 287, session x rows: 0x3 1x2 2x1 3x3: identical
+round 287, session x rows: 3x3 2x3 1x3 0x3: identical
+round 287, session x rows: 0x3 1x2: identical
+round 287, session x rows: 1x1 2x3: identical
+round 287, session x rows: 2x2 3x1: identical
+round 288, session x rows: 0x1 1x3 2x2 3x1: identical
+round 288, session x rows: 3x1 2x1 1x1 0x1: identical
+round 288, session x rows: 0x1 1x3: identical
+round 288, session x rows: 1x2 2x1: identical
+round 288, session x rows: 2x3 3x2: identical
+round 289, session x rows: 0x2 1x1 2x3 3x2: identical
+round 289, session x rows: 3x2 2x2 1x2 0x2: identical
+round 289, session x rows: 0x2 1x1: identical
+round 289, session x rows: 1x3 2x2: identical
+round 289, session x rows: 2x1 3x3: identical
+round 290, session x rows: 0x3 1x2 2x1 3x3: identical
+round 290, session x rows: 3x3 2x3 1x3 0x3: identical
+round 290, session x rows: 0x3 1x2: identical
+round 290, session x rows: 1x1 2x3: identical
+round 290, session x rows: 2x2 3x1: identical
+round 291, session x rows: 0x1 1x3 2x2 3x1: identical
+round 291, session x rows: 3x1 2x1 1x1 0x1: identical
+round 291, session x rows: 0x1 1x3: identical
+round 291, session x rows: 1x2 2x1: identical
+round 291, session x rows: 2x3 3x2: identical
+round 292, session x rows: 0x2 1x1 2x3 3x2: identical
+round 292, session x rows: 3x2 2x2 1x2 0x2: identical
+round 292, session x rows: 0x2 1x1: identical
+round 292, session x rows: 1x3 2x2: identical
+round 292, session x rows: 2x1 3x3: identical
+round 293, session x rows: 0x3 1x2 2x1 3x3: identical
+round 293, session x rows: 3x3 2x3 1x3 0x3: identical
+round 293, session x rows: 0x3 1x2: identical
+round 293, session x rows: 1x1 2x3: identical
+round 293, session x rows: 2x2 3x1: identical
+round 294, session x rows: 0x1 1x3 2x2 3x1: identical
+round 294, session x rows: 3x1 2x1 1x1 0x1: identical
+round 294, session x rows: 0x1 1x3: identical
+round 294, session x rows: 1x2 2x1: identical
+round 294, session x rows: 2x3 3x2: identical
+round 295, session x rows: 0x2 1x1 2x3 3x2: identical
+round 295, session x rows: 3x2 2x2 1x2 0x2: identical
+round 295, session x rows: 0x2 1x1: identical
+round 295, session x rows: 1x3 2x2: identical
+round 295, session x rows: 2x1 3x3: identical
+round 296, session x rows: 0x3 1x2 2x1 3x3: identical
+round 296, session x rows: 3x3 2x3 1x3 0x3: identical
+round 296, session x rows: 0x3 1x2: identical
+round 296, session x rows: 1x1 2x3: identical
+round 296, session x rows: 2x2 3x1: identical
+round 297, session x rows: 0x1 1x3 2x2 3x1: identical
+round 297, session x rows: 3x1 2x1 1x1 0x1: identical
+round 297, session x rows: 0x1 1x3: identical
+round 297, session x rows: 1x2 2x1: identical
+round 297, session x rows: 2x3 3x2: identical
+round 298, session x rows: 0x2 1x1 2x3 3x2: identical
+round 298, session x rows: 3x2 2x2 1x2 0x2: identical
+round 298, session x rows: 0x2 1x1: identical
+round 298, session x rows: 1x3 2x2: identical
+round 298, session x rows: 2x1 3x3: identical
+round 299, session x rows: 0x3 1x2 2x1 3x3: identical
+round 299, session x rows: 3x3 2x3 1x3 0x3: identical
+round 299, session x rows: 0x3 1x2: identical
+round 299, session x rows: 1x1 2x3: identical
+round 299, session x rows: 2x2 3x1: identical
+round 300, session x rows: 0x1 1x3 2x2 3x1: identical
+round 300, session x rows: 3x1 2x1 1x1 0x1: identical
+round 300, session x rows: 0x1 1x3: identical
+round 300, session x rows: 1x2 2x1: identical
+round 300, session x rows: 2x3 3x2: identical
+round 301, session x rows: 0x2 1x1 2x3 3x2: identical
+round 301, session x rows: 3x2 2x2 1x2 0x2: identical
+round 301, session x rows: 0x2 1x1: identical
+round 301, session x rows: 1x3 2x2: identical
+round 301, session x rows: 2x1 3x3: identical
+round 302, session x rows: 0x3 1x2 2x1 3x3: identical
+round 302, session x rows: 3x3 2x3 1x3 0x3: identical
+round 302, session x rows: 0x3 1x2: identical
+round 302, session x rows: 1x1 2x3: identical
+round 302, session x rows: 2x2 3x1: identical
+round 303, session x rows: 0x1 1x3 2x2 3x1: identical
+round 303, session x rows: 3x1 2x1 1x1 0x1: identical
+round 303, session x rows: 0x1 1x3: identical
+round 303, session x rows: 1x2 2x1: identical
+round 303, session x rows: 2x3 3x2: identical
+round 304, session x rows: 0x2 1x1 2x3 3x2: identical
+round 304, session x rows: 3x2 2x2 1x2 0x2: identical
+round 304, session x rows: 0x2 1x1: identical
+round 304, session x rows: 1x3 2x2: identical
+round 304, session x rows: 2x1 3x3: identical
+round 305, session x rows: 0x3 1x2 2x1 3x3: identical
+round 305, session x rows: 3x3 2x3 1x3 0x3: identical
+round 305, session x rows: 0x3 1x2: identical
+round 305, session x rows: 1x1 2x3: identical
+round 305, session x rows: 2x2 3x1: identical
+round 306, session x rows: 0x1 1x3 2x2 3x1: identical
+round 306, session x rows: 3x1 2x1 1x1 0x1: identical
+round 306, session x rows: 0x1 1x3: identical
+round 306, session x rows: 1x2 2x1: identical
+round 306, session x rows: 2x3 3x2: identical
+round 307, session x rows: 0x2 1x1 2x3 3x2: identical
+round 307, session x rows: 3x2 2x2 1x2 0x2: identical
+round 307, session x rows: 0x2 1x1: identical
+round 307, session x rows: 1x3 2x2: identical
+round 307, session x rows: 2x1 3x3: identical
+round 308, session x rows: 0x3 1x2 2x1 3x3: identical
+round 308, session x rows: 3x3 2x3 1x3 0x3: identical
+round 308, session x rows: 0x3 1x2: identical
+round 308, session x rows: 1x1 2x3: identical
+round 308, session x rows: 2x2 3x1: identical
+round 309, session x rows: 0x1 1x3 2x2 3x1: identical
+round 309, session x rows: 3x1 2x1 1x1 0x1: identical
+round 309, session x rows: 0x1 1x3: identical
+round 309, session x rows: 1x2 2x1: identical
+round 309, session x rows: 2x3 3x2: identical
+round 310, session x rows: 0x2 1x1 2x3 3x2: identical
+round 310, session x rows: 3x2 2x2 1x2 0x2: identical
+round 310, session x rows: 0x2 1x1: identical
+round 310, session x rows: 1x3 2x2: identical
+round 310, session x rows: 2x1 3x3: identical
+round 311, session x rows: 0x3 1x2 2x1 3x3: identical
+round 311, session x rows: 3x3 2x3 1x3 0x3: identical
+round 311, session x rows: 0x3 1x2: identical
+round 311, session x rows: 1x1 2x3: identical
+round 311, session x rows: 2x2 3x1: identical
+round 312, session x rows: 0x1 1x3 2x2 3x1: identical
+round 312, session x rows: 3x1 2x1 1x1 0x1: identical
+round 312, session x rows: 0x1 1x3: identical
+round 312, session x rows: 1x2 2x1: identical
+round 312, session x rows: 2x3 3x2: identical
+round 313, session x rows: 0x2 1x1 2x3 3x2: identical
+round 313, session x rows: 3x2 2x2 1x2 0x2: identical
+round 313, session x rows: 0x2 1x1: identical
+round 313, session x rows: 1x3 2x2: identical
+round 313, session x rows: 2x1 3x3: identical
+round 314, session x rows: 0x3 1x2 2x1 3x3: identical
+round 314, session x rows: 3x3 2x3 1x3 0x3: identical
+round 314, session x rows: 0x3 1x2: identical
+round 314, session x rows: 1x1 2x3: identical
+round 314, session x rows: 2x2 3x1: identical
+round 315, session x rows: 0x1 1x3 2x2 3x1: identical
+round 315, session x rows: 3x1 2x1 1x1 0x1: identical
+round 315, session x rows: 0x1 1x3: identical
+round 315, session x rows: 1x2 2x1: identical
+round 315, session x rows: 2x3 3x2: identical
+round 316, session x rows: 0x2 1x1 2x3 3x2: identical
+round 316, session x rows: 3x2 2x2 1x2 0x2: identical
+round 316, session x rows: 0x2 1x1: identical
+round 316, session x rows: 1x3 2x2: identical
+round 316, session x rows: 2x1 3x3: identical
+round 317, session x rows: 0x3 1x2 2x1 3x3: identical
+round 317, session x rows: 3x3 2x3 1x3 0x3: identical
+round 317, session x rows: 0x3 1x2: identical
+round 317, session x rows: 1x1 2x3: identical
+round 317, session x rows: 2x2 3x1: identical
+round 318, session x rows: 0x1 1x3 2x2 3x1: identical
+round 318, session x rows: 3x1 2x1 1x1 0x1: identical
+round 318, session x rows: 0x1 1x3: identical
+round 318, session x rows: 1x2 2x1: identical
+round 318, session x rows: 2x3 3x2: identical
+round 319, session x rows: 0x2 1x1 2x3 3x2: identical
+round 319, session x rows: 3x2 2x2 1x2 0x2: identical
+round 319, session x rows: 0x2 1x1: identical
+round 319, session x rows: 1x3 2x2: identical
+round 319, session x rows: 2x1 3x3: identical
+round 320, session x rows: 0x3 1x2 2x1 3x3: identical
+round 320, session x rows: 3x3 2x3 1x3 0x3: identical
+round 320, session x rows: 0x3 1x2: identical
+round 320, session x rows: 1x1 2x3: identical
+round 320, session x rows: 2x2 3x1: identical
+round 321, session x rows: 0x1 1x3 2x2 3x1: identical
+round 321, session x rows: 3x1 2x1 1x1 0x1: identical
+round 321, session x rows: 0x1 1x3: identical
+round 321, session x rows: 1x2 2x1: identical
+round 321, session x rows: 2x3 3x2: identical
+round 322, session x rows: 0x2 1x1 2x3 3x2: identical
+round 322, session x rows: 3x2 2x2 1x2 0x2: identical
+round 322, session x rows: 0x2 1x1: identical
+round 322, session x rows: 1x3 2x2: identical
+round 322, session x rows: 2x1 3x3: identical
+round 323, session x rows: 0x3 1x2 2x1 3x3: identical
+round 323, session x rows: 3x3 2x3 1x3 0x3: identical
+round 323, session x rows: 0x3 1x2: identical
+round 323, session x rows: 1x1 2x3: identical
+round 323, session x rows: 2x2 3x1: identical
+round 324, session x rows: 0x1 1x3 2x2 3x1: identical
+round 324, session x rows: 3x1 2x1 1x1 0x1: identical
+round 324, session x rows: 0x1 1x3: identical
+round 324, session x rows: 1x2 2x1: identical
+round 324, session x rows: 2x3 3x2: identical
+round 325, session x rows: 0x2 1x1 2x3 3x2: identical
+round 325, session x rows: 3x2 2x2 1x2 0x2: identical
+round 325, session x rows: 0x2 1x1: identical
+round 325, session x rows: 1x3 2x2: identical
+round 325, session x rows: 2x1 3x3: identical
+round 326, session x rows: 0x3 1x2 2x1 3x3: identical
+round 326, session x rows: 3x3 2x3 1x3 0x3: identical
+round 326, session x rows: 0x3 1x2: identical
+round 326, session x rows: 1x1 2x3: identical
+round 326, session x rows: 2x2 3x1: identical
+round 327, session x rows: 0x1 1x3 2x2 3x1: identical
+round 327, session x rows: 3x1 2x1 1x1 0x1: identical
+round 327, session x rows: 0x1 1x3: identical
+round 327, session x rows: 1x2 2x1: identical
+round 327, session x rows: 2x3 3x2: identical
+round 328, session x rows: 0x2 1x1 2x3 3x2: identical
+round 328, session x rows: 3x2 2x2 1x2 0x2: identical
+round 328, session x rows: 0x2 1x1: identical
+round 328, session x rows: 1x3 2x2: identical
+round 328, session x rows: 2x1 3x3: identical
+round 329, session x rows: 0x3 1x2 2x1 3x3: identical
+round 329, session x rows: 3x3 2x3 1x3 0x3: identical
+round 329, session x rows: 0x3 1x2: identical
+round 329, session x rows: 1x1 2x3: identical
+round 329, session x rows: 2x2 3x1: identical
+round 330, session x rows: 0x1 1x3 2x2 3x1: identical
+round 330, session x rows: 3x1 2x1 1x1 0x1: identical
+round 330, session x rows: 0x1 1x3: identical
+round 330, session x rows: 1x2 2x1: identical
+round 330, session x rows: 2x3 3x2: identical
+round 331, session x rows: 0x2 1x1 2x3 3x2: identical
+round 331, session x rows: 3x2 2x2 1x2 0x2: identical
+round 331, session x rows: 0x2 1x1: identical
+round 331, session x rows: 1x3 2x2: identical
+round 331, session x rows: 2x1 3x3: identical
+round 332, session x rows: 0x3 1x2 2x1 3x3: identical
+round 332, session x rows: 3x3 2x3 1x3 0x3: identical
+round 332, session x rows: 0x3 1x2: identical
+round 332, session x rows: 1x1 2x3: identical
+round 332, session x rows: 2x2 3x1: identical
+round 333, session x rows: 0x1 1x3 2x2 3x1: identical
+round 333, session x rows: 3x1 2x1 1x1 0x1: identical
+round 333, session x rows: 0x1 1x3: identical
+round 333, session x rows: 1x2 2x1: identical
+round 333, session x rows: 2x3 3x2: identical
+round 334, session x rows: 0x2 1x1 2x3 3x2: identical
+round 334, session x rows: 3x2 2x2 1x2 0x2: identical
+round 334, session x rows: 0x2 1x1: identical
+round 334, session x rows: 1x3 2x2: identical
+round 334, session x rows: 2x1 3x3: identical
+round 335, session x rows: 0x3 1x2 2x1 3x3: identical
+round 335, session x rows: 3x3 2x3 1x3 0x3: identical
+round 335, session x rows: 0x3 1x2: identical
+round 335, session x rows: 1x1 2x3: identical
+round 335, session x rows: 2x2 3x1: identical
+round 336, session x rows: 0x1 1x3 2x2 3x1: identical
+round 336, session x rows: 3x1 2x1 1x1 0x1: identical
+round 336, session x rows: 0x1 1x3: identical
+round 336, session x rows: 1x2 2x1: identical
+round 336, session x rows: 2x3 3x2: identical
+round 337, session x rows: 0x2 1x1 2x3 3x2: identical
+round 337, session x rows: 3x2 2x2 1x2 0x2: identical
+round 337, session x rows: 0x2 1x1: identical
+round 337, session x rows: 1x3 2x2: identical
+round 337, session x rows: 2x1 3x3: identical
+round 338, session x rows: 0x3 1x2 2x1 3x3: identical
+round 338, session x rows: 3x3 2x3 1x3 0x3: identical
+round 338, session x rows: 0x3 1x2: identical
+round 338, session x rows: 1x1 2x3: identical
+round 338, session x rows: 2x2 3x1: identical
+round 339, session x rows: 0x1 1x3 2x2 3x1: identical
+round 339, session x rows: 3x1 2x1 1x1 0x1: identical
+round 339, session x rows: 0x1 1x3: identical
+round 339, session x rows: 1x2 2x1: identical
+round 339, session x rows: 2x3 3x2: identical
+round 340, session x rows: 0x2 1x1 2x3 3x2: identical
+round 340, session x rows: 3x2 2x2 1x2 0x2: identical
+round 340, session x rows: 0x2 1x1: identical
+round 340, session x rows: 1x3 2x2: identical
+round 340, session x rows: 2x1 3x3: identical
+round 341, session x rows: 0x3 1x2 2x1 3x3: identical
+round 341, session x rows: 3x3 2x3 1x3 0x3: identical
+round 341, session x rows: 0x3 1x2: identical
+round 341, session x rows: 1x1 2x3: identical
+round 341, session x rows: 2x2 3x1: identical
+round 342, session x rows: 0x1 1x3 2x2 3x1: identical
+round 342, session x rows: 3x1 2x1 1x1 0x1: identical
+round 342, session x rows: 0x1 1x3: identical
+round 342, session x rows: 1x2 2x1: identical
+round 342, session x rows: 2x3 3x2: identical
+round 343, session x rows: 0x2 1x1 2x3 3x2: identical
+round 343, session x rows: 3x2 2x2 1x2 0x2: identical
+round 343, session x rows: 0x2 1x1: identical
+round 343, session x rows: 1x3 2x2: identical
+round 343, session x rows: 2x1 3x3: identical
+round 344, session x rows: 0x3 1x2 2x1 3x3: identical
+round 344, session x rows: 3x3 2x3 1x3 0x3: identical
+round 344, session x rows: 0x3 1x2: identical
+round 344, session x rows: 1x1 2x3: identical
+round 344, session x rows: 2x2 3x1: identical
+round 345, session x rows: 0x1 1x3 2x2 3x1: identical
+round 345, session x rows: 3x1 2x1 1x1 0x1: identical
+round 345, session x rows: 0x1 1x3: identical
+round 345, session x rows: 1x2 2x1: identical
+round 345, session x rows: 2x3 3x2: identical
+round 346, session x rows: 0x2 1x1 2x3 3x2: identical
+round 346, session x rows: 3x2 2x2 1x2 0x2: identical
+round 346, session x rows: 0x2 1x1: identical
+round 346, session x rows: 1x3 2x2: identical
+round 346, session x rows: 2x1 3x3: identical
+round 347, session x rows: 0x3 1x2 2x1 3x3: identical
+round 347, session x rows: 3x3 2x3 1x3 0x3: identical
+round 347, session x rows: 0x3 1x2: identical
+round 347, session x rows: 1x1 2x3: identical
+round 347, session x rows: 2x2 3x1: identical
+round 348, session x rows: 0x1 1x3 2x2 3x1: identical
+round 348, session x rows: 3x1 2x1 1x1 0x1: identical
+round 348, session x rows: 0x1 1x3: identical
+round 348, session x rows: 1x2 2x1: identical
+round 348, session x rows: 2x3 3x2: identical
+round 349, session x rows: 0x2 1x1 2x3 3x2: identical
+round 349, session x rows: 3x2 2x2 1x2 0x2: identical
+round 349, session x rows: 0x2 1x1: identical
+round 349, session x rows: 1x3 2x2: identical
+round 349, session x rows: 2x1 3x3: identical
+round 350, session x rows: 0x3 1x2 2x1 3x3: identical
+round 350, session x rows: 3x3 2x3 1x3 0x3: identical
+round 350, session x rows: 0x3 1x2: identical
+round 350, session x rows: 1x1 2x3: identical
+round 350, session x rows: 2x2 3x1: identical
+round 351, session x rows: 0x1 1x3 2x2 3x1: identical
+round 351, session x rows: 3x1 2x1 1x1 0x1: identical
+round 351, session x rows: 0x1 1x3: identical
+round 351, session x rows: 1x2 2x1: identical
+round 351, session x rows: 2x3 3x2: identical
+round 352, session x rows: 0x2 1x1 2x3 3x2: identical
+round 352, session x rows: 3x2 2x2 1x2 0x2: identical
+round 352, session x rows: 0x2 1x1: identical
+round 352, session x rows: 1x3 2x2: identical
+round 352, session x rows: 2x1 3x3: identical
+round 353, session x rows: 0x3 1x2 2x1 3x3: identical
+round 353, session x rows: 3x3 2x3 1x3 0x3: identical
+round 353, session x rows: 0x3 1x2: identical
+round 353, session x rows: 1x1 2x3: identical
+round 353, session x rows: 2x2 3x1: identical
+round 354, session x rows: 0x1 1x3 2x2 3x1: identical
+round 354, session x rows: 3x1 2x1 1x1 0x1: identical
+round 354, session x rows: 0x1 1x3: identical
+round 354, session x rows: 1x2 2x1: identical
+round 354, session x rows: 2x3 3x2: identical
+round 355, session x rows: 0x2 1x1 2x3 3x2: identical
+round 355, session x rows: 3x2 2x2 1x2 0x2: identical
+round 355, session x rows: 0x2 1x1: identical
+round 355, session x rows: 1x3 2x2: identical
+round 355, session x rows: 2x1 3x3: identical
+round 356, session x rows: 0x3 1x2 2x1 3x3: identical
+round 356, session x rows: 3x3 2x3 1x3 0x3: identical
+round 356, session x rows: 0x3 1x2: identical
+round 356, session x rows: 1x1 2x3: identical
+round 356, session x rows: 2x2 3x1: identical
+round 357, session x rows: 0x1 1x3 2x2 3x1: identical
+round 357, session x rows: 3x1 2x1 1x1 0x1: identical
+round 357, session x rows: 0x1 1x3: identical
+round 357, session x rows: 1x2 2x1: identical
+round 357, session x rows: 2x3 3x2: identical
+round 358, session x rows: 0x2 1x1 2x3 3x2: identical
+round 358, session x rows: 3x2 2x2 1x2 0x2: identical
+round 358, session x rows: 0x2 1x1: identical
+round 358, session x rows: 1x3 2x2: identical
+round 358, session x rows: 2x1 3x3: identical
+round 359, session x rows: 0x3 1x2 2x1 3x3: identical
+round 359, session x rows: 3x3 2x3 1x3 0x3: identical
+round 359, session x rows: 0x3 1x2: identical
+round 359, session x rows: 1x1 2x3: identical
+round 359, session x rows: 2x2 3x1: identical
+round 360, session x rows: 0x1 1x3 2x2 3x1: identical
+round 360, session x rows: 3x1 2x1 1x1 0x1: identical
+round 360, session x rows: 0x1 1x3: identical
+round 360, session x rows: 1x2 2x1: identical
+round 360, session x rows: 2x3 3x2: identical
+round 361, session x rows: 0x2 1x1 2x3 3x2: identical
+round 361, session x rows: 3x2 2x2 1x2 0x2: identical
+round 361, session x rows: 0x2 1x1: identical
+round 361, session x rows: 1x3 2x2: identical
+round 361, session x rows: 2x1 3x3: identical
+round 362, session x rows: 0x3 1x2 2x1 3x3: identical
+round 362, session x rows: 3x3 2x3 1x3 0x3: identical
+round 362, session x rows: 0x3 1x2: identical
+round 362, session x rows: 1x1 2x3: identical
+round 362, session x rows: 2x2 3x1: identical
+round 363, session x rows: 0x1 1x3 2x2 3x1: identical
+round 363, session x rows: 3x1 2x1 1x1 0x1: identical
+round 363, session x rows: 0x1 1x3: identical
+round 363, session x rows: 1x2 2x1: identical
+round 363, session x rows: 2x3 3x2: identical
+round 364, session x rows: 0x2 1x1 2x3 3x2: identical
+round 364, session x rows: 3x2 2x2 1x2 0x2: identical
+round 364, session x rows: 0x2 1x1: identical
+round 364, session x rows: 1x3 2x2: identical
+round 364, session x rows: 2x1 3x3: identical
+round 365, session x rows: 0x3 1x2 2x1 3x3: identical
+round 365, session x rows: 3x3 2x3 1x3 0x3: identical
+round 365, session x rows: 0x3 1x2: identical
+round 365, session x rows: 1x1 2x3: identical
+round 365, session x rows: 2x2 3x1: identical
+round 366, session x rows: 0x1 1x3 2x2 3x1: identical
+round 366, session x rows: 3x1 2x1 1x1 0x1: identical
+round 366, session x rows: 0x1 1x3: identical
+round 366, session x rows: 1x2 2x1: identical
+round 366, session x rows: 2x3 3x2: identical
+round 367, session x rows: 0x2 1x1 2x3 3x2: identical
+round 367, session x rows: 3x2 2x2 1x2 0x2: identical
+round 367, session x rows: 0x2 1x1: identical
+round 367, session x rows: 1x3 2x2: identical
+round 367, session x rows: 2x1 3x3: identical
+round 368, session x rows: 0x3 1x2 2x1 3x3: identical
+round 368, session x rows: 3x3 2x3 1x3 0x3: identical
+round 368, session x rows: 0x3 1x2: identical
+round 368, session x rows: 1x1 2x3: identical
+round 368, session x rows: 2x2 3x1: identical
+round 369, session x rows: 0x1 1x3 2x2 3x1: identical
+round 369, session x rows: 3x1 2x1 1x1 0x1: identical
+round 369, session x rows: 0x1 1x3: identical
+round 369, session x rows: 1x2 2x1: identical
+round 369, session x rows: 2x3 3x2: identical
+round 370, session x rows: 0x2 1x1 2x3 3x2: identical
+round 370, session x rows: 3x2 2x2 1x2 0x2: identical
+round 370, session x rows: 0x2 1x1: identical
+round 370, session x rows: 1x3 2x2: identical
+round 370, session x rows: 2x1 3x3: identical
+round 371, session x rows: 0x3 1x2 2x1 3x3: identical
+round 371, session x rows: 3x3 2x3 1x3 0x3: identical
+round 371, session x rows: 0x3 1x2: identical
+round 371, session x rows: 1x1 2x3: identical
+round 371, session x rows: 2x2 3x1: identical
+round 372, session x rows: 0x1 1x3 2x2 3x1: identical
+round 372, session x rows: 3x1 2x1 1x1 0x1: identical
+round 372, session x rows: 0x1 1x3: identical
+round 372, session x rows: 1x2 2x1: identical
+round 372, session x rows: 2x3 3x2: identical
+round 373, session x rows: 0x2 1x1 2x3 3x2: identical
+round 373, session x rows: 3x2 2x2 1x2 0x2: identical
+round 373, session x rows: 0x2 1x1: identical
+round 373, session x rows: 1x3 2x2: identical
+round 373, session x rows: 2x1 3x3: identical
+round 374, session x rows: 0x3 1x2 2x1 3x3: identical
+round 374, session x rows: 3x3 2x3 1x3 0x3: identical
+round 374, session x rows: 0x3 1x2: identical
+round 374, session x rows: 1x1 2x3: identical
+round 374, session x rows: 2x2 3x1: identical
+round 375, session x rows: 0x1 1x3 2x2 3x1: identical
+round 375, session x rows: 3x1 2x1 1x1 0x1: identical
+round 375, session x rows: 0x1 1x3: identical
+round 375, session x rows: 1x2 2x1: identical
+round 375, session x rows: 2x3 3x2: identical
+round 376, session x rows: 0x2 1x1 2x3 3x2: identical
+round 376, session x rows: 3x2 2x2 1x2 0x2: identical
+round 376, session x rows: 0x2 1x1: identical
+round 376, session x rows: 1x3 2x2: identical
+round 376, session x rows: 2x1 3x3: identical
+round 377, session x rows: 0x3 1x2 2x1 3x3: identical
+round 377, session x rows: 3x3 2x3 1x3 0x3: identical
+round 377, session x rows: 0x3 1x2: identical
+round 377, session x rows: 1x1 2x3: identical
+round 377, session x rows: 2x2 3x1: identical
+round 378, session x rows: 0x1 1x3 2x2 3x1: identical
+round 378, session x rows: 3x1 2x1 1x1 0x1: identical
+round 378, session x rows: 0x1 1x3: identical
+round 378, session x rows: 1x2 2x1: identical
+round 378, session x rows: 2x3 3x2: identical
+round 379, session x rows: 0x2 1x1 2x3 3x2: identical
+round 379, session x rows: 3x2 2x2 1x2 0x2: identical
+round 379, session x rows: 0x2 1x1: identical
+round 379, session x rows: 1x3 2x2: identical
+round 379, session x rows: 2x1 3x3: identical
+round 380, session x rows: 0x3 1x2 2x1 3x3: identical
+round 380, session x rows: 3x3 2x3 1x3 0x3: identical
+round 380, session x rows: 0x3 1x2: identical
+round 380, session x rows: 1x1 2x3: identical
+round 380, session x rows: 2x2 3x1: identical
+round 381, session x rows: 0x1 1x3 2x2 3x1: identical
+round 381, session x rows: 3x1 2x1 1x1 0x1: identical
+round 381, session x rows: 0x1 1x3: identical
+round 381, session x rows: 1x2 2x1: identical
+round 381, session x rows: 2x3 3x2: identical
+round 382, session x rows: 0x2 1x1 2x3 3x2: identical
+round 382, session x rows: 3x2 2x2 1x2 0x2: identical
+round 382, session x rows: 0x2 1x1: identical
+round 382, session x rows: 1x3 2x2: identical
+round 382, session x rows: 2x1 3x3: identical
+round 383, session x rows: 0x3 1x2 2x1 3x3: identical
+round 383, session x rows: 3x3 2x3 1x3 0x3: identical
+round 383, session x rows: 0x3 1x2: identical
+round 383, session x rows: 1x1 2x3: identical
+round 383, session x rows: 2x2 3x1: identical
+round 384, session x rows: 0x1 1x3 2x2 3x1: identical
+round 384, session x rows: 3x1 2x1 1x1 0x1: identical
+round 384, session x rows: 0x1 1x3: identical
+round 384, session x rows: 1x2 2x1: identical
+round 384, session x rows: 2x3 3x2: identical
+round 385, session x rows: 0x2 1x1 2x3 3x2: identical
+round 385, session x rows: 3x2 2x2 1x2 0x2: identical
+round 385, session x rows: 0x2 1x1: identical
+round 385, session x rows: 1x3 2x2: identical
+round 385, session x rows: 2x1 3x3: identical
+round 386, session x rows: 0x3 1x2 2x1 3x3: identical
+round 386, session x rows: 3x3 2x3 1x3 0x3: identical
+round 386, session x rows: 0x3 1x2: identical
+round 386, session x rows: 1x1 2x3: identical
+round 386, session x rows: 2x2 3x1: identical
+round 387, session x rows: 0x1 1x3 2x2 3x1: identical
+round 387, session x rows: 3x1 2x1 1x1 0x1: identical
+round 387, session x rows: 0x1 1x3: identical
+round 387, session x rows: 1x2 2x1: identical
+round 387, session x rows: 2x3 3x2: identical
+round 388, session x rows: 0x2 1x1 2x3 3x2: identical
+round 388, session x rows: 3x2 2x2 1x2 0x2: identical
+round 388, session x rows: 0x2 1x1: identical
+round 388, session x rows: 1x3 2x2: identical
+round 388, session x rows: 2x1 3x3: identical
+round 389, session x rows: 0x3 1x2 2x1 3x3: identical
+round 389, session x rows: 3x3 2x3 1x3 0x3: identical
+round 389, session x rows: 0x3 1x2: identical
+round 389, session x rows: 1x1 2x3: identical
+round 389, session x rows: 2x2 3x1: identical
+round 390, session x rows: 0x1 1x3 2x2 3x1: identical
+round 390, session x rows: 3x1 2x1 1x1 0x1: identical
+round 390, session x rows: 0x1 1x3: identical
+round 390, session x rows: 1x2 2x1: identical
+round 390, session x rows: 2x3 3x2: identical
+round 391, session x rows: 0x2 1x1 2x3 3x2: identical
+round 391, session x rows: 3x2 2x2 1x2 0x2: identical
+round 391, session x rows: 0x2 1x1: identical
+round 391, session x rows: 1x3 2x2: identical
+round 391, session x rows: 2x1 3x3: identical
+round 392, session x rows: 0x3 1x2 2x1 3x3: identical
+round 392, session x rows: 3x3 2x3 1x3 0x3: identical
+round 392, session x rows: 0x3 1x2: identical
+round 392, session x rows: 1x1 2x3: identical
+round 392, session x rows: 2x2 3x1: identical
+round 393, session x rows: 0x1 1x3 2x2 3x1: identical
+round 393, session x rows: 3x1 2x1 1x1 0x1: identical
+round 393, session x rows: 0x1 1x3: identical
+round 393, session x rows: 1x2 2x1: identical
+round 393, session x rows: 2x3 3x2: identical
+round 394, session x rows: 0x2 1x1 2x3 3x2: identical
+round 394, session x rows: 3x2 2x2 1x2 0x2: identical
+round 394, session x rows: 0x2 1x1: identical
+round 394, session x rows: 1x3 2x2: identical
+round 394, session x rows: 2x1 3x3: identical
+round 395, session x rows: 0x3 1x2 2x1 3x3: identical
+round 395, session x rows: 3x3 2x3 1x3 0x3: identical
+round 395, session x rows: 0x3 1x2: identical
+round 395, session x rows: 1x1 2x3: identical
+round 395, session x rows: 2x2 3x1: identical
+round 396, session x rows: 0x1 1x3 2x2 3x1: identical
+round 396, session x rows: 3x1 2x1 1x1 0x1: identical
+round 396, session x rows: 0x1 1x3: identical
+round 396, session x rows: 1x2 2x1: identical
+round 396, session x rows: 2x3 3x2: identical
+round 397, session x rows: 0x2 1x1 2x3 3x2: identical
+round 397, session x rows: 3x2 2x2 1x2 0x2: identical
+round 397, session x rows: 0x2 1x1: identical
+round 397, session x rows: 1x3 2x2: identical
+round 397, session x rows: 2x1 3x3: identical
+round 398, session x rows: 0x3 1x2 2x1 3x3: identical
+round 398, session x rows: 3x3 2x3 1x3 0x3: identical
+round 398, session x rows: 0x3 1x2: identical
+round 398, session x rows: 1x1 2x3: identical
+round 398, session x rows: 2x2 3x1: identical
+round 399, session x rows: 0x1 1x3 2x2 3x1: identical
+round 399, session x rows: 3x1 2x1 1x1 0x1: identical
+round 399, session x rows: 0x1 1x3: identical
+round 399, session x rows: 1x2 2x1: identical
+round 399, session x rows: 2x3 3x2: identical
+round 400, session x rows: 0x2 1x1 2x3 3x2: identical
+round 400, session x rows: 3x2 2x2 1x2 0x2: identical
+round 400, session x rows: 0x2 1x1: identical
+round 400, session x rows: 1x3 2x2: identical
+round 400, session x rows: 2x1 3x3: identical
+round 401, session x rows: 0x3 1x2 2x1 3x3: identical
+round 401, session x rows: 3x3 2x3 1x3 0x3: identical
+round 401, session x rows: 0x3 1x2: identical
+round 401, session x rows: 1x1 2x3: identical
+round 401, session x rows: 2x2 3x1: identical
+round 402, session x rows: 0x1 1x3 2x2 3x1: identical
+round 402, session x rows: 3x1 2x1 1x1 0x1: identical
+round 402, session x rows: 0x1 1x3: identical
+round 402, session x rows: 1x2 2x1: identical
+round 402, session x rows: 2x3 3x2: identical
+round 403, session x rows: 0x2 1x1 2x3 3x2: identical
+round 403, session x rows: 3x2 2x2 1x2 0x2: identical
+round 403, session x rows: 0x2 1x1: identical
+round 403, session x rows: 1x3 2x2: identical
+round 403, session x rows: 2x1 3x3: identical
+round 404, session x rows: 0x3 1x2 2x1 3x3: identical
+round 404, session x rows: 3x3 2x3 1x3 0x3: identical
+round 404, session x rows: 0x3 1x2: identical
+round 404, session x rows: 1x1 2x3: identical
+round 404, session x rows: 2x2 3x1: identical
+round 405, session x rows: 0x1 1x3 2x2 3x1: identical
+round 405, session x rows: 3x1 2x1 1x1 0x1: identical
+round 405, session x rows: 0x1 1x3: identical
+round 405, session x rows: 1x2 2x1: identical
+round 405, session x rows: 2x3 3x2: identical
+round 406, session x rows: 0x2 1x1 2x3 3x2: identical
+round 406, session x rows: 3x2 2x2 1x2 0x2: identical
+round 406, session x rows: 0x2 1x1: identical
+round 406, session x rows: 1x3 2x2: identical
+round 406, session x rows: 2x1 3x3: identical
+round 407, session x rows: 0x3 1x2 2x1 3x3: identical
+round 407, session x rows: 3x3 2x3 1x3 0x3: identical
+round 407, session x rows: 0x3 1x2: identical
+round 407, session x rows: 1x1 2x3: identical
+round 407, session x rows: 2x2 3x1: identical
+round 408, session x rows: 0x1 1x3 2x2 3x1: identical
+round 408, session x rows: 3x1 2x1 1x1 0x1: identical
+round 408, session x rows: 0x1 1x3: identical
+round 408, session x rows: 1x2 2x1: identical
+round 408, session x rows: 2x3 3x2: identical
+round 409, session x rows: 0x2 1x1 2x3 3x2: identical
+round 409, session x rows: 3x2 2x2 1x2 0x2: identical
+round 409, session x rows: 0x2 1x1: identical
+round 409, session x rows: 1x3 2x2: identical
+round 409, session x rows: 2x1 3x3: identical
+round 410, session x rows: 0x3 1x2 2x1 3x3: identical
+round 410, session x rows: 3x3 2x3 1x3 0x3: identical
+round 410, session x rows: 0x3 1x2: identical
+round 410, session x rows: 1x1 2x3: identical
+round 410, session x rows: 2x2 3x1: identical
+round 411, session x rows: 0x1 1x3 2x2 3x1: identical
+round 411, session x rows: 3x1 2x1 1x1 0x1: identical
+round 411, session x rows: 0x1 1x3: identical
+round 411, session x rows: 1x2 2x1: identical
+round 411, session x rows: 2x3 3x2: identical
+round 412, session x rows: 0x2 1x1 2x3 3x2: identical
+round 412, session x rows: 3x2 2x2 1x2 0x2: identical
+round 412, session x rows: 0x2 1x1: identical
+round 412, session x rows: 1x3 2x2: identical
+round 412, session x rows: 2x1 3x3: identical
+round 413, session x rows: 0x3 1x2 2x1 3x3: identical
+round 413, session x rows: 3x3 2x3 1x3 0x3: identical
+round 413, session x rows: 0x3 1x2: identical
+round 413, session x rows: 1x1 2x3: identical
+round 413, session x rows: 2x2 3x1: identical
+round 414, session x rows: 0x1 1x3 2x2 3x1: identical
+round 414, session x rows: 3x1 2x1 1x1 0x1: identical
+round 414, session x rows: 0x1 1x3: identical
+round 414, session x rows: 1x2 2x1: identical
+round 414, session x rows: 2x3 3x2: identical
+round 415, session x rows: 0x2 1x1 2x3 3x2: identical
+round 415, session x rows: 3x2 2x2 1x2 0x2: identical
+round 415, session x rows: 0x2 1x1: identical
+round 415, session x rows: 1x3 2x2: identical
+round 415, session x rows: 2x1 3x3: identical
+round 416, session x rows: 0x3 1x2 2x1 3x3: identical
+round 416, session x rows: 3x3 2x3 1x3 0x3: identical
+round 416, session x rows: 0x3 1x2: identical
+round 416, session x rows: 1x1 2x3: identical
+round 416, session x rows: 2x2 3x1: identical
+round 417, session x rows: 0x1 1x3 2x2 3x1: identical
+round 417, session x rows: 3x1 2x1 1x1 0x1: identical
+round 417, session x rows: 0x1 1x3: identical
+round 417, session x rows: 1x2 2x1: identical
+round 417, session x rows: 2x3 3x2: identical
+round 418, session x rows: 0x2 1x1 2x3 3x2: identical
+round 418, session x rows: 3x2 2x2 1x2 0x2: identical
+round 418, session x rows: 0x2 1x1: identical
+round 418, session x rows: 1x3 2x2: identical
+round 418, session x rows: 2x1 3x3: identical
+round 419, session x rows: 0x3 1x2 2x1 3x3: identical
+round 419, session x rows: 3x3 2x3 1x3 0x3: identical
+round 419, session x rows: 0x3 1x2: identical
+round 419, session x rows: 1x1 2x3: identical
+round 419, session x rows: 2x2 3x1: identical
+round 420, session x rows: 0x1 1x3 2x2 3x1: identical
+round 420, session x rows: 3x1 2x1 1x1 0x1: identical
+round 420, session x rows: 0x1 1x3: identical
+round 420, session x rows: 1x2 2x1: identical
+round 420, session x rows: 2x3 3x2: identical
+round 421, session x rows: 0x2 1x1 2x3 3x2: identical
+round 421, session x rows: 3x2 2x2 1x2 0x2: identical
+round 421, session x rows: 0x2 1x1: identical
+round 421, session x rows: 1x3 2x2: identical
+round 421, session x rows: 2x1 3x3: identical
+round 422, session x rows: 0x3 1x2 2x1 3x3: identical
+round 422, session x rows: 3x3 2x3 1x3 0x3: identical
+round 422, session x rows: 0x3 1x2: identical
+round 422, session x rows: 1x1 2x3: identical
+round 422, session x rows: 2x2 3x1: identical
+round 423, session x rows: 0x1 1x3 2x2 3x1: identical
+round 423, session x rows: 3x1 2x1 1x1 0x1: identical
+round 423, session x rows: 0x1 1x3: identical
+round 423, session x rows: 1x2 2x1: identical
+round 423, session x rows: 2x3 3x2: identical
+round 424, session x rows: 0x2 1x1 2x3 3x2: identical
+round 424, session x rows: 3x2 2x2 1x2 0x2: identical
+round 424, session x rows: 0x2 1x1: identical
+round 424, session x rows: 1x3 2x2: identical
+round 424, session x rows: 2x1 3x3: identical
+round 425, session x rows: 0x3 1x2 2x1 3x3: identical
+round 425, session x rows: 3x3 2x3 1x3 0x3: identical
+round 425, session x rows: 0x3 1x2: identical
+round 425, session x rows: 1x1 2x3: identical
+round 425, session x rows: 2x2 3x1: identical
+round 426, session x rows: 0x1 1x3 2x2 3x1: identical
+round 426, session x rows: 3x1 2x1 1x1 0x1: identical
+round 426, session x rows: 0x1 1x3: identical
+round 426, session x rows: 1x2 2x1: identical
+round 426, session x rows: 2x3 3x2: identical
+round 427, session x rows: 0x2 1x1 2x3 3x2: identical
+round 427, session x rows: 3x2 2x2 1x2 0x2: identical
+round 427, session x rows: 0x2 1x1: identical
+round 427, session x rows: 1x3 2x2: identical
+round 427, session x rows: 2x1 3x3: identical
+round 428, session x rows: 0x3 1x2 2x1 3x3: identical
+round 428, session x rows: 3x3 2x3 1x3 0x3: identical
+round 428, session x rows: 0x3 1x2: identical
+round 428, session x rows: 1x1 2x3: identical
+round 428, session x rows: 2x2 3x1: identical
+round 429, session x rows: 0x1 1x3 2x2 3x1: identical
+round 429, session x rows: 3x1 2x1 1x1 0x1: identical
+round 429, session x rows: 0x1 1x3: identical
+round 429, session x rows: 1x2 2x1: identical
+round 429, session x rows: 2x3 3x2: identical
+round 430, session x rows: 0x2 1x1 2x3 3x2: identical
+round 430, session x rows: 3x2 2x2 1x2 0x2: identical
+round 430, session x rows: 0x2 1x1: identical
+round 430, session x rows: 1x3 2x2: identical
+round 430, session x rows: 2x1 3x3: identical
+round 431, session x rows: 0x3 1x2 2x1 3x3: identical
+round 431, session x rows: 3x3 2x3 1x3 0x3: identical
+round 431, session x rows: 0x3 1x2: identical
+round 431, session x rows: 1x1 2x3: identical
+round 431, session x rows: 2x2 3x1: identical
+round 432, session x rows: 0x1 1x3 2x2 3x1: identical
+round 432, session x rows: 3x1 2x1 1x1 0x1: identical
+round 432, session x rows: 0x1 1x3: identical
+round 432, session x rows: 1x2 2x1: identical
+round 432, session x rows: 2x3 3x2: identical
+round 433, session x rows: 0x2 1x1 2x3 3x2: identical
+round 433, session x rows: 3x2 2x2 1x2 0x2: identical
+round 433, session x rows: 0x2 1x1: identical
+round 433, session x rows: 1x3 2x2: identical
+round 433, session x rows: 2x1 3x3: identical
+round 434, session x rows: 0x3 1x2 2x1 3x3: identical
+round 434, session x rows: 3x3 2x3 1x3 0x3: identical
+round 434, session x rows: 0x3 1x2: identical
+round 434, session x rows: 1x1 2x3: identical
+round 434, session x rows: 2x2 3x1: identical
+round 435, session x rows: 0x1 1x3 2x2 3x1: identical
+round 435, session x rows: 3x1 2x1 1x1 0x1: identical
+round 435, session x rows: 0x1 1x3: identical
+round 435, session x rows: 1x2 2x1: identical
+round 435, session x rows: 2x3 3x2: identical
+round 436, session x rows: 0x2 1x1 2x3 3x2: identical
+round 436, session x rows: 3x2 2x2 1x2 0x2: identical
+round 436, session x rows: 0x2 1x1: identical
+round 436, session x rows: 1x3 2x2: identical
+round 436, session x rows: 2x1 3x3: identical
+round 437, session x rows: 0x3 1x2 2x1 3x3: identical
+round 437, session x rows: 3x3 2x3 1x3 0x3: identical
+round 437, session x rows: 0x3 1x2: identical
+round 437, session x rows: 1x1 2x3: identical
+round 437, session x rows: 2x2 3x1: identical
+round 438, session x rows: 0x1 1x3 2x2 3x1: identical
+round 438, session x rows: 3x1 2x1 1x1 0x1: identical
+round 438, session x rows: 0x1 1x3: identical
+round 438, session x rows: 1x2 2x1: identical
+round 438, session x rows: 2x3 3x2: identical
+round 439, session x rows: 0x2 1x1 2x3 3x2: identical
+round 439, session x rows: 3x2 2x2 1x2 0x2: identical
+round 439, session x rows: 0x2 1x1: identical
+round 439, session x rows: 1x3 2x2: identical
+round 439, session x rows: 2x1 3x3: identical
+round 440, session x rows: 0x3 1x2 2x1 3x3: identical
+round 440, session x rows: 3x3 2x3 1x3 0x3: identical
+round 440, session x rows: 0x3 1x2: identical
+round 440, session x rows: 1x1 2x3: identical
+round 440, session x rows: 2x2 3x1: identical
+round 441, session x rows: 0x1 1x3 2x2 3x1: identical
+round 441, session x rows: 3x1 2x1 1x1 0x1: identical
+round 441, session x rows: 0x1 1x3: identical
+round 441, session x rows: 1x2 2x1: identical
+round 441, session x rows: 2x3 3x2: identical
+round 442, session x rows: 0x2 1x1 2x3 3x2: identical
+round 442, session x rows: 3x2 2x2 1x2 0x2: identical
+round 442, session x rows: 0x2 1x1: identical
+round 442, session x rows: 1x3 2x2: identical
+round 442, session x rows: 2x1 3x3: identical
+round 443, session x rows: 0x3 1x2 2x1 3x3: identical
+round 443, session x rows: 3x3 2x3 1x3 0x3: identical
+round 443, session x rows: 0x3 1x2: identical
+round 443, session x rows: 1x1 2x3: identical
+round 443, session x rows: 2x2 3x1: identical
+round 444, session x rows: 0x1 1x3 2x2 3x1: identical
+round 444, session x rows: 3x1 2x1 1x1 0x1: identical
+round 444, session x rows: 0x1 1x3: identical
+round 444, session x rows: 1x2 2x1: identical
+round 444, session x rows: 2x3 3x2: identical
+round 445, session x rows: 0x2 1x1 2x3 3x2: identical
+round 445, session x rows: 3x2 2x2 1x2 0x2: identical
+round 445, session x rows: 0x2 1x1: identical
+round 445, session x rows: 1x3 2x2: identical
+round 445, session x rows: 2x1 3x3: identical
+round 446, session x rows: 0x3 1x2 2x1 3x3: identical
+round 446, session x rows: 3x3 2x3 1x3 0x3: identical
+round 446, session x rows: 0x3 1x2: identical
+round 446, session x rows: 1x1 2x3: identical
+round 446, session x rows: 2x2 3x1: identical
+round 447, session x rows: 0x1 1x3 2x2 3x1: identical
+round 447, session x rows: 3x1 2x1 1x1 0x1: identical
+round 447, session x rows: 0x1 1x3: identical
+round 447, session x rows: 1x2 2x1: identical
+round 447, session x rows: 2x3 3x2: identical
+round 448, session x rows: 0x2 1x1 2x3 3x2: identical
+round 448, session x rows: 3x2 2x2 1x2 0x2: identical
+round 448, session x rows: 0x2 1x1: identical
+round 448, session x rows: 1x3 2x2: identical
+round 448, session x rows: 2x1 3x3: identical
+round 449, session x rows: 0x3 1x2 2x1 3x3: identical
+round 449, session x rows: 3x3 2x3 1x3 0x3: identical
+round 449, session x rows: 0x3 1x2: identical
+round 449, session x rows: 1x1 2x3: identical
+round 449, session x rows: 2x2 3x1: identical
+round 450, session x rows: 0x1 1x3 2x2 3x1: identical
+round 450, session x rows: 3x1 2x1 1x1 0x1: identical
+round 450, session x rows: 0x1 1x3: identical
+round 450, session x rows: 1x2 2x1: identical
+round 450, session x rows: 2x3 3x2: identical
+round 451, session x rows: 0x2 1x1 2x3 3x2: identical
+round 451, session x rows: 3x2 2x2 1x2 0x2: identical
+round 451, session x rows: 0x2 1x1: identical
+round 451, session x rows: 1x3 2x2: identical
+round 451, session x rows: 2x1 3x3: identical
+round 452, session x rows: 0x3 1x2 2x1 3x3: identical
+round 452, session x rows: 3x3 2x3 1x3 0x3: identical
+round 452, session x rows: 0x3 1x2: identical
+round 452, session x rows: 1x1 2x3: identical
+round 452, session x rows: 2x2 3x1: identical
+round 453, session x rows: 0x1 1x3 2x2 3x1: identical
+round 453, session x rows: 3x1 2x1 1x1 0x1: identical
+round 453, session x rows: 0x1 1x3: identical
+round 453, session x rows: 1x2 2x1: identical
+round 453, session x rows: 2x3 3x2: identical
+round 454, session x rows: 0x2 1x1 2x3 3x2: identical
+round 454, session x rows: 3x2 2x2 1x2 0x2: identical
+round 454, session x rows: 0x2 1x1: identical
+round 454, session x rows: 1x3 2x2: identical
+round 454, session x rows: 2x1 3x3: identical
+round 455, session x rows: 0x3 1x2 2x1 3x3: identical
+round 455, session x rows: 3x3 2x3 1x3 0x3: identical
+round 455, session x rows: 0x3 1x2: identical
+round 455, session x rows: 1x1 2x3: identical
+round 455, session x rows: 2x2 3x1: identical
+round 456, session x rows: 0x1 1x3 2x2 3x1: identical
+round 456, session x rows: 3x1 2x1 1x1 0x1: identical
+round 456, session x rows: 0x1 1x3: identical
+round 456, session x rows: 1x2 2x1: identical
+round 456, session x rows: 2x3 3x2: identical
+round 457, session x rows: 0x2 1x1 2x3 3x2: identical
+round 457, session x rows: 3x2 2x2 1x2 0x2: identical
+round 457, session x rows: 0x2 1x1: identical
+round 457, session x rows: 1x3 2x2: identical
+round 457, session x rows: 2x1 3x3: identical
+round 458, session x rows: 0x3 1x2 2x1 3x3: identical
+round 458, session x rows: 3x3 2x3 1x3 0x3: identical
+round 458, session x rows: 0x3 1x2: identical
+round 458, session x rows: 1x1 2x3: identical
+round 458, session x rows: 2x2 3x1: identical
+round 459, session x rows: 0x1 1x3 2x2 3x1: identical
+round 459, session x rows: 3x1 2x1 1x1 0x1: identical
+round 459, session x rows: 0x1 1x3: identical
+round 459, session x rows: 1x2 2x1: identical
+round 459, session x rows: 2x3 3x2: identical
+round 460, session x rows: 0x2 1x1 2x3 3x2: identical
+round 460, session x rows: 3x2 2x2 1x2 0x2: identical
+round 460, session x rows: 0x2 1x1: identical
+round 460, session x rows: 1x3 2x2: identical
+round 460, session x rows: 2x1 3x3: identical
+round 461, session x rows: 0x3 1x2 2x1 3x3: identical
+round 461, session x rows: 3x3 2x3 1x3 0x3: identical
+round 461, session x rows: 0x3 1x2: identical
+round 461, session x rows: 1x1 2x3: identical
+round 461, session x rows: 2x2 3x1: identical
+round 462, session x rows: 0x1 1x3 2x2 3x1: identical
+round 462, session x rows: 3x1 2x1 1x1 0x1: identical
+round 462, session x rows: 0x1 1x3: identical
+round 462, session x rows: 1x2 2x1: identical
+round 462, session x rows: 2x3 3x2: identical
+round 463, session x rows: 0x2 1x1 2x3 3x2: identical
+round 463, session x rows: 3x2 2x2 1x2 0x2: identical
+round 463, session x rows: 0x2 1x1: identical
+round 463, session x rows: 1x3 2x2: identical
+round 463, session x rows: 2x1 3x3: identical
+round 464, session x rows: 0x3 1x2 2x1 3x3: identical
+round 464, session x rows: 3x3 2x3 1x3 0x3: identical
+round 464, session x rows: 0x3 1x2: identical
+round 464, session x rows: 1x1 2x3: identical
+round 464, session x rows: 2x2 3x1: identical
+round 465, session x rows: 0x1 1x3 2x2 3x1: identical
+round 465, session x rows: 3x1 2x1 1x1 0x1: identical
+round 465, session x rows: 0x1 1x3: identical
+round 465, session x rows: 1x2 2x1: identical
+round 465, session x rows: 2x3 3x2: identical
+round 466, session x rows: 0x2 1x1 2x3 3x2: identical
+round 466, session x rows: 3x2 2x2 1x2 0x2: identical
+round 466, session x rows: 0x2 1x1: identical
+round 466, session x rows: 1x3 2x2: identical
+round 466, session x rows: 2x1 3x3: identical
+round 467, session x rows: 0x3 1x2 2x1 3x3: identical
+round 467, session x rows: 3x3 2x3 1x3 0x3: identical
+round 467, session x rows: 0x3 1x2: identical
+round 467, session x rows: 1x1 2x3: identical
+round 467, session x rows: 2x2 3x1: identical
+round 468, session x rows: 0x1 1x3 2x2 3x1: identical
+round 468, session x rows: 3x1 2x1 1x1 0x1: identical
+round 468, session x rows: 0x1 1x3: identical
+round 468, session x rows: 1x2 2x1: identical
+round 468, session x rows: 2x3 3x2: identical
+round 469, session x rows: 0x2 1x1 2x3 3x2: identical
+round 469, session x rows: 3x2 2x2 1x2 0x2: identical
+round 469, session x rows: 0x2 1x1: identical
+round 469, session x rows: 1x3 2x2: identical
+round 469, session x rows: 2x1 3x3: identical
+round 470, session x rows: 0x3 1x2 2x1 3x3: identical
+round 470, session x rows: 3x3 2x3 1x3 0x3: identical
+round 470, session x rows: 0x3 1x2: identical
+round 470, session x rows: 1x1 2x3: identical
+round 470, session x rows: 2x2 3x1: identical
+round 471, session x rows: 0x1 1x3 2x2 3x1: identical
+round 471, session x rows: 3x1 2x1 1x1 0x1: identical
+round 471, session x rows: 0x1 1x3: identical
+round 471, session x rows: 1x2 2x1: identical
+round 471, session x rows: 2x3 3x2: identical
+round 472, session x rows: 0x2 1x1 2x3 3x2: identical
+round 472, session x rows: 3x2 2x2 1x2 0x2: identical
+round 472, session x rows: 0x2 1x1: identical
+round 472, session x rows: 1x3 2x2: identical
+round 472, session x rows: 2x1 3x3: identical
+round 473, session x rows: 0x3 1x2 2x1 3x3: identical
+round 473, session x rows: 3x3 2x3 1x3 0x3: identical
+round 473, session x rows: 0x3 1x2: identical
+round 473, session x rows: 1x1 2x3: identical
+round 473, session x rows: 2x2 3x1: identical
+round 474, session x rows: 0x1 1x3 2x2 3x1: identical
+round 474, session x rows: 3x1 2x1 1x1 0x1: identical
+round 474, session x rows: 0x1 1x3: identical
+round 474, session x rows: 1x2 2x1: identical
+round 474, session x rows: 2x3 3x2: identical
+round 475, session x rows: 0x2 1x1 2x3 3x2: identical
+round 475, session x rows: 3x2 2x2 1x2 0x2: identical
+round 475, session x rows: 0x2 1x1: identical
+round 475, session x rows: 1x3 2x2: identical
+round 475, session x rows: 2x1 3x3: identical
+round 476, session x rows: 0x3 1x2 2x1 3x3: identical
+round 476, session x rows: 3x3 2x3 1x3 0x3: identical
+round 476, session x rows: 0x3 1x2: identical
+round 476, session x rows: 1x1 2x3: identical
+round 476, session x rows: 2x2 3x1: identical
+round 477, session x rows: 0x1 1x3 2x2 3x1: identical
+round 477, session x rows: 3x1 2x1 1x1 0x1: identical
+round 477, session x rows: 0x1 1x3: identical
+round 477, session x rows: 1x2 2x1: identical
+round 477, session x rows: 2x3 3x2: identical
+round 478, session x rows: 0x2 1x1 2x3 3x2: identical
+round 478, session x rows: 3x2 2x2 1x2 0x2: identical
+round 478, session x rows: 0x2 1x1: identical
+round 478, session x rows: 1x3 2x2: identical
+round 478, session x rows: 2x1 3x3: identical
+round 479, session x rows: 0x3 1x2 2x1 3x3: identical
+round 479, session x rows: 3x3 2x3 1x3 0x3: identical
+round 479, session x rows: 0x3 1x2: identical
+round 479, session x rows: 1x1 2x3: identical
+round 479, session x rows: 2x2 3x1: identical
+round 480, session x rows: 0x1 1x3 2x2 3x1: identical
+round 480, session x rows: 3x1 2x1 1x1 0x1: identical
+round 480, session x rows: 0x1 1x3: identical
+round 480, session x rows: 1x2 2x1: identical
+round 480, session x rows: 2x3 3x2: identical
+round 481, session x rows: 0x2 1x1 2x3 3x2: identical
+round 481, session x rows: 3x2 2x2 1x2 0x2: identical
+round 481, session x rows: 0x2 1x1: identical
+round 481, session x rows: 1x3 2x2: identical
+round 481, session x rows: 2x1 3x3: identical
+round 482, session x rows: 0x3 1x2 2x1 3x3: identical
+round 482, session x rows: 3x3 2x3 1x3 0x3: identical
+round 482, session x rows: 0x3 1x2: identical
+round 482, session x rows: 1x1 2x3: identical
+round 482, session x rows: 2x2 3x1: identical
+round 483, session x rows: 0x1 1x3 2x2 3x1: identical
+round 483, session x rows: 3x1 2x1 1x1 0x1: identical
+round 483, session x rows: 0x1 1x3: identical
+round 483, session x rows: 1x2 2x1: identical
+round 483, session x rows: 2x3 3x2: identical
+round 484, session x rows: 0x2 1x1 2x3 3x2: identical
+round 484, session x rows: 3x2 2x2 1x2 0x2: identical
+round 484, session x rows: 0x2 1x1: identical
+round 484, session x rows: 1x3 2x2: identical
+round 484, session x rows: 2x1 3x3: identical
+round 485, session x rows: 0x3 1x2 2x1 3x3: identical
+round 485, session x rows: 3x3 2x3 1x3 0x3: identical
+round 485, session x rows: 0x3 1x2: identical
+round 485, session x rows: 1x1 2x3: identical
+round 485, session x rows: 2x2 3x1: identical
+round 486, session x rows: 0x1 1x3 2x2 3x1: identical
+round 486, session x rows: 3x1 2x1 1x1 0x1: identical
+round 486, session x rows: 0x1 1x3: identical
+round 486, session x rows: 1x2 2x1: identical
+round 486, session x rows: 2x3 3x2: identical
+round 487, session x rows: 0x2 1x1 2x3 3x2: identical
+round 487, session x rows: 3x2 2x2 1x2 0x2: identical
+round 487, session x rows: 0x2 1x1: identical
+round 487, session x rows: 1x3 2x2: identical
+round 487, session x rows: 2x1 3x3: identical
+round 488, session x rows: 0x3 1x2 2x1 3x3: identical
+round 488, session x rows: 3x3 2x3 1x3 0x3: identical
+round 488, session x rows: 0x3 1x2: identical
+round 488, session x rows: 1x1 2x3: identical
+round 488, session x rows: 2x2 3x1: identical
+round 489, session x rows: 0x1 1x3 2x2 3x1: identical
+round 489, session x rows: 3x1 2x1 1x1 0x1: identical
+round 489, session x rows: 0x1 1x3: identical
+round 489, session x rows: 1x2 2x1: identical
+round 489, session x rows: 2x3 3x2: identical
+round 490, session x rows: 0x2 1x1 2x3 3x2: identical
+round 490, session x rows: 3x2 2x2 1x2 0x2: identical
+round 490, session x rows: 0x2 1x1: identical
+round 490, session x rows: 1x3 2x2: identical
+round 490, session x rows: 2x1 3x3: identical
+round 491, session x rows: 0x3 1x2 2x1 3x3: identical
+round 491, session x rows: 3x3 2x3 1x3 0x3: identical
+round 491, session x rows: 0x3 1x2: identical
+round 491, session x rows: 1x1 2x3: identical
+round 491, session x rows: 2x2 3x1: identical
+round 492, session x rows: 0x1 1x3 2x2 3x1: identical
+round 492, session x rows: 3x1 2x1 1x1 0x1: identical
+round 492, session x rows: 0x1 1x3: identical
+round 492, session x rows: 1x2 2x1: identical
+round 492, session x rows: 2x3 3x2: identical
+round 493, session x rows: 0x2 1x1 2x3 3x2: identical
+round 493, session x rows: 3x2 2x2 1x2 0x2: identical
+round 493, session x rows: 0x2 1x1: identical
+round 493, session x rows: 1x3 2x2: identical
+round 493, session x rows: 2x1 3x3: identical
+round 494, session x rows: 0x3 1x2 2x1 3x3: identical
+round 494, session x rows: 3x3 2x3 1x3 0x3: identical
+round 494, session x rows: 0x3 1x2: identical
+round 494, session x rows: 1x1 2x3: identical
+round 494, session x rows: 2x2 3x1: identical
+round 495, session x rows: 0x1 1x3 2x2 3x1: identical
+round 495, session x rows: 3x1 2x1 1x1 0x1: identical
+round 495, session x rows: 0x1 1x3: identical
+round 495, session x rows: 1x2 2x1: identical
+round 495, session x rows: 2x3 3x2: identical
+round 496, session x rows: 0x2 1x1 2x3 3x2: identical
+round 496, session x rows: 3x2 2x2 1x2 0x2: identical
+round 496, session x rows: 0x2 1x1: identical
+round 496, session x rows: 1x3 2x2: identical
+round 496, session x rows: 2x1 3x3: identical
+round 497, session x rows: 0x3 1x2 2x1 3x3: identical
+round 497, session x rows: 3x3 2x3 1x3 0x3: identical
+round 497, session x rows: 0x3 1x2: identical
+round 497, session x rows: 1x1 2x3: identical
+round 497, session x rows: 2x2 3x1: identical
+round 498, session x rows: 0x1 1x3 2x2 3x1: identical
+round 498, session x rows: 3x1 2x1 1x1 0x1: identical
+round 498, session x rows: 0x1 1x3: identical
+round 498, session x rows: 1x2 2x1: identical
+round 498, session x rows: 2x3 3x2: identical
+round 499, session x rows: 0x2 1x1 2x3 3x2: identical
+round 499, session x rows: 3x2 2x2 1x2 0x2: identical
+round 499, session x rows: 0x2 1x1: identical
+round 499, session x rows: 1x3 2x2: identical
+round 499, session x rows: 2x1 3x3: identical
+round 500, session x rows: 0x3 1x2 2x1 3x3: identical
+round 500, session x rows: 3x3 2x3 1x3 0x3: identical
+round 500, session x rows: 0x3 1x2: identical
+round 500, session x rows: 1x1 2x3: identical
+round 500, session x rows: 2x2 3x1: identical
+round 501, session x rows: 0x1 1x3 2x2 3x1: identical
+round 501, session x rows: 3x1 2x1 1x1 0x1: identical
+round 501, session x rows: 0x1 1x3: identical
+round 501, session x rows: 1x2 2x1: identical
+round 501, session x rows: 2x3 3x2: identical
+round 502, session x rows: 0x2 1x1 2x3 3x2: identical
+round 502, session x rows: 3x2 2x2 1x2 0x2: identical
+round 502, session x rows: 0x2 1x1: identical
+round 502, session x rows: 1x3 2x2: identical
+round 502, session x rows: 2x1 3x3: identical
+round 503, session x rows: 0x3 1x2 2x1 3x3: identical
+round 503, session x rows: 3x3 2x3 1x3 0x3: identical
+round 503, session x rows: 0x3 1x2: identical
+round 503, session x rows: 1x1 2x3: identical
+round 503, session x rows: 2x2 3x1: identical
+round 504, session x rows: 0x1 1x3 2x2 3x1: identical
+round 504, session x rows: 3x1 2x1 1x1 0x1: identical
+round 504, session x rows: 0x1 1x3: identical
+round 504, session x rows: 1x2 2x1: identical
+round 504, session x rows: 2x3 3x2: identical
+round 505, session x rows: 0x2 1x1 2x3 3x2: identical
+round 505, session x rows: 3x2 2x2 1x2 0x2: identical
+round 505, session x rows: 0x2 1x1: identical
+round 505, session x rows: 1x3 2x2: identical
+round 505, session x rows: 2x1 3x3: identical
+round 506, session x rows: 0x3 1x2 2x1 3x3: identical
+round 506, session x rows: 3x3 2x3 1x3 0x3: identical
+round 506, session x rows: 0x3 1x2: identical
+round 506, session x rows: 1x1 2x3: identical
+round 506, session x rows: 2x2 3x1: identical
+round 507, session x rows: 0x1 1x3 2x2 3x1: identical
+round 507, session x rows: 3x1 2x1 1x1 0x1: identical
+round 507, session x rows: 0x1 1x3: identical
+round 507, session x rows: 1x2 2x1: identical
+round 507, session x rows: 2x3 3x2: identical
+round 508, session x rows: 0x2 1x1 2x3 3x2: identical
+round 508, session x rows: 3x2 2x2 1x2 0x2: identical
+round 508, session x rows: 0x2 1x1: identical
+round 508, session x rows: 1x3 2x2: identical
+round 508, session x rows: 2x1 3x3: identical
+round 509, session x rows: 0x3 1x2 2x1 3x3: identical
+round 509, session x rows: 3x3 2x3 1x3 0x3: identical
+round 509, session x rows: 0x3 1x2: identical
+round 509, session x rows: 1x1 2x3: identical
+round 509, session x rows: 2x2 3x1: identical
+round 510, session x rows: 0x1 1x3 2x2 3x1: identical
+round 510, session x rows: 3x1 2x1 1x1 0x1: identical
+round 510, session x rows: 0x1 1x3: identical
+round 510, session x rows: 1x2 2x1: identical
+round 510, session x rows: 2x3 3x2: identical
+round 511, session x rows: 0x2 1x1 2x3 3x2: identical
+round 511, session x rows: 3x2 2x2 1x2 0x2: identical
+round 511, session x rows: 0x2 1x1: identical
+round 511, session x rows: 1x3 2x2: identical
+round 511, session x rows: 2x1 3x3: identical
+round 512, session x rows: 0x3 1x2 2x1 3x3: identical
+round 512, session x rows: 3x3 2x3 1x3 0x3: identical
+round 512, session x rows: 0x3 1x2: identical
+round 512, session x rows: 1x1 2x3: identical
+round 512, session x rows: 2x2 3x1: identical
+round 513, session x rows: 0x1 1x3 2x2 3x1: identical
+round 513, session x rows: 3x1 2x1 1x1 0x1: identical
+round 513, session x rows: 0x1 1x3: identical
+round 513, session x rows: 1x2 2x1: identical
+round 513, session x rows: 2x3 3x2: identical
+round 514, session x rows: 0x2 1x1 2x3 3x2: identical
+round 514, session x rows: 3x2 2x2 1x2 0x2: identical
+round 514, session x rows: 0x2 1x1: identical
+round 514, session x rows: 1x3 2x2: identical
+round 514, session x rows: 2x1 3x3: identical
+round 515, session x rows: 0x3 1x2 2x1 3x3: identical
+round 515, session x rows: 3x3 2x3 1x3 0x3: identical
+round 515, session x rows: 0x3 1x2: identical
+round 515, session x rows: 1x1 2x3: identical
+round 515, session x rows: 2x2 3x1: identical
+round 516, session x rows: 0x1 1x3 2x2 3x1: identical
+round 516, session x rows: 3x1 2x1 1x1 0x1: identical
+round 516, session x rows: 0x1 1x3: identical
+round 516, session x rows: 1x2 2x1: identical
+round 516, session x rows: 2x3 3x2: identical
+round 517, session x rows: 0x2 1x1 2x3 3x2: identical
+round 517, session x rows: 3x2 2x2 1x2 0x2: identical
+round 517, session x rows: 0x2 1x1: identical
+round 517, session x rows: 1x3 2x2: identical
+round 517, session x rows: 2x1 3x3: identical
+round 518, session x rows: 0x3 1x2 2x1 3x3: identical
+round 518, session x rows: 3x3 2x3 1x3 0x3: identical
+round 518, session x rows: 0x3 1x2: identical
+round 518, session x rows: 1x1 2x3: identical
+round 518, session x rows: 2x2 3x1: identical
+round 519, session x rows: 0x1 1x3 2x2 3x1: identical
+round 519, session x rows: 3x1 2x1 1x1 0x1: identical
+round 519, session x rows: 0x1 1x3: identical
+round 519, session x rows: 1x2 2x1: identical
+round 519, session x rows: 2x3 3x2: identical
+round 520, session x rows: 0x2 1x1 2x3 3x2: identical
+round 520, session x rows: 3x2 2x2 1x2 0x2: identical
+round 520, session x rows: 0x2 1x1: identical
+round 520, session x rows: 1x3 2x2: identical
+round 520, session x rows: 2x1 3x3: identical
+round 521, session x rows: 0x3 1x2 2x1 3x3: identical
+round 521, session x rows: 3x3 2x3 1x3 0x3: identical
+round 521, session x rows: 0x3 1x2: identical
+round 521, session x rows: 1x1 2x3: identical
+round 521, session x rows: 2x2 3x1: identical
+round 522, session x rows: 0x1 1x3 2x2 3x1: identical
+round 522, session x rows: 3x1 2x1 1x1 0x1: identical
+round 522, session x rows: 0x1 1x3: identical
+round 522, session x rows: 1x2 2x1: identical
+round 522, session x rows: 2x3 3x2: identical
+round 523, session x rows: 0x2 1x1 2x3 3x2: identical
+round 523, session x rows: 3x2 2x2 1x2 0x2: identical
+round 523, session x rows: 0x2 1x1: identical
+round 523, session x rows: 1x3 2x2: identical
+round 523, session x rows: 2x1 3x3: identical
+round 524, session x rows: 0x3 1x2 2x1 3x3: identical
+round 524, session x rows: 3x3 2x3 1x3 0x3: identical
+round 524, session x rows: 0x3 1x2: identical
+round 524, session x rows: 1x1 2x3: identical
+round 524, session x rows: 2x2 3x1: identical
+round 525, session x rows: 0x1 1x3 2x2 3x1: identical
+round 525, session x rows: 3x1 2x1 1x1 0x1: identical
+round 525, session x rows: 0x1 1x3: identical
+round 525, session x rows: 1x2 2x1: identical
+round 525, session x rows: 2x3 3x2: identical
+round 526, session x rows: 0x2 1x1 2x3 3x2: identical
+round 526, session x rows: 3x2 2x2 1x2 0x2: identical
+round 526, session x rows: 0x2 1x1: identical
+round 526, session x rows: 1x3 2x2: identical
+round 526, session x rows: 2x1 3x3: identical
+round 527, session x rows: 0x3 1x2 2x1 3x3: identical
+round 527, session x rows: 3x3 2x3 1x3 0x3: identical
+round 527, session x rows: 0x3 1x2: identical
+round 527, session x rows: 1x1 2x3: identical
+round 527, session x rows: 2x2 3x1: identical
+round 528, session x rows: 0x1 1x3 2x2 3x1: identical
+round 528, session x rows: 3x1 2x1 1x1 0x1: identical
+round 528, session x rows: 0x1 1x3: identical
+round 528, session x rows: 1x2 2x1: identical
+round 528, session x rows: 2x3 3x2: identical
+round 529, session x rows: 0x2 1x1 2x3 3x2: identical
+round 529, session x rows: 3x2 2x2 1x2 0x2: identical
+round 529, session x rows: 0x2 1x1: identical
+round 529, session x rows: 1x3 2x2: identical
+round 529, session x rows: 2x1 3x3: identical
+round 530, session x rows: 0x3 1x2 2x1 3x3: identical
+round 530, session x rows: 3x3 2x3 1x3 0x3: identical
+round 530, session x rows: 0x3 1x2: identical
+round 530, session x rows: 1x1 2x3: identical
+round 530, session x rows: 2x2 3x1: identical
+round 531, session x rows: 0x1 1x3 2x2 3x1: identical
+round 531, session x rows: 3x1 2x1 1x1 0x1: identical
+round 531, session x rows: 0x1 1x3: identical
+round 531, session x rows: 1x2 2x1: identical
+round 531, session x rows: 2x3 3x2: identical
+round 532, session x rows: 0x2 1x1 2x3 3x2: identical
+round 532, session x rows: 3x2 2x2 1x2 0x2: identical
+round 532, session x rows: 0x2 1x1: identical
+round 532, session x rows: 1x3 2x2: identical
+round 532, session x rows: 2x1 3x3: identical
+round 533, session x rows: 0x3 1x2 2x1 3x3: identical
+round 533, session x rows: 3x3 2x3 1x3 0x3: identical
+round 533, session x rows: 0x3 1x2: identical
+round 533, session x rows: 1x1 2x3: identical
+round 533, session x rows: 2x2 3x1: identical
+round 534, session x rows: 0x1 1x3 2x2 3x1: identical
+round 534, session x rows: 3x1 2x1 1x1 0x1: identical
+round 534, session x rows: 0x1 1x3: identical
+round 534, session x rows: 1x2 2x1: identical
+round 534, session x rows: 2x3 3x2: identical
+round 535, session x rows: 0x2 1x1 2x3 3x2: identical
+round 535, session x rows: 3x2 2x2 1x2 0x2: identical
+round 535, session x rows: 0x2 1x1: identical
+round 535, session x rows: 1x3 2x2: identical
+round 535, session x rows: 2x1 3x3: identical
+round 536, session x rows: 0x3 1x2 2x1 3x3: identical
+round 536, session x rows: 3x3 2x3 1x3 0x3: identical
+round 536, session x rows: 0x3 1x2: identical
+round 536, session x rows: 1x1 2x3: identical
+round 536, session x rows: 2x2 3x1: identical
+round 537, session x rows: 0x1 1x3 2x2 3x1: identical
+round 537, session x rows: 3x1 2x1 1x1 0x1: identical
+round 537, session x rows: 0x1 1x3: identical
+round 537, session x rows: 1x2 2x1: identical
+round 537, session x rows: 2x3 3x2: identical
+round 538, session x rows: 0x2 1x1 2x3 3x2: identical
+round 538, session x rows: 3x2 2x2 1x2 0x2: identical
+round 538, session x rows: 0x2 1x1: identical
+round 538, session x rows: 1x3 2x2: identical
+round 538, session x rows: 2x1 3x3: identical
+round 539, session x rows: 0x3 1x2 2x1 3x3: identical
+round 539, session x rows: 3x3 2x3 1x3 0x3: identical
+round 539, session x rows: 0x3 1x2: identical
+round 539, session x rows: 1x1 2x3: identical
+round 539, session x rows: 2x2 3x1: identical
+round 540, session x rows: 0x1 1x3 2x2 3x1: identical
+round 540, session x rows: 3x1 2x1 1x1 0x1: identical
+round 540, session x rows: 0x1 1x3: identical
+round 540, session x rows: 1x2 2x1: identical
+round 540, session x rows: 2x3 3x2: identical
+round 541, session x rows: 0x2 1x1 2x3 3x2: identical
+round 541, session x rows: 3x2 2x2 1x2 0x2: identical
+round 541, session x rows: 0x2 1x1: identical
+round 541, session x rows: 1x3 2x2: identical
+round 541, session x rows: 2x1 3x3: identical
+round 542, session x rows: 0x3 1x2 2x1 3x3: identical
+round 542, session x rows: 3x3 2x3 1x3 0x3: identical
+round 542, session x rows: 0x3 1x2: identical
+round 542, session x rows: 1x1 2x3: identical
+round 542, session x rows: 2x2 3x1: identical
+round 543, session x rows: 0x1 1x3 2x2 3x1: identical
+round 543, session x rows: 3x1 2x1 1x1 0x1: identical
+round 543, session x rows: 0x1 1x3: identical
+round 543, session x rows: 1x2 2x1: identical
+round 543, session x rows: 2x3 3x2: identical
+round 544, session x rows: 0x2 1x1 2x3 3x2: identical
+round 544, session x rows: 3x2 2x2 1x2 0x2: identical
+round 544, session x rows: 0x2 1x1: identical
+round 544, session x rows: 1x3 2x2: identical
+round 544, session x rows: 2x1 3x3: identical
+round 545, session x rows: 0x3 1x2 2x1 3x3: identical
+round 545, session x rows: 3x3 2x3 1x3 0x3: identical
+round 545, session x rows: 0x3 1x2: identical
+round 545, session x rows: 1x1 2x3: identical
+round 545, session x rows: 2x2 3x1: identical
+round 546, session x rows: 0x1 1x3 2x2 3x1: identical
+round 546, session x rows: 3x1 2x1 1x1 0x1: identical
+round 546, session x rows: 0x1 1x3: identical
+round 546, session x rows: 1x2 2x1: identical
+round 546, session x rows: 2x3 3x2: identical
+round 547, session x rows: 0x2 1x1 2x3 3x2: identical
+round 547, session x rows: 3x2 2x2 1x2 0x2: identical
+round 547, session x rows: 0x2 1x1: identical
+round 547, session x rows: 1x3 2x2: identical
+round 547, session x rows: 2x1 3x3: identical
+round 548, session x rows: 0x3 1x2 2x1 3x3: identical
+round 548, session x rows: 3x3 2x3 1x3 0x3: identical
+round 548, session x rows: 0x3 1x2: identical
+round 548, session x rows: 1x1 2x3: identical
+round 548, session x rows: 2x2 3x1: identical
+round 549, session x rows: 0x1 1x3 2x2 3x1: identical
+round 549, session x rows: 3x1 2x1 1x1 0x1: identical
+round 549, session x rows: 0x1 1x3: identical
+round 549, session x rows: 1x2 2x1: identical
+round 549, session x rows: 2x3 3x2: identical
+round 550, session x rows: 0x2 1x1 2x3 3x2: identical
+round 550, session x rows: 3x2 2x2 1x2 0x2: identical
+round 550, session x rows: 0x2 1x1: identical
+round 550, session x rows: 1x3 2x2: identical
+round 550, session x rows: 2x1 3x3: identical
+round 551, session x rows: 0x3 1x2 2x1 3x3: identical
+round 551, session x rows: 3x3 2x3 1x3 0x3: identical
+round 551, session x rows: 0x3 1x2: identical
+round 551, session x rows: 1x1 2x3: identical
+round 551, session x rows: 2x2 3x1: identical
+round 552, session x rows: 0x1 1x3 2x2 3x1: identical
+round 552, session x rows: 3x1 2x1 1x1 0x1: identical
+round 552, session x rows: 0x1 1x3: identical
+round 552, session x rows: 1x2 2x1: identical
+round 552, session x rows: 2x3 3x2: identical
+round 553, session x rows: 0x2 1x1 2x3 3x2: identical
+round 553, session x rows: 3x2 2x2 1x2 0x2: identical
+round 553, session x rows: 0x2 1x1: identical
+round 553, session x rows: 1x3 2x2: identical
+round 553, session x rows: 2x1 3x3: identical
+round 554, session x rows: 0x3 1x2 2x1 3x3: identical
+round 554, session x rows: 3x3 2x3 1x3 0x3: identical
+round 554, session x rows: 0x3 1x2: identical
+round 554, session x rows: 1x1 2x3: identical
+round 554, session x rows: 2x2 3x1: identical
+round 555, session x rows: 0x1 1x3 2x2 3x1: identical
+round 555, session x rows: 3x1 2x1 1x1 0x1: identical
+round 555, session x rows: 0x1 1x3: identical
+round 555, session x rows: 1x2 2x1: identical
+round 555, session x rows: 2x3 3x2: identical
+round 556, session x rows: 0x2 1x1 2x3 3x2: identical
+round 556, session x rows: 3x2 2x2 1x2 0x2: identical
+round 556, session x rows: 0x2 1x1: identical
+round 556, session x rows: 1x3 2x2: identical
+round 556, session x rows: 2x1 3x3: identical
+round 557, session x rows: 0x3 1x2 2x1 3x3: identical
+round 557, session x rows: 3x3 2x3 1x3 0x3: identical
+round 557, session x rows: 0x3 1x2: identical
+round 557, session x rows: 1x1 2x3: identical
+round 557, session x rows: 2x2 3x1: identical
+round 558, session x rows: 0x1 1x3 2x2 3x1: identical
+round 558, session x rows: 3x1 2x1 1x1 0x1: identical
+round 558, session x rows: 0x1 1x3: identical
+round 558, session x rows: 1x2 2x1: identical
+round 558, session x rows: 2x3 3x2: identical
+round 559, session x rows: 0x2 1x1 2x3 3x2: identical
+round 559, session x rows: 3x2 2x2 1x2 0x2: identical
+round 559, session x rows: 0x2 1x1: identical
+round 559, session x rows: 1x3 2x2: identical
+round 559, session x rows: 2x1 3x3: identical
+round 560, session x rows: 0x3 1x2 2x1 3x3: identical
+round 560, session x rows: 3x3 2x3 1x3 0x3: identical
+round 560, session x rows: 0x3 1x2: identical
+round 560, session x rows: 1x1 2x3: identical
+round 560, session x rows: 2x2 3x1: identical
+round 561, session x rows: 0x1 1x3 2x2 3x1: identical
+round 561, session x rows: 3x1 2x1 1x1 0x1: identical
+round 561, session x rows: 0x1 1x3: identical
+round 561, session x rows: 1x2 2x1: identical
+round 561, session x rows: 2x3 3x2: identical
+round 562, session x rows: 0x2 1x1 2x3 3x2: identical
+round 562, session x rows: 3x2 2x2 1x2 0x2: identical
+round 562, session x rows: 0x2 1x1: identical
+round 562, session x rows: 1x3 2x2: identical
+round 562, session x rows: 2x1 3x3: identical
+round 563, session x rows: 0x3 1x2 2x1 3x3: identical
+round 563, session x rows: 3x3 2x3 1x3 0x3: identical
+round 563, session x rows: 0x3 1x2: identical
+round 563, session x rows: 1x1 2x3: identical
+round 563, session x rows: 2x2 3x1: identical
+round 564, session x rows: 0x1 1x3 2x2 3x1: identical
+round 564, session x rows: 3x1 2x1 1x1 0x1: identical
+round 564, session x rows: 0x1 1x3: identical
+round 564, session x rows: 1x2 2x1: identical
+round 564, session x rows: 2x3 3x2: identical
+round 565, session x rows: 0x2 1x1 2x3 3x2: identical
+round 565, session x rows: 3x2 2x2 1x2 0x2: identical
+round 565, session x rows: 0x2 1x1: identical
+round 565, session x rows: 1x3 2x2: identical
+round 565, session x rows: 2x1 3x3: identical
+round 566, session x rows: 0x3 1x2 2x1 3x3: identical
+round 566, session x rows: 3x3 2x3 1x3 0x3: identical
+round 566, session x rows: 0x3 1x2: identical
+round 566, session x rows: 1x1 2x3: identical
+round 566, session x rows: 2x2 3x1: identical
+round 567, session x rows: 0x1 1x3 2x2 3x1: identical
+round 567, session x rows: 3x1 2x1 1x1 0x1: identical
+round 567, session x rows: 0x1 1x3: identical
+round 567, session x rows: 1x2 2x1: identical
+round 567, session x rows: 2x3 3x2: identical
+round 568, session x rows: 0x2 1x1 2x3 3x2: identical
+round 568, session x rows: 3x2 2x2 1x2 0x2: identical
+round 568, session x rows: 0x2 1x1: identical
+round 568, session x rows: 1x3 2x2: identical
+round 568, session x rows: 2x1 3x3: identical
+round 569, session x rows: 0x3 1x2 2x1 3x3: identical
+round 569, session x rows: 3x3 2x3 1x3 0x3: identical
+round 569, session x rows: 0x3 1x2: identical
+round 569, session x rows: 1x1 2x3: identical
+round 569, session x rows: 2x2 3x1: identical
+round 570, session x rows: 0x1 1x3 2x2 3x1: identical
+round 570, session x rows: 3x1 2x1 1x1 0x1: identical
+round 570, session x rows: 0x1 1x3: identical
+round 570, session x rows: 1x2 2x1: identical
+round 570, session x rows: 2x3 3x2: identical
+round 571, session x rows: 0x2 1x1 2x3 3x2: identical
+round 571, session x rows: 3x2 2x2 1x2 0x2: identical
+round 571, session x rows: 0x2 1x1: identical
+round 571, session x rows: 1x3 2x2: identical
+round 571, session x rows: 2x1 3x3: identical
+round 572, session x rows: 0x3 1x2 2x1 3x3: identical
+round 572, session x rows: 3x3 2x3 1x3 0x3: identical
+round 572, session x rows: 0x3 1x2: identical
+round 572, session x rows: 1x1 2x3: identical
+round 572, session x rows: 2x2 3x1: identical
+round 573, session x rows: 0x1 1x3 2x2 3x1: identical
+round 573, session x rows: 3x1 2x1 1x1 0x1: identical
+round 573, session x rows: 0x1 1x3: identical
+round 573, session x rows: 1x2 2x1: identical
+round 573, session x rows: 2x3 3x2: identical
+round 574, session x rows: 0x2 1x1 2x3 3x2: identical
+round 574, session x rows: 3x2 2x2 1x2 0x2: identical
+round 574, session x rows: 0x2 1x1: identical
+round 574, session x rows: 1x3 2x2: identical
+round 574, session x rows: 2x1 3x3: identical
+round 575, session x rows: 0x3 1x2 2x1 3x3: identical
+round 575, session x rows: 3x3 2x3 1x3 0x3: identical
+round 575, session x rows: 0x3 1x2: identical
+round 575, session x rows: 1x1 2x3: identical
+round 575, session x rows: 2x2 3x1: identical
+round 576, session x rows: 0x1 1x3 2x2 3x1: identical
+round 576, session x rows: 3x1 2x1 1x1 0x1: identical
+round 576, session x rows: 0x1 1x3: identical
+round 576, session x rows: 1x2 2x1: identical
+round 576, session x rows: 2x3 3x2: identical
+round 577, session x rows: 0x2 1x1 2x3 3x2: identical
+round 577, session x rows: 3x2 2x2 1x2 0x2: identical
+round 577, session x rows: 0x2 1x1: identical
+round 577, session x rows: 1x3 2x2: identical
+round 577, session x rows: 2x1 3x3: identical
+round 578, session x rows: 0x3 1x2 2x1 3x3: identical
+round 578, session x rows: 3x3 2x3 1x3 0x3: identical
+round 578, session x rows: 0x3 1x2: identical
+round 578, session x rows: 1x1 2x3: identical
+round 578, session x rows: 2x2 3x1: identical
+round 579, session x rows: 0x1 1x3 2x2 3x1: identical
+round 579, session x rows: 3x1 2x1 1x1 0x1: identical
+round 579, session x rows: 0x1 1x3: identical
+round 579, session x rows: 1x2 2x1: identical
+round 579, session x rows: 2x3 3x2: identical
+round 580, session x rows: 0x2 1x1 2x3 3x2: identical
+round 580, session x rows: 3x2 2x2 1x2 0x2: identical
+round 580, session x rows: 0x2 1x1: identical
+round 580, session x rows: 1x3 2x2: identical
+round 580, session x rows: 2x1 3x3: identical
+round 581, session x rows: 0x3 1x2 2x1 3x3: identical
+round 581, session x rows: 3x3 2x3 1x3 0x3: identical
+round 581, session x rows: 0x3 1x2: identical
+round 581, session x rows: 1x1 2x3: identical
+round 581, session x rows: 2x2 3x1: identical
+round 582, session x rows: 0x1 1x3 2x2 3x1: identical
+round 582, session x rows: 3x1 2x1 1x1 0x1: identical
+round 582, session x rows: 0x1 1x3: identical
+round 582, session x rows: 1x2 2x1: identical
+round 582, session x rows: 2x3 3x2: identical
+round 583, session x rows: 0x2 1x1 2x3 3x2: identical
+round 583, session x rows: 3x2 2x2 1x2 0x2: identical
+round 583, session x rows: 0x2 1x1: identical
+round 583, session x rows: 1x3 2x2: identical
+round 583, session x rows: 2x1 3x3: identical
+round 584, session x rows: 0x3 1x2 2x1 3x3: identical
+round 584, session x rows: 3x3 2x3 1x3 0x3: identical
+round 584, session x rows: 0x3 1x2: identical
+round 584, session x rows: 1x1 2x3: identical
+round 584, session x rows: 2x2 3x1: identical
+round 585, session x rows: 0x1 1x3 2x2 3x1: identical
+round 585, session x rows: 3x1 2x1 1x1 0x1: identical
+round 585, session x rows: 0x1 1x3: identical
+round 585, session x rows: 1x2 2x1: identical
+round 585, session x rows: 2x3 3x2: identical
+round 586, session x rows: 0x2 1x1 2x3 3x2: identical
+round 586, session x rows: 3x2 2x2 1x2 0x2: identical
+round 586, session x rows: 0x2 1x1: identical
+round 586, session x rows: 1x3 2x2: identical
+round 586, session x rows: 2x1 3x3: identical
+round 587, session x rows: 0x3 1x2 2x1 3x3: identical
+round 587, session x rows: 3x3 2x3 1x3 0x3: identical
+round 587, session x rows: 0x3 1x2: identical
+round 587, session x rows: 1x1 2x3: identical
+round 587, session x rows: 2x2 3x1: identical
+round 588, session x rows: 0x1 1x3 2x2 3x1: identical
+round 588, session x rows: 3x1 2x1 1x1 0x1: identical
+round 588, session x rows: 0x1 1x3: identical
+round 588, session x rows: 1x2 2x1: identical
+round 588, session x rows: 2x3 3x2: identical
+round 589, session x rows: 0x2 1x1 2x3 3x2: identical
+round 589, session x rows: 3x2 2x2 1x2 0x2: identical
+round 589, session x rows: 0x2 1x1: identical
+round 589, session x rows: 1x3 2x2: identical
+round 589, session x rows: 2x1 3x3: identical
+round 590, session x rows: 0x3 1x2 2x1 3x3: identical
+round 590, session x rows: 3x3 2x3 1x3 0x3: identical
+round 590, session x rows: 0x3 1x2: identical
+round 590, session x rows: 1x1 2x3: identical
+round 590, session x rows: 2x2 3x1: identical
+round 591, session x rows: 0x1 1x3 2x2 3x1: identical
+round 591, session x rows: 3x1 2x1 1x1 0x1: identical
+round 591, session x rows: 0x1 1x3: identical
+round 591, session x rows: 1x2 2x1: identical
+round 591, session x rows: 2x3 3x2: identical
+round 592, session x rows: 0x2 1x1 2x3 3x2: identical
+round 592, session x rows: 3x2 2x2 1x2 0x2: identical
+round 592, session x rows: 0x2 1x1: identical
+round 592, session x rows: 1x3 2x2: identical
+round 592, session x rows: 2x1 3x3: identical
+round 593, session x rows: 0x3 1x2 2x1 3x3: identical
+round 593, session x rows: 3x3 2x3 1x3 0x3: identical
+round 593, session x rows: 0x3 1x2: identical
+round 593, session x rows: 1x1 2x3: identical
+round 593, session x rows: 2x2 3x1: identical
+round 594, session x rows: 0x1 1x3 2x2 3x1: identical
+round 594, session x rows: 3x1 2x1 1x1 0x1: identical
+round 594, session x rows: 0x1 1x3: identical
+round 594, session x rows: 1x2 2x1: identical
+round 594, session x rows: 2x3 3x2: identical
+round 595, session x rows: 0x2 1x1 2x3 3x2: identical
+round 595, session x rows: 3x2 2x2 1x2 0x2: identical
+round 595, session x rows: 0x2 1x1: identical
+round 595, session x rows: 1x3 2x2: identical
+round 595, session x rows: 2x1 3x3: identical
+round 596, session x rows: 0x3 1x2 2x1 3x3: identical
+round 596, session x rows: 3x3 2x3 1x3 0x3: identical
+round 596, session x rows: 0x3 1x2: identical
+round 596, session x rows: 1x1 2x3: identical
+round 596, session x rows: 2x2 3x1: identical
+round 597, session x rows: 0x1 1x3 2x2 3x1: identical
+round 597, session x rows: 3x1 2x1 1x1 0x1: identical
+round 597, session x rows: 0x1 1x3: identical
+round 597, session x rows: 1x2 2x1: identical
+round 597, session x rows: 2x3 3x2: identical
+round 598, session x rows: 0x2 1x1 2x3 3x2: identical
+round 598, session x rows: 3x2 2x2 1x2 0x2: identical
+round 598, session x rows: 0x2 1x1: identical
+round 598, session x rows: 1x3 2x2: identical
+round 598, session x rows: 2x1 3x3: identical
+round 599, session x rows: 0x3 1x2 2x1 3x3: identical
+round 599, session x rows: 3x3 2x3 1x3 0x3: identical
+round 599, session x rows: 0x3 1x2: identical
+round 599, session x rows: 1x1 2x3: identical
+round 599, session x rows: 2x2 3x1: identical
+batch check: 8400 windows compared, 0 differ: PASSED
+exit=0

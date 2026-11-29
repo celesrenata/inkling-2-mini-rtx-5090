@@ -1,0 +1,667 @@
+kv_nvfp4_parity: rows=257 width=128 row_bytes=80 mismatches=0 max_abs=0.1991702 max_rel(|x|>=1e-2)=1
+kv nvfp4 decode selftest: words=68157440 mismatches=0
+kv nvfp4 parity: depth=1024 T=1 full   max_abs=5.087939e-06 max_rel(|ref|>=1e-2)=0.000376597 finite=1 invariant=1 launch_bound=1 batch=-1 hash=b2e7d5ea093e9cec
+kv nvfp4 parity: depth=1024 T=1 window max_abs=5.148e-06 max_rel(|ref|>=1e-2)=0.0003555201 finite=1 invariant=1 launch_bound=1 batch=-1 hash=690aefc901fd3a2d
+kv nvfp4 parity: depth=1024 T=2 full   max_abs=6.103984e-06 max_rel(|ref|>=1e-2)=0.000376597 finite=1 invariant=1 launch_bound=1 batch=1 hash=c83cda3fcf17cb2a
+kv nvfp4 parity: depth=1024 T=2 window max_abs=6.071676e-06 max_rel(|ref|>=1e-2)=0.0003555201 finite=1 invariant=1 launch_bound=1 batch=1 hash=97a5f424541a9fcb
+kv nvfp4 parity: depth=1024 T=3 full   max_abs=6.103984e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=25bc6ed87230c3cb
+kv nvfp4 parity: depth=1024 T=3 window max_abs=6.071676e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=6cfbeb3b489787c7
+kv nvfp4 parity: depth=1024 T=6 full   max_abs=6.103984e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=8363213ecc361427
+kv nvfp4 parity: depth=1024 T=6 window max_abs=6.126971e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=f4002ccc8d920306
+kv nvfp4 parity: depth=1024 T=8 full   max_abs=6.692831e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=93272f8e9d5925ba
+kv nvfp4 parity: depth=1024 T=8 window max_abs=6.648502e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=f0da61a740d5483c
+kv nvfp4 parity: depth=1024 T=4 full   max_abs=6.103984e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=ac018478effeb347
+kv nvfp4 parity: depth=1024 T=4 window max_abs=6.126971e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=78aae303d2a3a5a8
+kv nvfp4 parity: depth=1024 T=5 full   max_abs=6.103984e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=23c32635d3a9478c
+kv nvfp4 parity: depth=1024 T=5 window max_abs=6.126971e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=4c1de63062d88d66
+kv nvfp4 parity: depth=1024 T=7 full   max_abs=6.103984e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=b984a7cb93f4c158
+kv nvfp4 parity: depth=1024 T=7 window max_abs=6.126971e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=8586f44d5f08dc07
+kv nvfp4 parity: depth=1024 T=9 full   max_abs=6.692831e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=8bfecc492e4f48cf
+kv nvfp4 parity: depth=1024 T=9 window max_abs=6.648502e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=415cc12e8f6825ad
+kv nvfp4 parity: depth=1024 T=10 full   max_abs=6.692831e-06 max_rel(|ref|>=1e-2)=0.0004529178 finite=1 invariant=1 launch_bound=1 batch=1 hash=f3bae68926530cc4
+kv nvfp4 parity: depth=1024 T=10 window max_abs=6.648502e-06 max_rel(|ref|>=1e-2)=0.0004525871 finite=1 invariant=1 launch_bound=1 batch=1 hash=0d97e97ea8d6bf1e
+kv nvfp4 parity: depth=4096 T=1 full   max_abs=6.563096e-06 max_rel(|ref|>=1e-2)=0.0005523249 finite=1 invariant=1 launch_bound=1 batch=-1 hash=e424f31c6cf44d72
+kv nvfp4 parity: depth=4096 T=1 window max_abs=6.195641e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=-1 hash=46288f2a082dadeb
+kv nvfp4 parity: depth=4096 T=2 full   max_abs=6.563096e-06 max_rel(|ref|>=1e-2)=0.0005523249 finite=1 invariant=1 launch_bound=1 batch=1 hash=30f19d5d3d532ef5
+kv nvfp4 parity: depth=4096 T=2 window max_abs=6.195641e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=b26793b513cd62ef
+kv nvfp4 parity: depth=4096 T=3 full   max_abs=6.851184e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=0b1ad3cb6edb1fc2
+kv nvfp4 parity: depth=4096 T=3 window max_abs=6.195641e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=25f4fadc44e43f12
+kv nvfp4 parity: depth=4096 T=6 full   max_abs=7.453532e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=c0e4bccc29942355
+kv nvfp4 parity: depth=4096 T=6 window max_abs=6.390722e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=6562b75d8b230dae
+kv nvfp4 parity: depth=4096 T=8 full   max_abs=7.453532e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=f7703acf4fce3b6d
+kv nvfp4 parity: depth=4096 T=8 window max_abs=6.390722e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=ade0b3b7e29ee04e
+kv nvfp4 parity: depth=4096 T=4 full   max_abs=6.851184e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=1e206f012643c57c
+kv nvfp4 parity: depth=4096 T=4 window max_abs=6.390722e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=5bcf7d9c75063912
+kv nvfp4 parity: depth=4096 T=5 full   max_abs=7.453532e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=85f1116561cae359
+kv nvfp4 parity: depth=4096 T=5 window max_abs=6.390722e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=11e1c20450627b25
+kv nvfp4 parity: depth=4096 T=7 full   max_abs=7.453532e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=1b3a45bfa40789d0
+kv nvfp4 parity: depth=4096 T=7 window max_abs=6.390722e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=c1b408eb686f3db9
+kv nvfp4 parity: depth=4096 T=9 full   max_abs=7.453532e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=51ad576c7b8d6ea9
+kv nvfp4 parity: depth=4096 T=9 window max_abs=6.390722e-06 max_rel(|ref|>=1e-2)=0.0004797934 finite=1 invariant=1 launch_bound=1 batch=1 hash=fbdddd1d0b7a86d3
+kv nvfp4 parity: depth=4096 T=10 full   max_abs=7.453532e-06 max_rel(|ref|>=1e-2)=0.0005874342 finite=1 invariant=1 launch_bound=1 batch=1 hash=d337bc286237f712
+kv nvfp4 parity: depth=4096 T=10 window max_abs=6.390722e-06 max_rel(|ref|>=1e-2)=0.000485634 finite=1 invariant=1 launch_bound=1 batch=1 hash=4c2877bc6ada5dab
+kv nvfp4 parity: depth=32768 T=1 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=-1 hash=1ea8046e143f095e
+kv nvfp4 parity: depth=32768 T=1 window max_abs=5.291302e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=-1 hash=6d623b20249293a4
+kv nvfp4 parity: depth=32768 T=2 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=5a32ba5c816effa9
+kv nvfp4 parity: depth=32768 T=2 window max_abs=5.291302e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=87a6da02b9dc0cb4
+kv nvfp4 parity: depth=32768 T=3 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=44a6beff14a96a7a
+kv nvfp4 parity: depth=32768 T=3 window max_abs=5.291302e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=7e6dc2c3f6ddd274
+kv nvfp4 parity: depth=32768 T=6 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=7e2b6d21300dccac
+kv nvfp4 parity: depth=32768 T=6 window max_abs=6.12975e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=c1da5f0022a712e2
+kv nvfp4 parity: depth=32768 T=8 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=f64435d0c7396129
+kv nvfp4 parity: depth=32768 T=8 window max_abs=6.12975e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=ae38dd65ff6cda03
+kv nvfp4 parity: depth=32768 T=4 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=59c3de951e40c187
+kv nvfp4 parity: depth=32768 T=4 window max_abs=5.291302e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=beff1ab401a8f920
+kv nvfp4 parity: depth=32768 T=5 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=135ecdcfb2fe9d85
+kv nvfp4 parity: depth=32768 T=5 window max_abs=6.12975e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=24503a658398c1a9
+kv nvfp4 parity: depth=32768 T=7 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=2259b30823be3337
+kv nvfp4 parity: depth=32768 T=7 window max_abs=6.12975e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=f9ab6face75290c4
+kv nvfp4 parity: depth=32768 T=9 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=a108245093e0707e
+kv nvfp4 parity: depth=32768 T=9 window max_abs=6.12975e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=4020fa201d20cf44
+kv nvfp4 parity: depth=32768 T=10 full   max_abs=8.188521e-06 max_rel(|ref|>=1e-2)=0.0006008941 finite=1 invariant=1 launch_bound=1 batch=1 hash=72722f9235cf78bf
+kv nvfp4 parity: depth=32768 T=10 window max_abs=6.12975e-06 max_rel(|ref|>=1e-2)=0.0004435733 finite=1 invariant=1 launch_bound=1 batch=1 hash=d6b2b8cf632bb989
+kv nvfp4 parity: depth=65536 T=1 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=-1 hash=afe90d2b532921db
+kv nvfp4 parity: depth=65536 T=1 window max_abs=5.936481e-06 max_rel(|ref|>=1e-2)=0.000389788 finite=1 invariant=1 launch_bound=1 batch=-1 hash=d9b1b2084b85f06b
+kv nvfp4 parity: depth=65536 T=2 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=aff676d38a927734
+kv nvfp4 parity: depth=65536 T=2 window max_abs=6.21723e-06 max_rel(|ref|>=1e-2)=0.000389788 finite=1 invariant=1 launch_bound=1 batch=1 hash=7c89c02190d70ad4
+kv nvfp4 parity: depth=65536 T=3 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=314e3fdec4b7ddde
+kv nvfp4 parity: depth=65536 T=3 window max_abs=6.21723e-06 max_rel(|ref|>=1e-2)=0.000389788 finite=1 invariant=1 launch_bound=1 batch=1 hash=ca08f7fc2b862188
+kv nvfp4 parity: depth=65536 T=6 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=f6dd881a3b131604
+kv nvfp4 parity: depth=65536 T=6 window max_abs=7.032869e-06 max_rel(|ref|>=1e-2)=0.0004530411 finite=1 invariant=1 launch_bound=1 batch=1 hash=d1d3a6172a2582b4
+kv nvfp4 parity: depth=65536 T=8 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=65ef8e6a41d67f3b
+kv nvfp4 parity: depth=65536 T=8 window max_abs=7.032869e-06 max_rel(|ref|>=1e-2)=0.0004530411 finite=1 invariant=1 launch_bound=1 batch=1 hash=5e1936922e3d2809
+kv nvfp4 parity: depth=65536 T=4 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=63d02f98c103d5af
+kv nvfp4 parity: depth=65536 T=4 window max_abs=6.21723e-06 max_rel(|ref|>=1e-2)=0.0004471564 finite=1 invariant=1 launch_bound=1 batch=1 hash=0ae84b82561b9c65
+kv nvfp4 parity: depth=65536 T=5 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=bf4f953ffeef2ce7
+kv nvfp4 parity: depth=65536 T=5 window max_abs=7.032869e-06 max_rel(|ref|>=1e-2)=0.0004471564 finite=1 invariant=1 launch_bound=1 batch=1 hash=424445f9a256ed8f
+kv nvfp4 parity: depth=65536 T=7 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=3b386f8b4b17ea4b
+kv nvfp4 parity: depth=65536 T=7 window max_abs=7.032869e-06 max_rel(|ref|>=1e-2)=0.0004530411 finite=1 invariant=1 launch_bound=1 batch=1 hash=973b07f853e071b5
+kv nvfp4 parity: depth=65536 T=9 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=914c97ff9d395879
+kv nvfp4 parity: depth=65536 T=9 window max_abs=7.032869e-06 max_rel(|ref|>=1e-2)=0.0004530411 finite=1 invariant=1 launch_bound=1 batch=1 hash=0dac535f5da2f0b9
+kv nvfp4 parity: depth=65536 T=10 full   max_abs=8.993407e-06 max_rel(|ref|>=1e-2)=0.0006552491 finite=1 invariant=1 launch_bound=1 batch=1 hash=d37b949bc4e21189
+kv nvfp4 parity: depth=65536 T=10 window max_abs=7.032869e-06 max_rel(|ref|>=1e-2)=0.0004530411 finite=1 invariant=1 launch_bound=1 batch=1 hash=7867cdbca6655223
+kv nvfp4 parity: depth=131072 T=1 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0006879804 finite=1 invariant=1 launch_bound=1 batch=-1 hash=a0a3a3f25e264d96
+kv nvfp4 parity: depth=131072 T=1 window max_abs=4.759721e-06 max_rel(|ref|>=1e-2)=0.0003535093 finite=1 invariant=1 launch_bound=1 batch=-1 hash=394863e9343ab251
+kv nvfp4 parity: depth=131072 T=2 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0006980889 finite=1 invariant=1 launch_bound=1 batch=1 hash=d83fcfdc5253a408
+kv nvfp4 parity: depth=131072 T=2 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=c8c674210ed36bff
+kv nvfp4 parity: depth=131072 T=3 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0006980889 finite=1 invariant=1 launch_bound=1 batch=1 hash=4538694546c61ea2
+kv nvfp4 parity: depth=131072 T=3 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=96a58d8ec206b1ab
+kv nvfp4 parity: depth=131072 T=6 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0006980889 finite=1 invariant=1 launch_bound=1 batch=1 hash=36881dde30a9cb09
+kv nvfp4 parity: depth=131072 T=6 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=e692ef218c41ff81
+kv nvfp4 parity: depth=131072 T=8 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0007280226 finite=1 invariant=1 launch_bound=1 batch=1 hash=d73f88b04304fdeb
+kv nvfp4 parity: depth=131072 T=8 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=3b39be54e8887067
+kv nvfp4 parity: depth=131072 T=4 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0006980889 finite=1 invariant=1 launch_bound=1 batch=1 hash=8e61ec17a320be8e
+kv nvfp4 parity: depth=131072 T=4 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=df5fefdbd9e3646d
+kv nvfp4 parity: depth=131072 T=5 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0006980889 finite=1 invariant=1 launch_bound=1 batch=1 hash=046d0f4d62e0277b
+kv nvfp4 parity: depth=131072 T=5 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=50b90efd4f828d1f
+kv nvfp4 parity: depth=131072 T=7 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0007280226 finite=1 invariant=1 launch_bound=1 batch=1 hash=268d71a662b6d9dc
+kv nvfp4 parity: depth=131072 T=7 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=0c75a463413c8355
+kv nvfp4 parity: depth=131072 T=9 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0007280226 finite=1 invariant=1 launch_bound=1 batch=1 hash=20c0723831bce112
+kv nvfp4 parity: depth=131072 T=9 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=bb38ba06fca14b0f
+kv nvfp4 parity: depth=131072 T=10 full   max_abs=9.482828e-06 max_rel(|ref|>=1e-2)=0.0007280226 finite=1 invariant=1 launch_bound=1 batch=1 hash=9842e80380f0faf0
+kv nvfp4 parity: depth=131072 T=10 window max_abs=6.545546e-06 max_rel(|ref|>=1e-2)=0.0005469079 finite=1 invariant=1 launch_bound=1 batch=1 hash=fbe7980cf2810de9
+kv nvfp4 parity: depth=1027 T=1 full   max_abs=5.598978e-06 max_rel(|ref|>=1e-2)=0.0003739084 finite=1 invariant=1 launch_bound=1 batch=-1 hash=e9fa9dad38eb794e
+kv nvfp4 parity: depth=1027 T=1 window max_abs=5.570566e-06 max_rel(|ref|>=1e-2)=0.0003762323 finite=1 invariant=1 launch_bound=1 batch=-1 hash=97b3f8f6bead531c
+kv nvfp4 parity: depth=1027 T=2 full   max_abs=5.598978e-06 max_rel(|ref|>=1e-2)=0.0004598278 finite=1 invariant=1 launch_bound=1 batch=1 hash=952970bb4a16bedc
+kv nvfp4 parity: depth=1027 T=2 window max_abs=5.581523e-06 max_rel(|ref|>=1e-2)=0.0004603531 finite=1 invariant=1 launch_bound=1 batch=1 hash=bbac70509551feca
+kv nvfp4 parity: depth=1027 T=3 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=a036910d0c6b45f8
+kv nvfp4 parity: depth=1027 T=3 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=d7effcf89c258c61
+kv nvfp4 parity: depth=1027 T=6 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=108d226ff9b84a73
+kv nvfp4 parity: depth=1027 T=6 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=45a9729666006ea6
+kv nvfp4 parity: depth=1027 T=8 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=5a2132fc5c950b59
+kv nvfp4 parity: depth=1027 T=8 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=ca2c430af3d16ea3
+kv nvfp4 parity: depth=1027 T=4 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=4b109d19d9942952
+kv nvfp4 parity: depth=1027 T=4 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=311bca2bb9fe505f
+kv nvfp4 parity: depth=1027 T=5 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=4bf9bea6459a3cf4
+kv nvfp4 parity: depth=1027 T=5 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=6d852b80bc7c39d2
+kv nvfp4 parity: depth=1027 T=7 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=c247aa93f311aa97
+kv nvfp4 parity: depth=1027 T=7 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=4611dbd162fa7e1e
+kv nvfp4 parity: depth=1027 T=9 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=1d14dc7112648f34
+kv nvfp4 parity: depth=1027 T=9 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=77c43cacd75ad8fb
+kv nvfp4 parity: depth=1027 T=10 full   max_abs=7.549446e-06 max_rel(|ref|>=1e-2)=0.0006946752 finite=1 invariant=1 launch_bound=1 batch=1 hash=f23af751d9a228e5
+kv nvfp4 parity: depth=1027 T=10 window max_abs=7.679634e-06 max_rel(|ref|>=1e-2)=0.0006797594 finite=1 invariant=1 launch_bound=1 batch=1 hash=cb580a69f1e8771c
+kv nvfp4 parity: depth=4101 T=1 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0005304281 finite=1 invariant=1 launch_bound=1 batch=-1 hash=46806ba36a6e1b25
+kv nvfp4 parity: depth=4101 T=1 window max_abs=4.829315e-06 max_rel(|ref|>=1e-2)=0.0003457495 finite=1 invariant=1 launch_bound=1 batch=-1 hash=65b2f382ddbcaa01
+kv nvfp4 parity: depth=4101 T=2 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=e63af68a00e01349
+kv nvfp4 parity: depth=4101 T=2 window max_abs=5.316845e-06 max_rel(|ref|>=1e-2)=0.0003939784 finite=1 invariant=1 launch_bound=1 batch=1 hash=9581aa79d26ac6ad
+kv nvfp4 parity: depth=4101 T=3 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=4ccc16d3bd11ecfb
+kv nvfp4 parity: depth=4101 T=3 window max_abs=7.166731e-06 max_rel(|ref|>=1e-2)=0.0003939784 finite=1 invariant=1 launch_bound=1 batch=1 hash=a539ce4ad4c0a3b6
+kv nvfp4 parity: depth=4101 T=6 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=19b304ab3e48df32
+kv nvfp4 parity: depth=4101 T=6 window max_abs=7.166731e-06 max_rel(|ref|>=1e-2)=0.000429301 finite=1 invariant=1 launch_bound=1 batch=1 hash=585fc60456ea290d
+kv nvfp4 parity: depth=4101 T=8 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=6ecd6da95eb935c2
+kv nvfp4 parity: depth=4101 T=8 window max_abs=7.28881e-06 max_rel(|ref|>=1e-2)=0.0006497612 finite=1 invariant=1 launch_bound=1 batch=1 hash=cbd8c9a3e8d8a406
+kv nvfp4 parity: depth=4101 T=4 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=2045c24b0b0dbbc5
+kv nvfp4 parity: depth=4101 T=4 window max_abs=7.166731e-06 max_rel(|ref|>=1e-2)=0.000429301 finite=1 invariant=1 launch_bound=1 batch=1 hash=ce7ffc43db9407eb
+kv nvfp4 parity: depth=4101 T=5 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=48cc2085d1da95c0
+kv nvfp4 parity: depth=4101 T=5 window max_abs=7.166731e-06 max_rel(|ref|>=1e-2)=0.000429301 finite=1 invariant=1 launch_bound=1 batch=1 hash=3a90e6d4da4febee
+kv nvfp4 parity: depth=4101 T=7 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=4e56a01f4c4e69e9
+kv nvfp4 parity: depth=4101 T=7 window max_abs=7.28881e-06 max_rel(|ref|>=1e-2)=0.0006497612 finite=1 invariant=1 launch_bound=1 batch=1 hash=5b9f59eefa9b061c
+kv nvfp4 parity: depth=4101 T=9 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=9a46b1e0523bf0ca
+kv nvfp4 parity: depth=4101 T=9 window max_abs=7.28881e-06 max_rel(|ref|>=1e-2)=0.0006497612 finite=1 invariant=1 launch_bound=1 batch=1 hash=dcca5e6ae6846536
+kv nvfp4 parity: depth=4101 T=10 full   max_abs=7.46081e-06 max_rel(|ref|>=1e-2)=0.0006820422 finite=1 invariant=1 launch_bound=1 batch=1 hash=d6d9a9d8246ef1c2
+kv nvfp4 parity: depth=4101 T=10 window max_abs=7.28881e-06 max_rel(|ref|>=1e-2)=0.0006497612 finite=1 invariant=1 launch_bound=1 batch=1 hash=9f8582a97cb0f427
+kv nvfp4 parity: depth=33003 T=1 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=-1 hash=e9ac7e169514e058
+kv nvfp4 parity: depth=33003 T=1 window max_abs=5.283181e-06 max_rel(|ref|>=1e-2)=0.0003314151 finite=1 invariant=1 launch_bound=1 batch=-1 hash=7e29199327f20fc0
+kv nvfp4 parity: depth=33003 T=2 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=4b1b211df2bc90c1
+kv nvfp4 parity: depth=33003 T=2 window max_abs=5.477784e-06 max_rel(|ref|>=1e-2)=0.0004725353 finite=1 invariant=1 launch_bound=1 batch=1 hash=85446dc4d728f903
+kv nvfp4 parity: depth=33003 T=3 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=b93e1730d22d78cc
+kv nvfp4 parity: depth=33003 T=3 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0004725353 finite=1 invariant=1 launch_bound=1 batch=1 hash=7cf9448a3d38ccce
+kv nvfp4 parity: depth=33003 T=6 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=c8e8fae2b0a5c94c
+kv nvfp4 parity: depth=33003 T=6 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0005157376 finite=1 invariant=1 launch_bound=1 batch=1 hash=3440b35e847ad452
+kv nvfp4 parity: depth=33003 T=8 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=54bb0cb080eb1823
+kv nvfp4 parity: depth=33003 T=8 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0005157376 finite=1 invariant=1 launch_bound=1 batch=1 hash=c80bd0a4ce7d08c8
+kv nvfp4 parity: depth=33003 T=4 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=6e48f03b51980f75
+kv nvfp4 parity: depth=33003 T=4 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0004725353 finite=1 invariant=1 launch_bound=1 batch=1 hash=a085df9da9b85ad6
+kv nvfp4 parity: depth=33003 T=5 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=99761f0f4d05b056
+kv nvfp4 parity: depth=33003 T=5 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0005157376 finite=1 invariant=1 launch_bound=1 batch=1 hash=8e286af76744df7a
+kv nvfp4 parity: depth=33003 T=7 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=3b1d521eee97eb59
+kv nvfp4 parity: depth=33003 T=7 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0005157376 finite=1 invariant=1 launch_bound=1 batch=1 hash=9e617fc532b28d41
+kv nvfp4 parity: depth=33003 T=9 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=1f48e4b183938c15
+kv nvfp4 parity: depth=33003 T=9 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0005157376 finite=1 invariant=1 launch_bound=1 batch=1 hash=be28d5f404c8db0a
+kv nvfp4 parity: depth=33003 T=10 full   max_abs=8.050626e-06 max_rel(|ref|>=1e-2)=0.0005886293 finite=1 invariant=1 launch_bound=1 batch=1 hash=9285d8348314e1c6
+kv nvfp4 parity: depth=33003 T=10 window max_abs=7.68754e-06 max_rel(|ref|>=1e-2)=0.0005157376 finite=1 invariant=1 launch_bound=1 batch=1 hash=5682fb455ea9c987
+kv nvfp4 prepare parity: mode=legacy path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.10002 ref_e2e_rel=0.10002
+kv nvfp4 prepare parity: mode=legacy path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.10682 ref_e2e_rel=0.10682
+kv nvfp4 writer sse: mode=f6 synthetic K_vs_legacy=0.8242 V_vs_legacy=0.8757 gaussian_rows=154 (host arithmetic on the device's bytes, synthetic data, not model output)
+kv nvfp4 prepare parity: mode=f6 path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.093059 ref_e2e_rel=0.10002
+kv nvfp4 prepare parity: mode=f6 path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.098848 ref_e2e_rel=0.10682
+kv nvfp4 writer parity: mode=f6 mismatches=0 attn_max_rel=0.0005901613 hash=440519c57cba65a7
+kv k8v4 writer rows: mode=legacy rows=257 mismatches=0
+kv k8v4 prepare parity: mode=legacy path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.094981 ref_e2e_rel=0.094981
+kv k8v4 prepare parity: mode=legacy path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.1012 ref_e2e_rel=0.1012
+kv k8v4 writer rows: mode=f6 rows=257 mismatches=0
+kv k8v4 prepare parity: mode=f6 path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.088824 ref_e2e_rel=0.094981
+kv k8v4 prepare parity: mode=f6 path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.093942 ref_e2e_rel=0.1012
+kv k8v4 writer rows: mode=mse rows=257 mismatches=0
+kv k8v4 prepare parity: mode=mse path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.082269 ref_e2e_rel=0.094981
+kv k8v4 prepare parity: mode=mse path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.085173 ref_e2e_rel=0.1012
+kv k8v4 parity: depth=1024 T=1 full   max_abs=7.761322e-06 max_rel(|ref|>=1e-2)=0.0004435029 finite=1 invariant=1 launch_bound=1 batch=-1 hash=f86e2a6311dfb246
+kv k8v4 parity: depth=1024 T=1 window max_abs=7.758325e-06 max_rel(|ref|>=1e-2)=0.0004363461 finite=1 invariant=1 launch_bound=1 batch=-1 hash=855dbed4ab4e51de
+kv k8v4 parity: depth=1024 T=2 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005145335 finite=1 invariant=1 launch_bound=1 batch=1 hash=71fa41c39564ded0
+kv k8v4 parity: depth=1024 T=2 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0005307747 finite=1 invariant=1 launch_bound=1 batch=1 hash=22a7badcf14c6f7d
+kv k8v4 parity: depth=1024 T=3 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005232527 finite=1 invariant=1 launch_bound=1 batch=1 hash=7803e5f88b23565b
+kv k8v4 parity: depth=1024 T=3 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0005307747 finite=1 invariant=1 launch_bound=1 batch=1 hash=8078c72766f9805b
+kv k8v4 parity: depth=1024 T=6 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005232527 finite=1 invariant=1 launch_bound=1 batch=1 hash=ac83d35dcb315781
+kv k8v4 parity: depth=1024 T=6 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0005307747 finite=1 invariant=1 launch_bound=1 batch=1 hash=1ecd518f872a4873
+kv k8v4 parity: depth=1024 T=8 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005886042 finite=1 invariant=1 launch_bound=1 batch=1 hash=de906e9684e50c82
+kv k8v4 parity: depth=1024 T=8 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0006179375 finite=1 invariant=1 launch_bound=1 batch=1 hash=f14705cf8eda8089
+kv k8v4 parity: depth=1024 T=4 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005232527 finite=1 invariant=1 launch_bound=1 batch=1 hash=3cad01138da4e789
+kv k8v4 parity: depth=1024 T=4 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0005307747 finite=1 invariant=1 launch_bound=1 batch=1 hash=a7962bbd2c8171ad
+kv k8v4 parity: depth=1024 T=5 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005232527 finite=1 invariant=1 launch_bound=1 batch=1 hash=c489342baf310123
+kv k8v4 parity: depth=1024 T=5 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0005307747 finite=1 invariant=1 launch_bound=1 batch=1 hash=4559465b8935c144
+kv k8v4 parity: depth=1024 T=7 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005232527 finite=1 invariant=1 launch_bound=1 batch=1 hash=a2e9db89d27d5414
+kv k8v4 parity: depth=1024 T=7 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0005307747 finite=1 invariant=1 launch_bound=1 batch=1 hash=42abd293540b5baa
+kv k8v4 parity: depth=1024 T=9 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005886042 finite=1 invariant=1 launch_bound=1 batch=1 hash=f12e85077c6319f9
+kv k8v4 parity: depth=1024 T=9 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0006179375 finite=1 invariant=1 launch_bound=1 batch=1 hash=fa4cc693d5ee1a82
+kv k8v4 parity: depth=1024 T=10 full   max_abs=8.097797e-06 max_rel(|ref|>=1e-2)=0.0005886042 finite=1 invariant=1 launch_bound=1 batch=1 hash=c57d90f7fa867d31
+kv k8v4 parity: depth=1024 T=10 window max_abs=8.011104e-06 max_rel(|ref|>=1e-2)=0.0006179375 finite=1 invariant=1 launch_bound=1 batch=1 hash=3df786a4f808c574
+kv k8v4 parity: depth=4096 T=1 full   max_abs=6.760535e-06 max_rel(|ref|>=1e-2)=0.0006150134 finite=1 invariant=1 launch_bound=1 batch=-1 hash=40984ec91b547a3f
+kv k8v4 parity: depth=4096 T=1 window max_abs=6.887843e-06 max_rel(|ref|>=1e-2)=0.000351787 finite=1 invariant=1 launch_bound=1 batch=-1 hash=6a5280fc12273719
+kv k8v4 parity: depth=4096 T=2 full   max_abs=6.760535e-06 max_rel(|ref|>=1e-2)=0.0006150134 finite=1 invariant=1 launch_bound=1 batch=1 hash=a8688c2bb6f1f5cd
+kv k8v4 parity: depth=4096 T=2 window max_abs=6.887843e-06 max_rel(|ref|>=1e-2)=0.0003888694 finite=1 invariant=1 launch_bound=1 batch=1 hash=0ebe21bc2cd2f924
+kv k8v4 parity: depth=4096 T=3 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006150134 finite=1 invariant=1 launch_bound=1 batch=1 hash=f2ebf6bd572f83e7
+kv k8v4 parity: depth=4096 T=3 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.0004913015 finite=1 invariant=1 launch_bound=1 batch=1 hash=d2c65febbf6b22bd
+kv k8v4 parity: depth=4096 T=6 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006570441 finite=1 invariant=1 launch_bound=1 batch=1 hash=f4c9280b6c5e14b3
+kv k8v4 parity: depth=4096 T=6 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.0005768333 finite=1 invariant=1 launch_bound=1 batch=1 hash=20d31758d9b4108f
+kv k8v4 parity: depth=4096 T=8 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006570441 finite=1 invariant=1 launch_bound=1 batch=1 hash=c41cf0ce0af57132
+kv k8v4 parity: depth=4096 T=8 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.0005768333 finite=1 invariant=1 launch_bound=1 batch=1 hash=d13f516c46d9f178
+kv k8v4 parity: depth=4096 T=4 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006150134 finite=1 invariant=1 launch_bound=1 batch=1 hash=8f28e94972b7b467
+kv k8v4 parity: depth=4096 T=4 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.000571881 finite=1 invariant=1 launch_bound=1 batch=1 hash=713673ac29c4daae
+kv k8v4 parity: depth=4096 T=5 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006150134 finite=1 invariant=1 launch_bound=1 batch=1 hash=3e91b08ebc48ede6
+kv k8v4 parity: depth=4096 T=5 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.000571881 finite=1 invariant=1 launch_bound=1 batch=1 hash=4b219495f1bddf29
+kv k8v4 parity: depth=4096 T=7 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006570441 finite=1 invariant=1 launch_bound=1 batch=1 hash=019045f93ab7e34a
+kv k8v4 parity: depth=4096 T=7 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.0005768333 finite=1 invariant=1 launch_bound=1 batch=1 hash=677dae580c472fb7
+kv k8v4 parity: depth=4096 T=9 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006570441 finite=1 invariant=1 launch_bound=1 batch=1 hash=b0de7c0a495d775c
+kv k8v4 parity: depth=4096 T=9 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.0005768333 finite=1 invariant=1 launch_bound=1 batch=1 hash=0c08511ab7cf1ef9
+kv k8v4 parity: depth=4096 T=10 full   max_abs=8.867374e-06 max_rel(|ref|>=1e-2)=0.0006570441 finite=1 invariant=1 launch_bound=1 batch=1 hash=44425fbe4abb22c1
+kv k8v4 parity: depth=4096 T=10 window max_abs=7.946249e-06 max_rel(|ref|>=1e-2)=0.0005768333 finite=1 invariant=1 launch_bound=1 batch=1 hash=8552dc709d08ff57
+kv k8v4 parity: depth=32768 T=1 full   max_abs=8.33269e-06 max_rel(|ref|>=1e-2)=0.0005839764 finite=1 invariant=1 launch_bound=1 batch=-1 hash=37c43af624840f61
+kv k8v4 parity: depth=32768 T=1 window max_abs=5.590339e-06 max_rel(|ref|>=1e-2)=0.0004323986 finite=1 invariant=1 launch_bound=1 batch=-1 hash=71ad4cfa79a356c1
+kv k8v4 parity: depth=32768 T=2 full   max_abs=8.33269e-06 max_rel(|ref|>=1e-2)=0.0006132222 finite=1 invariant=1 launch_bound=1 batch=1 hash=a2823b22852d40fc
+kv k8v4 parity: depth=32768 T=2 window max_abs=5.590339e-06 max_rel(|ref|>=1e-2)=0.0004610663 finite=1 invariant=1 launch_bound=1 batch=1 hash=414e5fbc2b90209c
+kv k8v4 parity: depth=32768 T=3 full   max_abs=8.57544e-06 max_rel(|ref|>=1e-2)=0.0006132222 finite=1 invariant=1 launch_bound=1 batch=1 hash=98f2e3743d5ac27c
+kv k8v4 parity: depth=32768 T=3 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0004792406 finite=1 invariant=1 launch_bound=1 batch=1 hash=afcdcec911d5a995
+kv k8v4 parity: depth=32768 T=6 full   max_abs=8.57544e-06 max_rel(|ref|>=1e-2)=0.0006984521 finite=1 invariant=1 launch_bound=1 batch=1 hash=5607ba99756d2a64
+kv k8v4 parity: depth=32768 T=6 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0005212677 finite=1 invariant=1 launch_bound=1 batch=1 hash=09d066ef42290d7a
+kv k8v4 parity: depth=32768 T=8 full   max_abs=8.57544e-06 max_rel(|ref|>=1e-2)=0.0006984521 finite=1 invariant=1 launch_bound=1 batch=1 hash=8e8e9c9668729c78
+kv k8v4 parity: depth=32768 T=8 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0005212677 finite=1 invariant=1 launch_bound=1 batch=1 hash=eef7be9c495f73c6
+kv k8v4 parity: depth=32768 T=4 full   max_abs=8.57544e-06 max_rel(|ref|>=1e-2)=0.0006984521 finite=1 invariant=1 launch_bound=1 batch=1 hash=6bf7bccf35a4202d
+kv k8v4 parity: depth=32768 T=4 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0004792406 finite=1 invariant=1 launch_bound=1 batch=1 hash=30d991f618321994
+kv k8v4 parity: depth=32768 T=5 full   max_abs=8.57544e-06 max_rel(|ref|>=1e-2)=0.0006984521 finite=1 invariant=1 launch_bound=1 batch=1 hash=4f99c446ebfe76bf
+kv k8v4 parity: depth=32768 T=5 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0005212677 finite=1 invariant=1 launch_bound=1 batch=1 hash=997278cdfda10b54
+kv k8v4 parity: depth=32768 T=7 full   max_abs=8.57544e-06 max_rel(|ref|>=1e-2)=0.0006984521 finite=1 invariant=1 launch_bound=1 batch=1 hash=17c614a01a62d763
+kv k8v4 parity: depth=32768 T=7 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0005212677 finite=1 invariant=1 launch_bound=1 batch=1 hash=ed52d95e7208c3f1
+kv k8v4 parity: depth=32768 T=9 full   max_abs=8.819697e-06 max_rel(|ref|>=1e-2)=0.0006984521 finite=1 invariant=1 launch_bound=1 batch=1 hash=d80a4fcdafa6b5b3
+kv k8v4 parity: depth=32768 T=9 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0005346408 finite=1 invariant=1 launch_bound=1 batch=1 hash=9f65d908b0a73f45
+kv k8v4 parity: depth=32768 T=10 full   max_abs=8.819697e-06 max_rel(|ref|>=1e-2)=0.0006984521 finite=1 invariant=1 launch_bound=1 batch=1 hash=92f9c20f2a29d5d2
+kv k8v4 parity: depth=32768 T=10 window max_abs=7.943731e-06 max_rel(|ref|>=1e-2)=0.0005360201 finite=1 invariant=1 launch_bound=1 batch=1 hash=e42044da123b52af
+kv k8v4 parity: depth=65536 T=1 full   max_abs=7.526753e-06 max_rel(|ref|>=1e-2)=0.000544545 finite=1 invariant=1 launch_bound=1 batch=-1 hash=02365a159104503e
+kv k8v4 parity: depth=65536 T=1 window max_abs=6.093755e-06 max_rel(|ref|>=1e-2)=0.0004383299 finite=1 invariant=1 launch_bound=1 batch=-1 hash=b04a4ff65590d660
+kv k8v4 parity: depth=65536 T=2 full   max_abs=8.223627e-06 max_rel(|ref|>=1e-2)=0.000544545 finite=1 invariant=1 launch_bound=1 batch=1 hash=1440515246a57772
+kv k8v4 parity: depth=65536 T=2 window max_abs=7.91408e-06 max_rel(|ref|>=1e-2)=0.0004696468 finite=1 invariant=1 launch_bound=1 batch=1 hash=2d0c0cdbb3b93dd2
+kv k8v4 parity: depth=65536 T=3 full   max_abs=8.589113e-06 max_rel(|ref|>=1e-2)=0.000544545 finite=1 invariant=1 launch_bound=1 batch=1 hash=278aae5d1393ba48
+kv k8v4 parity: depth=65536 T=3 window max_abs=7.91408e-06 max_rel(|ref|>=1e-2)=0.0004696468 finite=1 invariant=1 launch_bound=1 batch=1 hash=e0b75ece63427d53
+kv k8v4 parity: depth=65536 T=6 full   max_abs=9.656632e-06 max_rel(|ref|>=1e-2)=0.000706795 finite=1 invariant=1 launch_bound=1 batch=1 hash=c2441d130b9956a6
+kv k8v4 parity: depth=65536 T=6 window max_abs=7.91408e-06 max_rel(|ref|>=1e-2)=0.0005157603 finite=1 invariant=1 launch_bound=1 batch=1 hash=376bb8fbb79a9dcd
+kv k8v4 parity: depth=65536 T=8 full   max_abs=9.656632e-06 max_rel(|ref|>=1e-2)=0.000706795 finite=1 invariant=1 launch_bound=1 batch=1 hash=f549dad98a1698e1
+kv k8v4 parity: depth=65536 T=8 window max_abs=7.91408e-06 max_rel(|ref|>=1e-2)=0.0006532667 finite=1 invariant=1 launch_bound=1 batch=1 hash=728bd567e8ba7925
+kv k8v4 parity: depth=65536 T=4 full   max_abs=9.656632e-06 max_rel(|ref|>=1e-2)=0.000706795 finite=1 invariant=1 launch_bound=1 batch=1 hash=e90eaa52cc2c712f
+kv k8v4 parity: depth=65536 T=4 window max_abs=7.91408e-06 max_rel(|ref|>=1e-2)=0.0005157603 finite=1 invariant=1 launch_bound=1 batch=1 hash=7027912a2a39a596
+kv k8v4 parity: depth=65536 T=5 full   max_abs=9.656632e-06 max_rel(|ref|>=1e-2)=0.000706795 finite=1 invariant=1 launch_bound=1 batch=1 hash=46f022d2cf8e7737
+kv k8v4 parity: depth=65536 T=5 window max_abs=7.91408e-06 max_rel(|ref|>=1e-2)=0.0005157603 finite=1 invariant=1 launch_bound=1 batch=1 hash=d224b6f4297055fa
+kv k8v4 parity: depth=65536 T=7 full   max_abs=9.656632e-06 max_rel(|ref|>=1e-2)=0.000706795 finite=1 invariant=1 launch_bound=1 batch=1 hash=1bf95b7d8da96fb2
+kv k8v4 parity: depth=65536 T=7 window max_abs=7.91408e-06 max_rel(|ref|>=1e-2)=0.0006532667 finite=1 invariant=1 launch_bound=1 batch=1 hash=bfb907396e7f8003
+kv k8v4 parity: depth=65536 T=9 full   max_abs=9.656632e-06 max_rel(|ref|>=1e-2)=0.000706795 finite=1 invariant=1 launch_bound=1 batch=1 hash=c6f0a14539497a22
+kv k8v4 parity: depth=65536 T=9 window max_abs=8.707276e-06 max_rel(|ref|>=1e-2)=0.0006532667 finite=1 invariant=1 launch_bound=1 batch=1 hash=5d6e1efc985238b3
+kv k8v4 parity: depth=65536 T=10 full   max_abs=9.656632e-06 max_rel(|ref|>=1e-2)=0.000706795 finite=1 invariant=1 launch_bound=1 batch=1 hash=a16a1e47649ffbc3
+kv k8v4 parity: depth=65536 T=10 window max_abs=8.707276e-06 max_rel(|ref|>=1e-2)=0.0006532667 finite=1 invariant=1 launch_bound=1 batch=1 hash=536917c2265b38b9
+kv k8v4 parity: depth=131072 T=1 full   max_abs=8.365058e-06 max_rel(|ref|>=1e-2)=0.000634522 finite=1 invariant=1 launch_bound=1 batch=-1 hash=22234f31bae06d7c
+kv k8v4 parity: depth=131072 T=1 window max_abs=5.669339e-06 max_rel(|ref|>=1e-2)=0.0004765488 finite=1 invariant=1 launch_bound=1 batch=-1 hash=bbaa2fec07584f79
+kv k8v4 parity: depth=131072 T=2 full   max_abs=9.633488e-06 max_rel(|ref|>=1e-2)=0.000634522 finite=1 invariant=1 launch_bound=1 batch=1 hash=79524561b939e74c
+kv k8v4 parity: depth=131072 T=2 window max_abs=6.395588e-06 max_rel(|ref|>=1e-2)=0.0004765488 finite=1 invariant=1 launch_bound=1 batch=1 hash=334173c9d8130eff
+kv k8v4 parity: depth=131072 T=3 full   max_abs=9.633488e-06 max_rel(|ref|>=1e-2)=0.000634522 finite=1 invariant=1 launch_bound=1 batch=1 hash=6802d68e27ec185c
+kv k8v4 parity: depth=131072 T=3 window max_abs=6.709714e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=0dd5f44562874140
+kv k8v4 parity: depth=131072 T=6 full   max_abs=1.189004e-05 max_rel(|ref|>=1e-2)=0.0008219074 finite=1 invariant=1 launch_bound=1 batch=1 hash=0ff103b7f3ab8975
+kv k8v4 parity: depth=131072 T=6 window max_abs=6.96556e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=e1cfc9b69fb3a653
+kv k8v4 parity: depth=131072 T=8 full   max_abs=1.189004e-05 max_rel(|ref|>=1e-2)=0.0008219074 finite=1 invariant=1 launch_bound=1 batch=1 hash=2f6e8910ec54b3b2
+kv k8v4 parity: depth=131072 T=8 window max_abs=7.955198e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=9f9801c7157b02c5
+kv k8v4 parity: depth=131072 T=4 full   max_abs=1.189004e-05 max_rel(|ref|>=1e-2)=0.0008219074 finite=1 invariant=1 launch_bound=1 batch=1 hash=c2084de435b91f09
+kv k8v4 parity: depth=131072 T=4 window max_abs=6.725313e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=fa13e804dfb8ad58
+kv k8v4 parity: depth=131072 T=5 full   max_abs=1.189004e-05 max_rel(|ref|>=1e-2)=0.0008219074 finite=1 invariant=1 launch_bound=1 batch=1 hash=c0ad16b69945a7ac
+kv k8v4 parity: depth=131072 T=5 window max_abs=6.96556e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=d8a99f0307481abc
+kv k8v4 parity: depth=131072 T=7 full   max_abs=1.189004e-05 max_rel(|ref|>=1e-2)=0.0008219074 finite=1 invariant=1 launch_bound=1 batch=1 hash=955c698f861dcf35
+kv k8v4 parity: depth=131072 T=7 window max_abs=7.955198e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=040a60e32b823513
+kv k8v4 parity: depth=131072 T=9 full   max_abs=1.189004e-05 max_rel(|ref|>=1e-2)=0.0008219074 finite=1 invariant=1 launch_bound=1 batch=1 hash=e178c42316cd34bd
+kv k8v4 parity: depth=131072 T=9 window max_abs=7.955198e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=c35c734449ad1b69
+kv k8v4 parity: depth=131072 T=10 full   max_abs=1.189004e-05 max_rel(|ref|>=1e-2)=0.0008219074 finite=1 invariant=1 launch_bound=1 batch=1 hash=f0797948d4f83ca7
+kv k8v4 parity: depth=131072 T=10 window max_abs=7.955198e-06 max_rel(|ref|>=1e-2)=0.0005734212 finite=1 invariant=1 launch_bound=1 batch=1 hash=404a86217b8137c9
+kv k8v4 parity: depth=1027 T=1 full   max_abs=5.88678e-06 max_rel(|ref|>=1e-2)=0.0004712251 finite=1 invariant=1 launch_bound=1 batch=-1 hash=ff85312c53ed592e
+kv k8v4 parity: depth=1027 T=1 window max_abs=5.933848e-06 max_rel(|ref|>=1e-2)=0.0005103725 finite=1 invariant=1 launch_bound=1 batch=-1 hash=965fb0dd40af9bc7
+kv k8v4 parity: depth=1027 T=2 full   max_abs=6.668506e-06 max_rel(|ref|>=1e-2)=0.0004712251 finite=1 invariant=1 launch_bound=1 batch=1 hash=f935def743888193
+kv k8v4 parity: depth=1027 T=2 window max_abs=6.791219e-06 max_rel(|ref|>=1e-2)=0.0005666137 finite=1 invariant=1 launch_bound=1 batch=1 hash=d519cec4f6d4b454
+kv k8v4 parity: depth=1027 T=3 full   max_abs=6.668506e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=6d0e599ab2ac9f4c
+kv k8v4 parity: depth=1027 T=3 window max_abs=6.791219e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=2d3aa8700eae018e
+kv k8v4 parity: depth=1027 T=6 full   max_abs=7.17034e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=444867b39c37c2d4
+kv k8v4 parity: depth=1027 T=6 window max_abs=7.152529e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=74301d88dfb13d1c
+kv k8v4 parity: depth=1027 T=8 full   max_abs=8.035971e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=ac64831cca97289d
+kv k8v4 parity: depth=1027 T=8 window max_abs=8.000158e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=e2de7220e3d0dbae
+kv k8v4 parity: depth=1027 T=4 full   max_abs=6.668506e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=6cb17def5936da7e
+kv k8v4 parity: depth=1027 T=4 window max_abs=6.791219e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=fea58773711ea292
+kv k8v4 parity: depth=1027 T=5 full   max_abs=6.875714e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=8a08298fc588fc08
+kv k8v4 parity: depth=1027 T=5 window max_abs=6.847629e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=ad3f604aca541c42
+kv k8v4 parity: depth=1027 T=7 full   max_abs=8.035971e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=bcb9c165390dedc6
+kv k8v4 parity: depth=1027 T=7 window max_abs=8.000158e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=a43d446a9951baa7
+kv k8v4 parity: depth=1027 T=9 full   max_abs=8.035971e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=ad651e32a2de6dcf
+kv k8v4 parity: depth=1027 T=9 window max_abs=8.000158e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=b9ed793068546a52
+kv k8v4 parity: depth=1027 T=10 full   max_abs=8.035971e-06 max_rel(|ref|>=1e-2)=0.0005898209 finite=1 invariant=1 launch_bound=1 batch=1 hash=d08f12272e8ba763
+kv k8v4 parity: depth=1027 T=10 window max_abs=8.000158e-06 max_rel(|ref|>=1e-2)=0.0005972132 finite=1 invariant=1 launch_bound=1 batch=1 hash=e938b74d8f1f96fb
+kv k8v4 parity: depth=4101 T=1 full   max_abs=7.071461e-06 max_rel(|ref|>=1e-2)=0.0005466383 finite=1 invariant=1 launch_bound=1 batch=-1 hash=418b76d14b7c516e
+kv k8v4 parity: depth=4101 T=1 window max_abs=6.1739e-06 max_rel(|ref|>=1e-2)=0.0004857378 finite=1 invariant=1 launch_bound=1 batch=-1 hash=eb467724bde3570e
+kv k8v4 parity: depth=4101 T=2 full   max_abs=7.071461e-06 max_rel(|ref|>=1e-2)=0.0005582103 finite=1 invariant=1 launch_bound=1 batch=1 hash=a7f5589aaa58ddbb
+kv k8v4 parity: depth=4101 T=2 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=f92776b478a9a80c
+kv k8v4 parity: depth=4101 T=3 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0005582103 finite=1 invariant=1 launch_bound=1 batch=1 hash=1e8800756f1de7c4
+kv k8v4 parity: depth=4101 T=3 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=e22d1fcf4a315bcc
+kv k8v4 parity: depth=4101 T=6 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0007431419 finite=1 invariant=1 launch_bound=1 batch=1 hash=1c362dfdbe69c928
+kv k8v4 parity: depth=4101 T=6 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=a8194de0ee3db476
+kv k8v4 parity: depth=4101 T=8 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0007431419 finite=1 invariant=1 launch_bound=1 batch=1 hash=ed74aac1a30657d1
+kv k8v4 parity: depth=4101 T=8 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=57a507ac641c7e19
+kv k8v4 parity: depth=4101 T=4 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0007431419 finite=1 invariant=1 launch_bound=1 batch=1 hash=2bf59e8cf770d835
+kv k8v4 parity: depth=4101 T=4 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=d35e057e20d65514
+kv k8v4 parity: depth=4101 T=5 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0007431419 finite=1 invariant=1 launch_bound=1 batch=1 hash=9381d7880dcab8f3
+kv k8v4 parity: depth=4101 T=5 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=2297398d8a817a36
+kv k8v4 parity: depth=4101 T=7 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0007431419 finite=1 invariant=1 launch_bound=1 batch=1 hash=af6a3ca8c5e3d2e4
+kv k8v4 parity: depth=4101 T=7 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=2e20ef1a26da957b
+kv k8v4 parity: depth=4101 T=9 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0007431419 finite=1 invariant=1 launch_bound=1 batch=1 hash=6ef416e2f4a2704f
+kv k8v4 parity: depth=4101 T=9 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=4534a231793fd5f7
+kv k8v4 parity: depth=4101 T=10 full   max_abs=8.37556e-06 max_rel(|ref|>=1e-2)=0.0007431419 finite=1 invariant=1 launch_bound=1 batch=1 hash=ee2aed7d132940e6
+kv k8v4 parity: depth=4101 T=10 window max_abs=8.298637e-06 max_rel(|ref|>=1e-2)=0.0006856872 finite=1 invariant=1 launch_bound=1 batch=1 hash=3093983fd8949709
+kv k8v4 parity: depth=33003 T=1 full   max_abs=8.200515e-06 max_rel(|ref|>=1e-2)=0.0005736916 finite=1 invariant=1 launch_bound=1 batch=-1 hash=17e6cace7f4eb5ab
+kv k8v4 parity: depth=33003 T=1 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=-1 hash=643aef5381759006
+kv k8v4 parity: depth=33003 T=2 full   max_abs=8.200515e-06 max_rel(|ref|>=1e-2)=0.0005955587 finite=1 invariant=1 launch_bound=1 batch=1 hash=eea1d711bdb11b9a
+kv k8v4 parity: depth=33003 T=2 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=1 hash=3f5f3ab4b48f22ae
+kv k8v4 parity: depth=33003 T=3 full   max_abs=8.484173e-06 max_rel(|ref|>=1e-2)=0.0005955587 finite=1 invariant=1 launch_bound=1 batch=1 hash=0ad04974a0d6c733
+kv k8v4 parity: depth=33003 T=3 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=1 hash=19d8c437cc06c0a0
+kv k8v4 parity: depth=33003 T=6 full   max_abs=8.495494e-06 max_rel(|ref|>=1e-2)=0.0007013202 finite=1 invariant=1 launch_bound=1 batch=1 hash=ce5c071a7416385d
+kv k8v4 parity: depth=33003 T=6 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=1 hash=3927a5039a3ddf89
+kv k8v4 parity: depth=33003 T=8 full   max_abs=8.495494e-06 max_rel(|ref|>=1e-2)=0.0007013202 finite=1 invariant=1 launch_bound=1 batch=1 hash=f5a493a6edf0295b
+kv k8v4 parity: depth=33003 T=8 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=1 hash=f829349f5ad28639
+kv k8v4 parity: depth=33003 T=4 full   max_abs=8.484173e-06 max_rel(|ref|>=1e-2)=0.0007013202 finite=1 invariant=1 launch_bound=1 batch=1 hash=879343e805777ef8
+kv k8v4 parity: depth=33003 T=4 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=1 hash=915ee96d14ba355b
+kv k8v4 parity: depth=33003 T=5 full   max_abs=8.484173e-06 max_rel(|ref|>=1e-2)=0.0007013202 finite=1 invariant=1 launch_bound=1 batch=1 hash=d7d990854af3a3d7
+kv k8v4 parity: depth=33003 T=5 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=1 hash=866b57b649014286
+kv k8v4 parity: depth=33003 T=7 full   max_abs=8.495494e-06 max_rel(|ref|>=1e-2)=0.0007013202 finite=1 invariant=1 launch_bound=1 batch=1 hash=0ed54cf7e449885e
+kv k8v4 parity: depth=33003 T=7 window max_abs=6.75986e-06 max_rel(|ref|>=1e-2)=0.0005188635 finite=1 invariant=1 launch_bound=1 batch=1 hash=a835f79c59542c38
+kv k8v4 parity: depth=33003 T=9 full   max_abs=8.953436e-06 max_rel(|ref|>=1e-2)=0.0007013202 finite=1 invariant=1 launch_bound=1 batch=1 hash=b7cba7375e0ffa1f
+kv k8v4 parity: depth=33003 T=9 window max_abs=7.440532e-06 max_rel(|ref|>=1e-2)=0.0006421654 finite=1 invariant=1 launch_bound=1 batch=1 hash=3239ea6c3044d258
+kv k8v4 parity: depth=33003 T=10 full   max_abs=8.953436e-06 max_rel(|ref|>=1e-2)=0.0007013202 finite=1 invariant=1 launch_bound=1 batch=1 hash=d1f4fd255e4f7699
+kv k8v4 parity: depth=33003 T=10 window max_abs=8.335588e-06 max_rel(|ref|>=1e-2)=0.0006421654 finite=1 invariant=1 launch_bound=1 batch=1 hash=77bbea173a760080
+kv k8v4 vs fp8: depth=4096 T=1 max_abs=0 max_rel(|fp8|>=1e-2)=0 finite=1 (gate max_rel < 2e-3)
+kv k8v4 vs fp8: depth=4096 T=8 max_abs=0 max_rel(|fp8|>=1e-2)=0 finite=1 (gate max_rel < 2e-3)
+kv k8v4 vs fp8: depth=131072 T=1 max_abs=0 max_rel(|fp8|>=1e-2)=0 finite=1 (gate max_rel < 2e-3)
+kv k8v4 vs fp8: depth=131072 T=8 max_abs=0 max_rel(|fp8|>=1e-2)=0 finite=1 (gate max_rel < 2e-3)
+kv k8v4 prompt parity: rows=128 max_abs=2.776e-04 max_ref=1.113e+00 max_abs/max_ref=2.494e-04 finite=1 (gate 4e-3)
+kv k8v4 graph: depth=4096 T=1 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv k8v4 graph: depth=4096 T=8 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv k8v4 checks: pass
+kv kivi5 value rows: writer=f6+r0 rows=2056 mismatches=0
+kv kivi5 writer rows: rows=257 mismatches=0 (fp16 key rows in ring and staging, values for the three scale rules)
+kv kivi5 seal: groups_sealed=5 groups_differing_from_host=0 untouched_bytes_changed=0
+kv kivi5 parity: depth=127 T=1 max_abs=1.855111e-05 max_rel(|ref|>=1e-2)=0.001179075 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=127 T=2 max_abs=1.855111e-05 max_rel(|ref|>=1e-2)=0.001179075 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=3 max_abs=1.855111e-05 max_rel(|ref|>=1e-2)=0.001179075 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=4 max_abs=1.855111e-05 max_rel(|ref|>=1e-2)=0.001179075 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=5 max_abs=1.855111e-05 max_rel(|ref|>=1e-2)=0.00127602 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=6 max_abs=1.955557e-05 max_rel(|ref|>=1e-2)=0.00127602 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=7 max_abs=1.955557e-05 max_rel(|ref|>=1e-2)=0.00127602 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=8 max_abs=1.955557e-05 max_rel(|ref|>=1e-2)=0.00127602 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=1 max_abs=1.645066e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=128 T=2 max_abs=1.882408e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=3 max_abs=1.882408e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=4 max_abs=1.882408e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=5 max_abs=1.882408e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=6 max_abs=1.882408e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=7 max_abs=1.882408e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=8 max_abs=1.882408e-05 max_rel(|ref|>=1e-2)=0.001468269 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=1 max_abs=1.617165e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=129 T=2 max_abs=1.617165e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=3 max_abs=1.617165e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=4 max_abs=1.684891e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=5 max_abs=1.684891e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=6 max_abs=1.794534e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=7 max_abs=1.794534e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=8 max_abs=1.794534e-05 max_rel(|ref|>=1e-2)=0.001610002 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=1 max_abs=6.141641e-06 max_rel(|ref|>=1e-2)=0.0004563257 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=1023 T=2 max_abs=7.117503e-06 max_rel(|ref|>=1e-2)=0.0004737666 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=3 max_abs=7.117503e-06 max_rel(|ref|>=1e-2)=0.0004790104 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=4 max_abs=7.117503e-06 max_rel(|ref|>=1e-2)=0.0005810956 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=5 max_abs=7.117503e-06 max_rel(|ref|>=1e-2)=0.0005810956 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=6 max_abs=7.117503e-06 max_rel(|ref|>=1e-2)=0.0005810956 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=7 max_abs=7.117503e-06 max_rel(|ref|>=1e-2)=0.0005810956 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=8 max_abs=7.117503e-06 max_rel(|ref|>=1e-2)=0.0005810956 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=1 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=4096 T=2 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=3 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=4 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=5 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=6 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=7 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=8 max_abs=8.134773e-06 max_rel(|ref|>=1e-2)=0.0005185068 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=1 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=32768 T=2 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=3 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=4 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=5 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=6 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=7 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=8 max_abs=7.135978e-06 max_rel(|ref|>=1e-2)=0.0004366174 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=1 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=131072 T=2 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=3 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=4 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=5 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=6 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=7 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=8 max_abs=7.339244e-06 max_rel(|ref|>=1e-2)=0.0004452117 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=1 max_abs=1.32342e-05 max_rel(|ref|>=1e-2)=0.0007029837 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=255 T=2 max_abs=1.32342e-05 max_rel(|ref|>=1e-2)=0.0008035282 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=3 max_abs=1.403191e-05 max_rel(|ref|>=1e-2)=0.001114232 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=4 max_abs=1.403191e-05 max_rel(|ref|>=1e-2)=0.001114232 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=5 max_abs=1.403191e-05 max_rel(|ref|>=1e-2)=0.001114232 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=6 max_abs=1.403191e-05 max_rel(|ref|>=1e-2)=0.001114232 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=7 max_abs=1.403191e-05 max_rel(|ref|>=1e-2)=0.001114232 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=8 max_abs=2.238231e-05 max_rel(|ref|>=1e-2)=0.001114232 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=1 max_abs=1.185316e-05 max_rel(|ref|>=1e-2)=0.0008510463 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=256 T=2 max_abs=1.21825e-05 max_rel(|ref|>=1e-2)=0.0008510463 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=3 max_abs=1.21825e-05 max_rel(|ref|>=1e-2)=0.0008510463 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=4 max_abs=1.21825e-05 max_rel(|ref|>=1e-2)=0.0008510463 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=5 max_abs=1.21825e-05 max_rel(|ref|>=1e-2)=0.0008510463 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=6 max_abs=1.21825e-05 max_rel(|ref|>=1e-2)=0.0009883222 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=7 max_abs=1.21825e-05 max_rel(|ref|>=1e-2)=0.0009883222 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=8 max_abs=1.21825e-05 max_rel(|ref|>=1e-2)=0.001001151 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=1 max_abs=1.081632e-05 max_rel(|ref|>=1e-2)=0.0007636988 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=257 T=2 max_abs=1.28467e-05 max_rel(|ref|>=1e-2)=0.001251273 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=3 max_abs=1.28467e-05 max_rel(|ref|>=1e-2)=0.001251273 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=4 max_abs=1.28467e-05 max_rel(|ref|>=1e-2)=0.001251273 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=5 max_abs=1.28467e-05 max_rel(|ref|>=1e-2)=0.001251273 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=6 max_abs=1.28467e-05 max_rel(|ref|>=1e-2)=0.001251273 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=7 max_abs=1.28467e-05 max_rel(|ref|>=1e-2)=0.001251273 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=8 max_abs=1.28467e-05 max_rel(|ref|>=1e-2)=0.001251273 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=1 max_abs=7.831535e-06 max_rel(|ref|>=1e-2)=0.0004949871 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=1024 T=2 max_abs=7.831535e-06 max_rel(|ref|>=1e-2)=0.0004949871 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=3 max_abs=7.831535e-06 max_rel(|ref|>=1e-2)=0.0004995582 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=4 max_abs=7.831535e-06 max_rel(|ref|>=1e-2)=0.0004995582 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=5 max_abs=8.066288e-06 max_rel(|ref|>=1e-2)=0.0004995582 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=6 max_abs=8.066288e-06 max_rel(|ref|>=1e-2)=0.0004995582 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=7 max_abs=8.066288e-06 max_rel(|ref|>=1e-2)=0.0004995582 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=8 max_abs=8.066288e-06 max_rel(|ref|>=1e-2)=0.0004995582 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=1 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=8191 T=2 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=3 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=4 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=5 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=6 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=7 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=8 max_abs=8.08252e-06 max_rel(|ref|>=1e-2)=0.0004835267 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 prompt parity: pos0=127 rows=160 sampled=13 max_abs=6.631e-05 max_ref=1.661e-01 max_abs/max_ref=3.993e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=128 rows=160 sampled=13 max_abs=5.034e-05 max_ref=1.606e-01 max_abs/max_ref=3.135e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=129 rows=160 sampled=13 max_abs=6.184e-05 max_ref=1.699e-01 max_abs/max_ref=3.641e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=1 rows=160 sampled=13 max_abs=1.794e-04 max_ref=8.308e-01 max_abs/max_ref=2.159e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=63 rows=160 sampled=13 max_abs=8.939e-05 max_ref=2.060e-01 max_abs/max_ref=4.339e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=255 rows=160 sampled=13 max_abs=3.960e-05 max_ref=1.228e-01 max_abs/max_ref=3.223e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=1000 rows=160 sampled=16 max_abs=2.773e-05 max_ref=9.304e-02 max_abs/max_ref=2.981e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=1023 rows=160 sampled=13 max_abs=2.168e-05 max_ref=9.425e-02 max_abs/max_ref=2.300e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=4095 rows=160 sampled=13 max_abs=1.197e-05 max_ref=8.684e-02 max_abs/max_ref=1.378e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=4096 rows=160 sampled=13 max_abs=1.332e-05 max_ref=8.473e-02 max_abs/max_ref=1.572e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=32768 rows=160 sampled=13 max_abs=1.158e-05 max_ref=8.287e-02 max_abs/max_ref=1.398e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt parity: pos0=131072 rows=160 sampled=13 max_abs=2.099e-05 max_ref=8.276e-02 max_abs/max_ref=2.537e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt chunked parity: pos0=0 chunks=100,157,129,1,213 rows=600 sampled=38 max_abs/max_ref=2.168e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt chunked parity: pos0=127 chunks=33,200,129,258 rows=620 sampled=40 max_abs/max_ref=3.993e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt chunked parity: pos0=63 chunks=300,77,1,255,127 rows=760 sampled=51 max_abs/max_ref=4.339e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt chunked parity: pos0=1000 chunks=1,130,257,129 rows=517 sampled=34 max_abs/max_ref=3.039e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 prompt chunked parity: pos0=4095 chunks=2,129,383 rows=514 sampled=29 max_abs/max_ref=1.507e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 rollback: window 120..135 rolled back to 124, window 124..139: provisional_seal_differs=1 sealed_k_equal=1 v_equal=1 meta_equal=1 ring_equal=1 output_equal=1 output_nonzero=1
+kv kivi5 save/restore: n=140 bytes k=89600 v=89600 meta=4096 open=24576 window 140..143 output_equal=1 sealed_meta_equal=1 v_cells_equal=1 open_rows_equal=1
+kv kivi5 resume at 140 after the session ran to 412: mounted_output_equal=1 mounted_open_rows_equal=1 control_output_differs=1 control_rows_differ=1 output_nonzero=1
+kv kivi5 graph: depth=4096 T=1 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5 graph: depth=4096 T=8 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5 graph: depth=130 T=1 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5 graph: depth=130 T=8 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5 checks: pass
+kv kivi5i4 value rows: rows=2056 mismatches=0
+kv kivi5 parity: depth=127 T=1 max_abs=1.725641e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=127 T=2 max_abs=1.725641e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=3 max_abs=1.725641e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=4 max_abs=1.725641e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=5 max_abs=1.725641e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=6 max_abs=1.906763e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=7 max_abs=1.906763e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=127 T=8 max_abs=1.906763e-05 max_rel(|ref|>=1e-2)=0.001531184 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=1 max_abs=1.687192e-05 max_rel(|ref|>=1e-2)=0.0009752265 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=128 T=2 max_abs=1.756556e-05 max_rel(|ref|>=1e-2)=0.001439758 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=3 max_abs=1.756556e-05 max_rel(|ref|>=1e-2)=0.001439758 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=4 max_abs=1.756556e-05 max_rel(|ref|>=1e-2)=0.001439758 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=5 max_abs=1.756556e-05 max_rel(|ref|>=1e-2)=0.001439758 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=6 max_abs=1.756556e-05 max_rel(|ref|>=1e-2)=0.001439758 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=7 max_abs=1.756556e-05 max_rel(|ref|>=1e-2)=0.001439758 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=128 T=8 max_abs=1.756556e-05 max_rel(|ref|>=1e-2)=0.001488423 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=1 max_abs=1.620735e-05 max_rel(|ref|>=1e-2)=0.001148011 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=129 T=2 max_abs=1.620735e-05 max_rel(|ref|>=1e-2)=0.001148011 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=3 max_abs=1.620735e-05 max_rel(|ref|>=1e-2)=0.001226445 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=4 max_abs=1.620735e-05 max_rel(|ref|>=1e-2)=0.001226445 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=5 max_abs=1.638704e-05 max_rel(|ref|>=1e-2)=0.001341185 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=6 max_abs=1.904092e-05 max_rel(|ref|>=1e-2)=0.001341185 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=7 max_abs=1.904092e-05 max_rel(|ref|>=1e-2)=0.001341185 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=129 T=8 max_abs=1.904092e-05 max_rel(|ref|>=1e-2)=0.001479454 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=1 max_abs=6.47972e-06 max_rel(|ref|>=1e-2)=0.0004296793 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=1023 T=2 max_abs=7.362516e-06 max_rel(|ref|>=1e-2)=0.0005196597 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=3 max_abs=7.362516e-06 max_rel(|ref|>=1e-2)=0.0005196597 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=4 max_abs=7.362516e-06 max_rel(|ref|>=1e-2)=0.0005805175 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=5 max_abs=7.362516e-06 max_rel(|ref|>=1e-2)=0.0005805175 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=6 max_abs=7.362516e-06 max_rel(|ref|>=1e-2)=0.0005805175 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=7 max_abs=7.362516e-06 max_rel(|ref|>=1e-2)=0.0005805175 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1023 T=8 max_abs=7.362516e-06 max_rel(|ref|>=1e-2)=0.0005805175 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=1 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=4096 T=2 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=3 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=4 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=5 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=6 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=7 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=4096 T=8 max_abs=8.608008e-06 max_rel(|ref|>=1e-2)=0.0005554693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=1 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=32768 T=2 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=3 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=4 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=5 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=6 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=7 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=32768 T=8 max_abs=7.383629e-06 max_rel(|ref|>=1e-2)=0.0004548756 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=1 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=131072 T=2 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=3 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=4 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=5 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=6 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=7 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=131072 T=8 max_abs=7.376068e-06 max_rel(|ref|>=1e-2)=0.0004659852 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=1 max_abs=1.279529e-05 max_rel(|ref|>=1e-2)=0.0007434791 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=255 T=2 max_abs=1.295626e-05 max_rel(|ref|>=1e-2)=0.0008665693 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=3 max_abs=1.377167e-05 max_rel(|ref|>=1e-2)=0.001126064 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=4 max_abs=1.377167e-05 max_rel(|ref|>=1e-2)=0.001126064 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=5 max_abs=1.377167e-05 max_rel(|ref|>=1e-2)=0.001126064 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=6 max_abs=1.377167e-05 max_rel(|ref|>=1e-2)=0.001126064 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=7 max_abs=1.377167e-05 max_rel(|ref|>=1e-2)=0.001126064 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=255 T=8 max_abs=2.299535e-05 max_rel(|ref|>=1e-2)=0.001126064 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=1 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0007795809 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=256 T=2 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0007795809 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=3 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0007795809 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=4 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0007795809 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=5 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0007795809 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=6 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0009007449 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=7 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0009007449 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=256 T=8 max_abs=1.278319e-05 max_rel(|ref|>=1e-2)=0.0009007449 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=1 max_abs=1.059576e-05 max_rel(|ref|>=1e-2)=0.0007273437 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=257 T=2 max_abs=1.347066e-05 max_rel(|ref|>=1e-2)=0.000969257 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=3 max_abs=1.347066e-05 max_rel(|ref|>=1e-2)=0.000969257 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=4 max_abs=1.347066e-05 max_rel(|ref|>=1e-2)=0.000969257 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=5 max_abs=1.347066e-05 max_rel(|ref|>=1e-2)=0.000969257 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=6 max_abs=1.347066e-05 max_rel(|ref|>=1e-2)=0.000969257 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=7 max_abs=1.347066e-05 max_rel(|ref|>=1e-2)=0.000969257 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=257 T=8 max_abs=1.347066e-05 max_rel(|ref|>=1e-2)=0.000969257 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=1 max_abs=7.404769e-06 max_rel(|ref|>=1e-2)=0.0004889474 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=1024 T=2 max_abs=7.404769e-06 max_rel(|ref|>=1e-2)=0.000491572 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=3 max_abs=7.404769e-06 max_rel(|ref|>=1e-2)=0.0005782941 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=4 max_abs=7.404769e-06 max_rel(|ref|>=1e-2)=0.0005782941 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=5 max_abs=8.15439e-06 max_rel(|ref|>=1e-2)=0.0005782941 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=6 max_abs=8.15439e-06 max_rel(|ref|>=1e-2)=0.0005782941 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=7 max_abs=8.15439e-06 max_rel(|ref|>=1e-2)=0.0005782941 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=1024 T=8 max_abs=8.15439e-06 max_rel(|ref|>=1e-2)=0.0005782941 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=1 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=-1
+kv kivi5 parity: depth=8191 T=2 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=3 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=4 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=5 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=6 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=7 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5 parity: depth=8191 T=8 max_abs=8.447801e-06 max_rel(|ref|>=1e-2)=0.0005282148 finite=1 invariant=1 launch_bound=1 batch=1
+kv kivi5i4 prompt parity: pos0=127 rows=160 sampled=13 max_abs=6.719e-05 max_ref=1.597e-01 max_abs/max_ref=4.207e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=128 rows=160 sampled=13 max_abs=5.159e-05 max_ref=1.619e-01 max_abs/max_ref=3.186e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=129 rows=160 sampled=13 max_abs=6.430e-05 max_ref=1.672e-01 max_abs/max_ref=3.846e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=1 rows=160 sampled=13 max_abs=1.845e-04 max_ref=8.760e-01 max_abs/max_ref=2.106e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=63 rows=160 sampled=13 max_abs=9.058e-05 max_ref=2.024e-01 max_abs/max_ref=4.476e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=255 rows=160 sampled=13 max_abs=4.202e-05 max_ref=1.217e-01 max_abs/max_ref=3.454e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=1000 rows=160 sampled=16 max_abs=2.553e-05 max_ref=9.390e-02 max_abs/max_ref=2.719e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=1023 rows=160 sampled=13 max_abs=2.166e-05 max_ref=9.249e-02 max_abs/max_ref=2.342e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=4095 rows=160 sampled=13 max_abs=1.173e-05 max_ref=8.729e-02 max_abs/max_ref=1.344e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=4096 rows=160 sampled=13 max_abs=1.350e-05 max_ref=8.457e-02 max_abs/max_ref=1.597e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=32768 rows=160 sampled=13 max_abs=1.120e-05 max_ref=8.344e-02 max_abs/max_ref=1.342e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt parity: pos0=131072 rows=160 sampled=13 max_abs=2.082e-05 max_ref=8.360e-02 max_abs/max_ref=2.490e-04 finite=1 seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt chunked parity: pos0=0 chunks=100,157,129,1,213 rows=600 sampled=38 max_abs/max_ref=2.085e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt chunked parity: pos0=127 chunks=33,200,129,258 rows=620 sampled=40 max_abs/max_ref=3.949e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt chunked parity: pos0=63 chunks=300,77,1,255,127 rows=760 sampled=51 max_abs/max_ref=4.476e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt chunked parity: pos0=1000 chunks=1,130,257,129 rows=517 sampled=34 max_abs/max_ref=2.965e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5i4 prompt chunked parity: pos0=4095 chunks=2,129,383 rows=514 sampled=29 max_abs/max_ref=1.452e-04 chunked_vs_whole=0.000e+00 finite=1 seal_bytes_differ=0 whole_seal_bytes_differ=0 (gate 4e-3)
+kv kivi5 rollback: window 120..135 rolled back to 124, window 124..139: provisional_seal_differs=1 sealed_k_equal=1 v_equal=1 meta_equal=1 ring_equal=1 output_equal=1 output_nonzero=1
+kv kivi5 save/restore: n=140 bytes k=89600 v=80640 meta=4096 open=24576 window 140..143 output_equal=1 sealed_meta_equal=1 v_cells_equal=1 open_rows_equal=1
+kv kivi5 resume at 140 after the session ran to 412: mounted_output_equal=1 mounted_open_rows_equal=1 control_output_differs=1 control_rows_differ=1 output_nonzero=1
+kv kivi5 graph: depth=4096 T=1 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5 graph: depth=4096 T=8 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5 graph: depth=130 T=1 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5 graph: depth=130 T=8 replay1==eager=1 replay2==eager=1 eager2==eager=1 output_nonzero=1
+kv kivi5i4 checks: pass
+kv k5v4 prepare parity: mode=legacy path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.095662 ref_e2e_rel=0.095662
+kv k5v4 prepare parity: mode=legacy path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.10193 ref_e2e_rel=0.10193
+kv k5v4 prepare parity: mode=f6 path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.089542 ref_e2e_rel=0.095662
+kv k5v4 prepare parity: mode=f6 path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.094761 ref_e2e_rel=0.10193
+kv k5v4 prepare parity: mode=mse path=prompt k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.082893 ref_e2e_rel=0.095662
+kv k5v4 prepare parity: mode=mse path=decode k_bytes_equal=1 k_equal_fp8=1 q_equal=1 v_diff=0.00000 e2e_rel=0.086285 ref_e2e_rel=0.10193
+kv k5v4 writer rows: rows=2056 key_rows_differ=0 value_rows_differ=0
+kv k5v4 parity: depth=129 T=1 full   max_abs=1.60172e-05 max_rel(|ref|>=1e-2)=0.0008938469 finite=1 invariant=1 launch_bound=1 batch=-1 hash=4c46a8c9d7da8752
+kv k5v4 parity: depth=129 T=3 full   max_abs=1.60172e-05 max_rel(|ref|>=1e-2)=0.001115432 finite=1 invariant=1 launch_bound=1 batch=1 hash=d8b125f4a13b589b
+kv k5v4 parity: depth=129 T=8 full   max_abs=1.726574e-05 max_rel(|ref|>=1e-2)=0.001400782 finite=1 invariant=1 launch_bound=1 batch=1 hash=38936fdf9d490b35
+kv k5v4 parity: depth=129 T=4 full   max_abs=1.60172e-05 max_rel(|ref|>=1e-2)=0.00122252 finite=1 invariant=1 launch_bound=1 batch=1 hash=a074a42bdb6db131
+kv k5v4 parity: depth=129 T=5 full   max_abs=1.639088e-05 max_rel(|ref|>=1e-2)=0.00122252 finite=1 invariant=1 launch_bound=1 batch=1 hash=1562ab5c06a7dc8f
+kv k5v4 parity: depth=129 T=7 full   max_abs=1.714231e-05 max_rel(|ref|>=1e-2)=0.001400782 finite=1 invariant=1 launch_bound=1 batch=1 hash=acb1381661e4ff00
+kv k5v4 parity: depth=129 T=9 full   max_abs=1.726574e-05 max_rel(|ref|>=1e-2)=0.001400782 finite=1 invariant=1 launch_bound=1 batch=1 hash=b789011038c2138f
+kv k5v4 parity: depth=129 T=10 full   max_abs=1.77847e-05 max_rel(|ref|>=1e-2)=0.001400782 finite=1 invariant=1 launch_bound=1 batch=1 hash=088f6fea067b91be
+kv k5v4 parity: depth=1024 T=1 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005593227 finite=1 invariant=1 launch_bound=1 batch=-1 hash=ea2d69db936622b0
+kv k5v4 parity: depth=1024 T=3 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005717662 finite=1 invariant=1 launch_bound=1 batch=1 hash=3e0603f2521c1e8f
+kv k5v4 parity: depth=1024 T=8 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005717662 finite=1 invariant=1 launch_bound=1 batch=1 hash=63136db121b3b2bb
+kv k5v4 parity: depth=1024 T=4 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005717662 finite=1 invariant=1 launch_bound=1 batch=1 hash=9495e4661bb38feb
+kv k5v4 parity: depth=1024 T=5 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005717662 finite=1 invariant=1 launch_bound=1 batch=1 hash=0a980cd4c607bc2c
+kv k5v4 parity: depth=1024 T=7 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005717662 finite=1 invariant=1 launch_bound=1 batch=1 hash=e0bcd85c5429a3ef
+kv k5v4 parity: depth=1024 T=9 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005717662 finite=1 invariant=1 launch_bound=1 batch=1 hash=52778e6fe39fadbe
+kv k5v4 parity: depth=1024 T=10 full   max_abs=7.283714e-06 max_rel(|ref|>=1e-2)=0.0005717662 finite=1 invariant=1 launch_bound=1 batch=1 hash=801d69e587ba75b7
+kv k5v4 parity: depth=4096 T=1 full   max_abs=7.976523e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=-1 hash=c6f1ed16464ff7b6
+kv k5v4 parity: depth=4096 T=3 full   max_abs=7.976523e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=1 hash=326932a920d97c55
+kv k5v4 parity: depth=4096 T=8 full   max_abs=8.068734e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=1 hash=77692c415d0ce452
+kv k5v4 parity: depth=4096 T=4 full   max_abs=8.068734e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=1 hash=2c39699b883033b3
+kv k5v4 parity: depth=4096 T=5 full   max_abs=8.068734e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=1 hash=6f23b7b2776528f3
+kv k5v4 parity: depth=4096 T=7 full   max_abs=8.068734e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=1 hash=0d2939e51e3cd55c
+kv k5v4 parity: depth=4096 T=9 full   max_abs=8.068734e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=1 hash=e09549f3418f680a
+kv k5v4 parity: depth=4096 T=10 full   max_abs=8.068734e-06 max_rel(|ref|>=1e-2)=0.0005830808 finite=1 invariant=1 launch_bound=1 batch=1 hash=8012f1e47c7de8e3
+kv k5v4 parity: depth=32768 T=1 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0005445572 finite=1 invariant=1 launch_bound=1 batch=-1 hash=f648aada5679fc38
+kv k5v4 parity: depth=32768 T=3 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0006230667 finite=1 invariant=1 launch_bound=1 batch=1 hash=9169c75264afa003
+kv k5v4 parity: depth=32768 T=8 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0007129395 finite=1 invariant=1 launch_bound=1 batch=1 hash=0d0af3864cd93724
+kv k5v4 parity: depth=32768 T=4 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0006230667 finite=1 invariant=1 launch_bound=1 batch=1 hash=3d98394126aa3d1c
+kv k5v4 parity: depth=32768 T=5 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0006230667 finite=1 invariant=1 launch_bound=1 batch=1 hash=a40f4e3a7f1a5a47
+kv k5v4 parity: depth=32768 T=7 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0006230667 finite=1 invariant=1 launch_bound=1 batch=1 hash=4e37a309a5a17403
+kv k5v4 parity: depth=32768 T=9 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0007129395 finite=1 invariant=1 launch_bound=1 batch=1 hash=5fab9262301a8e23
+kv k5v4 parity: depth=32768 T=10 full   max_abs=1.018295e-05 max_rel(|ref|>=1e-2)=0.0007129395 finite=1 invariant=1 launch_bound=1 batch=1 hash=96d4f293461e71b5
+kv k5v4 parity: depth=131072 T=1 full   max_abs=9.125877e-06 max_rel(|ref|>=1e-2)=0.0006002664 finite=1 invariant=1 launch_bound=1 batch=-1 hash=b9f37a0e47676ffa
+kv k5v4 parity: depth=131072 T=3 full   max_abs=9.125877e-06 max_rel(|ref|>=1e-2)=0.0007032941 finite=1 invariant=1 launch_bound=1 batch=1 hash=fa79ef4cbe347c64
+kv k5v4 parity: depth=131072 T=8 full   max_abs=9.640999e-06 max_rel(|ref|>=1e-2)=0.0008185667 finite=1 invariant=1 launch_bound=1 batch=1 hash=2393e4dbfd53ddaa
+kv k5v4 parity: depth=131072 T=4 full   max_abs=9.125877e-06 max_rel(|ref|>=1e-2)=0.0007032941 finite=1 invariant=1 launch_bound=1 batch=1 hash=f01d403faa481c7d
+kv k5v4 parity: depth=131072 T=5 full   max_abs=9.125877e-06 max_rel(|ref|>=1e-2)=0.0007032941 finite=1 invariant=1 launch_bound=1 batch=1 hash=1acdc8dd2e11eb60
+kv k5v4 parity: depth=131072 T=7 full   max_abs=9.269634e-06 max_rel(|ref|>=1e-2)=0.0007032941 finite=1 invariant=1 launch_bound=1 batch=1 hash=3e4a0e9d0d17683d
+kv k5v4 parity: depth=131072 T=9 full   max_abs=9.640999e-06 max_rel(|ref|>=1e-2)=0.0008185667 finite=1 invariant=1 launch_bound=1 batch=1 hash=a0f40fac4ab3a8d4
+kv k5v4 parity: depth=131072 T=10 full   max_abs=9.640999e-06 max_rel(|ref|>=1e-2)=0.0008185667 finite=1 invariant=1 launch_bound=1 batch=1 hash=efce7829bc0e0ddd
+kv k5v4 parity: depth=1027 T=1 full   max_abs=5.104741e-06 max_rel(|ref|>=1e-2)=0.0004044386 finite=1 invariant=1 launch_bound=1 batch=-1 hash=c073a4f9c930fad1
+kv k5v4 parity: depth=1027 T=3 full   max_abs=6.840499e-06 max_rel(|ref|>=1e-2)=0.0004526342 finite=1 invariant=1 launch_bound=1 batch=1 hash=ada8360a2a7f8340
+kv k5v4 parity: depth=1027 T=8 full   max_abs=7.823666e-06 max_rel(|ref|>=1e-2)=0.0004915861 finite=1 invariant=1 launch_bound=1 batch=1 hash=954b3f89c2f76816
+kv k5v4 parity: depth=1027 T=4 full   max_abs=7.439069e-06 max_rel(|ref|>=1e-2)=0.0004526342 finite=1 invariant=1 launch_bound=1 batch=1 hash=dad864a1051f436f
+kv k5v4 parity: depth=1027 T=5 full   max_abs=7.439069e-06 max_rel(|ref|>=1e-2)=0.0004721627 finite=1 invariant=1 launch_bound=1 batch=1 hash=2917e92f9d3adf6f
+kv k5v4 parity: depth=1027 T=7 full   max_abs=7.823666e-06 max_rel(|ref|>=1e-2)=0.0004915861 finite=1 invariant=1 launch_bound=1 batch=1 hash=4c0f3f761eda141f
+kv k5v4 parity: depth=1027 T=9 full   max_abs=7.823666e-06 max_rel(|ref|>=1e-2)=0.0005672007 finite=1 invariant=1 launch_bound=1 batch=1 hash=956b0eb426e0d86f
+kv k5v4 parity: depth=1027 T=10 full   max_abs=7.823666e-06 max_rel(|ref|>=1e-2)=0.0005672007 finite=1 invariant=1 launch_bound=1 batch=1 hash=5f257a6d4d699e87
+kv k5v4 parity: depth=4101 T=1 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.000541415 finite=1 invariant=1 launch_bound=1 batch=-1 hash=b7b2df1eef88aee2
+kv k5v4 parity: depth=4101 T=3 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.000543138 finite=1 invariant=1 launch_bound=1 batch=1 hash=1b01b55cd91f0920
+kv k5v4 parity: depth=4101 T=8 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.0005703562 finite=1 invariant=1 launch_bound=1 batch=1 hash=de13e33465c1a07e
+kv k5v4 parity: depth=4101 T=4 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.000543138 finite=1 invariant=1 launch_bound=1 batch=1 hash=f37c709237166202
+kv k5v4 parity: depth=4101 T=5 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.000543138 finite=1 invariant=1 launch_bound=1 batch=1 hash=c4ae2e5f45619322
+kv k5v4 parity: depth=4101 T=7 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.0005703562 finite=1 invariant=1 launch_bound=1 batch=1 hash=e02bc5fa9d4b1233
+kv k5v4 parity: depth=4101 T=9 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.0005703562 finite=1 invariant=1 launch_bound=1 batch=1 hash=50e29f08a3597527
+kv k5v4 parity: depth=4101 T=10 full   max_abs=8.125588e-06 max_rel(|ref|>=1e-2)=0.0005927181 finite=1 invariant=1 launch_bound=1 batch=1 hash=26e8bee972e2dfb7
+kv k5v4 parity: depth=33003 T=1 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0005666357 finite=1 invariant=1 launch_bound=1 batch=-1 hash=8adeb949545cedd5
+kv k5v4 parity: depth=33003 T=3 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0005838429 finite=1 invariant=1 launch_bound=1 batch=1 hash=050b6e5146ce43b4
+kv k5v4 parity: depth=33003 T=8 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0007153471 finite=1 invariant=1 launch_bound=1 batch=1 hash=a39e366308ba113d
+kv k5v4 parity: depth=33003 T=4 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0005838429 finite=1 invariant=1 launch_bound=1 batch=1 hash=73ea6abb2771a7ba
+kv k5v4 parity: depth=33003 T=5 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0005838429 finite=1 invariant=1 launch_bound=1 batch=1 hash=31ed4b8716be0d02
+kv k5v4 parity: depth=33003 T=7 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0005838429 finite=1 invariant=1 launch_bound=1 batch=1 hash=d6c6621e42e4d6d3
+kv k5v4 parity: depth=33003 T=9 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0007153471 finite=1 invariant=1 launch_bound=1 batch=1 hash=11a0f409c4e1e515
+kv k5v4 parity: depth=33003 T=10 full   max_abs=1.013081e-05 max_rel(|ref|>=1e-2)=0.0007153471 finite=1 invariant=1 launch_bound=1 batch=1 hash=6bddb7f72cc76c1b
+kv k5v4 writer rows: rows=2056 key_rows_differ=0 value_rows_differ=0
+kv k5v4 prompt parity: rows=128 max_abs=2.367e-04 max_ref=1.195e+00 max_abs/max_ref=1.982e-04 finite=1 (gate 4e-3)
+kv k5v4 checks: pass
+kv kivi5, kivi5i4 and k5v4 checks: pass
+exit=0
