@@ -42,7 +42,7 @@ for k in 'q27:num_requests_running' 'q27:num_requests_waiting'; do
   fi
 done
 
-# dry run: log the prompt hashes this endpoint's tokenizer produces
+# dry run: contacts nothing and uses the approximate counter, so its hashes are not the real-tokenizer hashes (those come from the first real run's results.json)
 "${IQ[@]}" run --endpoint "$ENDPOINT" --served-model "$SERVED" --profile full3 --split qualification --seed "$SEED" \
   --kv "$KV_LABEL" --label qwen --out "$OUT/dry" --dry-run | tee -a "$OUT/run.log"
 

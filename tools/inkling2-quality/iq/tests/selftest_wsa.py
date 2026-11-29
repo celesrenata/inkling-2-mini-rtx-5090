@@ -398,6 +398,18 @@ class CrossModelTests(unittest.TestCase):
         self.assertIn("decision aid", buf.getvalue())
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(["compare-models", os.path.join(self.tmp, "ref"), os.path.join(self.tmp, "seed8")]), 2)
+class DryRunCounterTests(unittest.TestCase):
+    def test_endpoint_dry_run_uses_approximate_counter_without_connecting(self):
+        import types
+        a = types.SimpleNamespace(endpoint="http://127.0.0.1:1", dry_run=True, tokenize_url=None)
+        orig = TokenCounter.remote
+        TokenCounter.remote = classmethod(lambda cls, *x, **k: (_ for _ in ()).throw(AssertionError("contacted endpoint")))
+        try:
+            c = runner.make_counter(a)
+        finally:
+            TokenCounter.remote = orig
+        self.assertTrue(c.approx)
+        self.assertIn("not contacted", c.reason)
 class RunOptionTests(unittest.TestCase):
     def _bodies(self, *extra):
         bodies: list = []
@@ -471,4 +483,4 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("NOT EXECUTED", text)
         self.assertTrue(os.access(self.PATH, os.X_OK))
 CLASSES = [TriStateTests, GateCompareTests, AdherenceTests, UnintendedTests, SplitTests, SplitPowerTests, PairingTests,
-           CrossModelTests, RunOptionTests, GpuSampleTests, ScriptTests]
+           CrossModelTests, RunOptionTests, DryRunCounterTests, GpuSampleTests, ScriptTests]

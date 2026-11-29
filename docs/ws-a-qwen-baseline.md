@@ -1,6 +1,6 @@
 # WS-A: Qwen comparative baseline preparation
 
-Status: preparation only. No Qwen quality or speed number exists yet, and nothing was run on the host or any GPU for this document. Labels used below:
+Status: preparation only. No Qwen quality or speed number exists yet, and nothing was started, stopped or written on the host and nothing ran on any GPU for this document; only read-only commands ran on the host. Labels used below:
 
 - **read from code**: a fact read from source or from the host's files (read-only commands: `systemctl cat`, `ls`, `cat`, `sha256sum`, `git show`, `sed`, `grep`, `strings`) on 2026-11-29.
 - **UNVERIFIED**: no source or log confirms it.
@@ -125,7 +125,7 @@ Reading (ESTIMATE): one `full3` run is too small for G1 (about 2 runs needed), T
 ### 5.1 What the script does (read from code)
 Environment: `ENDPOINT` (default `http://127.0.0.1:8010`), `SERVED` (`qwen3.8-27b-nvfp4`), `OUT`, `SEED` (2000), `PRIMARY_REPEATS` (3), `SECONDARY_REPEATS` (1), `KV_LABEL`. Steps, in order:
 1. Preflight, read-only: `/health`, `/v1/models` (records `max_model_len`), a `/metrics` snapshot. It exits with code 3 if `q27:num_requests_running` or `q27:num_requests_waiting` is non-zero, because a busy service contaminates the speed numbers.
-2. `run --dry-run` on the endpoint, which logs the prompt hashes its tokenizer produces.
+2. `run --dry-run` with `--endpoint`, which contacts nothing and uses the approximate token counter. Its prompt hashes are not the real-tokenizer hashes; those come from the first real run's `results.json`, which is also the first place `/tokenize` is hit.
 3. A background `nvidia-smi` sampler (`timestamp,power.draw,memory.used,utilization.gpu,clocks.sm`, 1 s) to `$OUT/gpu.csv`, stopped by a `trap`.
 4. Primary arm: `PRIMARY_REPEATS` runs of `run --profile full3 --split qualification --seed 2000 --label qwen-primary-rN` with the harness defaults (greedy, effort `low`). The repeats use the same seed on purpose: they measure greedy reproducibility (3.1 (d)) and give the noise floor.
 5. Secondary arm: `SECONDARY_REPEATS` run(s) with `--effort default --temperature default`, seeds 2000, 2001, ... The protocol in section 3 asks for 3 seeds; the script default is 1, so set `SECONDARY_REPEATS=3` once the user confirms (OPEN).
@@ -157,4 +157,4 @@ Same table shape as `docs/execution-ledger.md` section 2. `docs/execution-ledger
 | P2-4 | Cluster-variance power script on existing results | **DONE** (CPU only; commit `8fcbc93`). `inkling2-quality split-power`; `results/2026-11-29-ws-a-power/split-power.md`, ESTIMATE (archived KV-format results, not Qwen data). | P2-3 | One `full3` run does not reach 80% power for G1, T or needle G2 at effect 0; pool qualification seeds. |
 | P2-5 (new) | Cross-model compare, endpoint run options, speed/power capture, Qwen run script | **DONE** (CPU only; this FEAT's commit, see `git log` on the branch). `compare-models`, `run --effort/--temperature default`, `speed-summary`, `run-qwen-baseline.sh` (not executed). | P2-2, P2-3 | Feeds P1-5 and P1-6, then the P1-7 decision matrix. |
 Change log row to add to `docs/execution-ledger.md` section 3 (Date, Commit, Entry; replace `<this FEAT>` with the sha after the merge step):
-`| 2026-11-29 | 9e4b628, 855348f, 8fcbc93, <this FEAT> | WS-A Qwen baseline preparation: deployed-revision findings and protocol; gates T/S/U/A; fixture splits and split-power ESTIMATE; `compare-models`, `run --effort/--temperature default`, `speed-summary`, and `run-qwen-baseline.sh` (written, not executed). No Qwen number exists; nothing ran on the host or a GPU. |`
+`| 2026-11-29 | 9e4b628, 855348f, 8fcbc93, <this FEAT> | WS-A Qwen baseline preparation: deployed-revision findings and protocol; gates T/S/U/A; fixture splits and split-power ESTIMATE; `compare-models`, `run --effort/--temperature default`, `speed-summary`, and `run-qwen-baseline.sh` (written, not executed). No Qwen number exists; nothing was started, stopped or written on the host and nothing ran on a GPU; only read-only commands ran on the host. |`
