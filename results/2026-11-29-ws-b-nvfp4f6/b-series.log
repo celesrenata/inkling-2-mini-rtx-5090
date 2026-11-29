@@ -12,3 +12,13 @@
 2026-11-29T07:28:28-08:00 B1 bi-spec1 exit 1: 0 IDENTICAL, 0 DIFFERS
 2026-11-29T07:29:49-08:00 B1 diag-batch-check exit 0: batch check: 8400 windows compared, 0 differ: PASSED
 2026-11-29T07:29:49-08:00 done
+2026-11-29T07:53:23-08:00 start (out /home/celes/inkling-evidence/ws-b/2026-11-29-nvfp4f6, steps b1)
+2026-11-29T07:54:19-08:00 B1 bi exit 0: 5 IDENTICAL, 0 DIFFERS
+2026-11-29T07:55:44-08:00 B1 bi-spec1 exit 0: 5 IDENTICAL, 0 DIFFERS
+2026-11-29T07:57:05-08:00 B1 diag-batch-check exit 0: batch check: 8400 windows compared, 0 differ: PASSED
+2026-11-29T07:57:05-08:00 done (b1)
+2026-11-29T11:07:27-08:00 start (out /home/celes/inkling-evidence/ws-b/2026-11-29-nvfp4f6, steps b1)
+2026-11-29T11:08:24-08:00 B1 bi exit 0: 5 IDENTICAL, 0 DIFFERS
+2026-11-29T11:09:52-08:00 B1 bi-spec1 exit 0: 5 IDENTICAL, 0 DIFFERS
+2026-11-29T11:11:15-08:00 B1 diag-batch-check exit 0: batch check: 8400 windows compared, 0 differ: PASSED
+2026-11-29T11:11:15-08:00 done (b1)
