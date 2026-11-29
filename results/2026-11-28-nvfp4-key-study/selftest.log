@@ -1,0 +1,32 @@
+tables are fp16-representable: PASS
+smoothing scale has unit geometric mean (fp16 tolerance): PASS
+exact-core inverse of the transform: ctr: PASS
+exact-core inverse of the transform: aff05: PASS
+exact-core inverse of the transform: aff10: PASS
+exact-core inverse of the transform: boff: PASS
+exact-core inverse of the transform: rowaff: PASS
+exact-core inverse of the transform: aff05+boff: PASS
+exact-core inverse of the transform: qw: PASS
+exact-core inverse of the transform: gain: PASS
+exact-core inverse of the transform: aff05+qw+gainq: PASS
+exact-core inverse of the transform: ctr+sink: PASS
+plain f6 chain equals ne.quantize_rows f6: PASS
+qw is not worse than f6 in weighted SSE: PASS
+centering helps on data with a large channel mean: PASS
+boff keeps finite values and row <= 80 B accounting: PASS
+byte accounting: kivi5 10,496 and nvfp4 10,240 per position: PASS
+registry size: PASS
+tokens reject unknown: PASS
+qk_logits equals the einsum: PASS
+KL cross-check against kv_sweep: f6|r128: PASS
+KL cross-check against kv_sweep: kivi5|r0: PASS
+KL cross-check against kv_sweep: legacy|r128: PASS
+fp8 K has lower KL than f6: PASS
+every row finite: PASS
+sink compensation is fitted (g, d present) and finite: PASS
+negative control (drop q.mu) is worse than centering with the exact constant: PASS
+exact core: ctr/aff/boff reproduce the reference logits (KL < 1e-7, fp32 rounding): PASS
+exact core: dropping q.mu breaks the sink model (KL > 1e-6): PASS
+decision: CLOSE []
+report stage runs and writes the decision: PASS
+selftest: all passed
