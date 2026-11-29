@@ -23,6 +23,15 @@ Authoritative tracker. Statuses: DONE, RUNNING, READY (can start now), BLOCKED (
 | AD-4 | FP8 prompt attention stays selectable; f16 is the reference until tool-call quality is qualified. On a reproducible regression, test mixed precision by visit/head before rejecting. | |
 | AD-5 | Qwen stays production default. No silent migration. Keep GPU lease and windows. | Every GPU job below is gated on a window. |
 
+## 1a. Amendment A1 (Practical Residential Hardware Qualification), supersedes any 24/48/72 h soak requirement
+- No arbitrary-duration synthetic GPU soak. Reliability is shown by targeted tests: short thermal stabilization, memory-pressure, concurrent-burst, allocator-fragmentation, repeated session create/destroy, cancellation and speculative-rollback, cache boundary and lifecycle, fault injection, reproducible benchmarks. Stop an experiment when the evidence suffices.
+- Reliability is reported per unit of exposure (requests, tokens, sessions, KV pages allocated/reclaimed/restored, speculative commits/rollbacks, tool calls, validated tasks, admission events, injected failures recovered) together with the amount and diversity of work. No stability claim beyond the evidence.
+- Workload realism comes from OmniRoute's own telemetry/PostgreSQL history, kept local, sanitized, never exported; used for distributions and isolated replay fixtures (tool calls side-effect-free).
+- Sustained reliability comes from an opt-in live canary through OmniRoute and Menagerie. Stages: (1) explicitly selected dev tasks, (2) low-risk coding workflows, (3) several independent concurrent agents, (4) representative production coding, (5) general eligibility after comparative qualification. Single GPU: explicit service switching, lease handling, tested rollback. Each expansion needs user authorization.
+- Continuous monitoring during canary: successes and validated tasks, crashes, controlled/uncontrolled OOM, GPU resets and driver errors, memory growth, KV allocation failures, truncation, tool-call errors, latency drift, fairness, temperature/power/energy, degradation across sessions.
+- Before any GPU run, record: hypothesis, evidence needed, smallest experiment, whether CPU can answer it first, whether it was already done, expected diagnostic value. Screen sequentially; reserve long-context and multi-agent runs for promising candidates.
+- Revised promotion: targeted correctness/reliability tests, workload replay, comparative qualification vs Qwen, concurrent qualification, controlled live canary, enough real-world evidence, no unresolved critical defect, tested rollback.
+
 ## 2. Work packages
 Priority P0..P8 from the mission. "Gate" is the acceptance criterion; none is met unless a result row says so.
 
@@ -98,7 +107,14 @@ Open question: measuring the deployed Qwen needs it serving. The harness can run
 | P7-4 | SM120 instruction verification and fresh profile under concurrent load | BLOCKED | P3-3 |
 
 ### P8 Reliability and promotion
-Fault-injection, cancellation, disconnect, eviction, park/restore, restart and cross-session isolation tests; sanitizer runs; 72 h soak; holdout run; promotion report. All BLOCKED on P2, P3, P6.
+Fault-injection, cancellation, disconnect, eviction, park/restore, restart and cross-session isolation tests; sanitizer runs; 72 h soak; holdout run; promotion report. All BLOCKED on P2, P3, P6. **Amended:** the 72 h soak is removed (A1). P8 is: targeted fault-injection and lifecycle tests, replay of OmniRoute workload fixtures, opt-in canary stages 1-5 with user authorization per stage, tested Qwen<->Inkling switch and rollback, holdout run once.
+
+### F: Workload data (added by Amendment A1)
+| WP | Task | Status |
+|---|---|---|
+| F-1 | Characterize OmniRoute production workload from its telemetry/PostgreSQL (token distributions, arrivals, concurrency, context growth, structured and tool-call frequency, prefix reuse, prefill:decode, bursts, session lifetime, cancellations); aggregates only in the repo | READY (workflow launched) |
+| F-2 | Replay fixtures from those distributions; isolated replay of real requests with side-effect-free tools, data kept local | READY (workflow launched) |
+| F-3 | Canary deployment plan: OmniRoute opt-in routing, explicit service switch with lease, rollback test, stage criteria | after P6 |
 
 ### A: Cross-cutting
 | WP | Task | Status |
@@ -118,3 +134,4 @@ Decode glue fusion (patches-fuse), expert-tile tuning (patches-expert), W4A4 dec
 None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by patch 0022 and its parity passes.
 | 2026-11-29 | next | P3-1 survey: Basalt at the pin already batches Inkling (up to 64 slots) with prefix cache, parking and Prometheus. Reframed P3 as qualification of our KV patches under multiple sessions. |
 | 2026-11-29 | 14639eb+ | WS-E merged (patch index, metrics sidecar, KV-over-PCIe verdict). P0-1 kivi5 exact KLD pulled: INCONCLUSIVE vs 1.10 target, point estimate 1.024. |
+| 2026-11-29 | next | Amendment A1 applied: soak removed, canary stages, GPU-cost checklist, workload-data work package F. |
