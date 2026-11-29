@@ -37,7 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--engine-arg", action="append", default=[], help="extra engine word, repeatable")
     r.add_argument("--port", type=int, default=18080)
     r.add_argument("--budget-seconds", type=float, default=None, help="hard abort (smoke default 900)")
-    r.add_argument("--effort", default="low", help="reasoning_effort sent to the server")
+    r.add_argument("--effort", default="low", help="reasoning_effort sent to the server; 'default' omits the field")
+    r.add_argument("--temperature", default="0", help="temperature sent (default 0 = greedy); 'default' omits the field "
+                   "so the server's own sampling default applies")
     r.add_argument("--split", choices=("development", "regression", "qualification", "holdout"), default=None,
                    help="fixture split (iq/splits.py): the seed must lie in the split; code-edit uses the split's tasks")
     r.add_argument("--holdout-ledger", default=None, help="holdout ledger file (default results/holdout-ledger.json)")
@@ -53,6 +55,17 @@ def build_parser() -> argparse.ArgumentParser:
                    help="KLD estimator for G4 (default legacy = the old top-K one; exact and coarse need binary rows "
                         "from `kld-matrix`); all available estimators are printed during the transition")
 
+    cm = sub.add_parser("compare-models", help="compare two runs of different models (paired by task via semantic_key; "
+                        "no KLD, no G4); a decision aid")
+    cm.add_argument("ref_run")
+    cm.add_argument("other_run")
+    cm.add_argument("--floor", default=None, help="rerun of the reference model (noise floor; the verdict needs it)")
+    cm.add_argument("--out", default=None, help="write compare.json and compare.md here")
+    cm.add_argument("--allow-missing-key", action="store_true", help="pair runs that lack semantic_key by (test, item_id) only")
+    ss = sub.add_parser("speed-summary", help="per-test speed from stored timings, plus GPU power/memory from an nvidia-smi csv")
+    ss.add_argument("run_dir")
+    ss.add_argument("--gpu-csv", default=None, help="nvidia-smi --query-gpu=timestamp,power.draw,memory.used,"
+                    "utilization.gpu,clocks.sm --format=csv,noheader,nounits -lms 1000 log")
     m = sub.add_parser("kld-matrix", help="same-engine exact-KLD reference matrix (plan, run on the GPU, report)")
     m.add_argument("action", choices=("plan", "run", "report"))
     m.add_argument("--out", default="kld-truth")
@@ -173,6 +186,47 @@ def cmd_compare(a) -> int:
     return 0
 
 
+def cmd_compare_models(a) -> int:
+    import json
+    import os
+    from . import report
+    ra, rb = report.load_results(a.ref_run), report.load_results(a.other_run)
+    fl = report.load_results(a.floor) if a.floor else None
+    try:
+        c = report.compare(ra, rb, fl, cross_model=True, allow_missing_key=a.allow_missing_key)
+    except report.CompareError as e:
+        print(f"compare-models refused: {e}", file=sys.stderr)
+        return 2
+    md = report.compare_md(c)
+    print(md)
+    if a.out:
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "compare.json"), "w") as f:
+            json.dump(c, f, indent=1, default=str)
+        with open(os.path.join(a.out, "compare.md"), "w") as f:
+            f.write(md)
+    return 0
+def cmd_speed_summary(a) -> int:
+    import calendar
+    import os
+    import time
+    from . import gpusample, report
+    res = report.load_results(a.run_dir)
+    md = report.speed_md(res)
+    if a.gpu_csv:
+        t0 = t1 = None
+        started = (res.get("run") or {}).get("time_utc")
+        if started and res.get("seconds"):  # run start is recorded in UTC, the csv in local time
+            t0 = calendar.timegm(time.strptime(started, "%Y-%m-%dT%H:%M:%SZ"))
+            t1 = t0 + res["seconds"]
+        g = gpusample.summarize(a.gpu_csv, t0, t1)
+        md += ("\n## GPU samples (nvidia-smi, 1 s interval; window = run start to run start + seconds)\n\n"
+               + "\n".join(f"- {k}: {v}" for k, v in g.items()) + "\n")
+    print(md)
+    out = os.path.join(a.run_dir if os.path.isdir(a.run_dir) else os.path.dirname(a.run_dir), "speed-summary.md")
+    with open(out, "w") as f:
+        f.write(md)
+    return 0
 def cmd_kld_matrix(a) -> int:
     from . import kldmatrix
     if a.action == "run" and not (a.engine_bin and a.model):
@@ -189,6 +243,7 @@ def main(argv=None) -> int:
     if a.cmd == "selftest":
         from . import selftest
         return selftest.main(a.only)
-    return {"run": cmd_run, "compare": cmd_compare, "list": cmd_list, "power": cmd_power, "split-power": cmd_split_power,
+    return {"run": cmd_run, "compare": cmd_compare, "compare-models": cmd_compare_models,
+            "speed-summary": cmd_speed_summary, "list": cmd_list, "power": cmd_power, "split-power": cmd_split_power,
             "calibrate": cmd_calibrate,
                                   "kld-matrix": cmd_kld_matrix}[a.cmd](a)

@@ -22,10 +22,13 @@ class ChatClient:
         self.timeout = timeout
 
     def chat(self, messages, *, seed: int, max_tokens: int, effort: str | None = None, tools=None,
-             temperature: float = 0, model: str | None = None) -> dict:
+             temperature: float | None = 0, model: str | None = None) -> dict:
         """One chat completion. Returns {ok, capacity_refused, content, tool_calls, finish_reason, prompt_tokens,
-        completion_tokens, seconds, error}. Never raises for HTTP errors."""
-        body = {"messages": messages, "temperature": temperature, "seed": seed, "max_tokens": max_tokens}
+        completion_tokens, seconds, error, usage, timings}. Never raises for HTTP errors. temperature=None omits the
+        field (the server's own default applies); effort=None omits reasoning_effort."""
+        body = {"messages": messages, "seed": seed, "max_tokens": max_tokens}
+        if temperature is not None:
+            body["temperature"] = temperature
         if model:
             body["model"] = model
         if effort:
@@ -36,7 +39,8 @@ class ChatClient:
                                      headers={"Content-Type": "application/json"}, method="POST")
         t0 = time.time()
         out = {"ok": False, "capacity_refused": False, "content": None, "tool_calls": None, "finish_reason": None,
-               "prompt_tokens": None, "completion_tokens": None, "seconds": 0.0, "error": None}
+               "prompt_tokens": None, "completion_tokens": None, "seconds": 0.0, "error": None, "usage": None,
+               "timings": None}
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 data = json.loads(r.read().decode("utf-8"))
@@ -57,6 +61,8 @@ class ChatClient:
             out.update(ok=True, content=msg.get("content"), tool_calls=msg.get("tool_calls"),
                        finish_reason=ch.get("finish_reason"))
             u = data.get("usage") or {}
+            out["usage"] = data.get("usage")
+            out["timings"] = data.get("timings")
             out["prompt_tokens"] = u.get("prompt_tokens")
             out["completion_tokens"] = u.get("completion_tokens")
         except (KeyError, IndexError, TypeError) as e:

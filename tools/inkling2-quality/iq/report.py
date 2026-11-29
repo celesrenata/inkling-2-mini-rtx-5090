@@ -45,7 +45,8 @@ def truncated(item: dict) -> bool:
     return item.get("finish_reason") == "length"
 def add_item(res: dict, *, test: str, ctx: int, item_id: str, cluster: str, prompt_hash: str, score: float,
              metrics: dict | None = None, answer: str | None = None, finish_reason: str | None = None,
-             completion_tokens: int | None = None) -> None:
+             completion_tokens: int | None = None, semantic_key: str | None = None, prompt_tokens: int | None = None,
+             seconds: float | None = None, timings: dict | None = None) -> None:
     it = {"test": test, "ctx": ctx, "item_id": item_id, "cluster": cluster, "prompt_hash": prompt_hash,
           "score": float(score)}
     if answer is not None:
@@ -55,6 +56,10 @@ def add_item(res: dict, *, test: str, ctx: int, item_id: str, cluster: str, prom
     it["completion_tokens"] = completion_tokens
     if metrics:
         it["metrics"] = metrics
+    for k, v in (("semantic_key", semantic_key), ("prompt_tokens", prompt_tokens), ("seconds", seconds),
+                 ("timings", timings)):
+        if v is not None:  # optional fields keep results.json of older runs and default runs unchanged
+            it[k] = v
     res["items"].append(it)
 
 
@@ -154,11 +159,13 @@ def _refused_keys(res: dict) -> set:
     return {(r["test"], r["item_id"]) for r in res["capacity_refused"]}
 
 
-def paired_items(a: dict, b: dict) -> tuple[list, list]:
+def paired_items(a: dict, b: dict, cross_model: bool = False, allow_missing_key: bool = False) -> tuple[list, list]:
     """Pair items of a and b by (test, item_id); refuse on seed/max-context mismatch or differing prompt hashes.
-    Items refused by either build are excluded and listed."""
+    Items refused by either build are excluded and listed. cross_model: two models tokenize differently, so
+    max_context and prompt_hash may differ; seed and profile must match and every pair must carry equal
+    semantic_key values (a missing key is refused unless allow_missing_key)."""
     ra, rb = a["run"], b["run"]
-    for k in ("seed", "max_context"):
+    for k in (("seed", "profile") if cross_model else ("seed", "max_context")):
         if ra.get(k) != rb.get(k):
             raise CompareError(f"{k} differs: {ra.get(k)!r} vs {rb.get(k)!r}")
     ia, ib = _index(a), _index(b)
@@ -167,7 +174,15 @@ def paired_items(a: dict, b: dict) -> tuple[list, list]:
     for key in sorted(set(ia) & set(ib)):
         if key in skip:
             continue
-        if ia[key]["prompt_hash"] != ib[key]["prompt_hash"]:
+        if cross_model:
+            ka, kb = ia[key].get("semantic_key"), ib[key].get("semantic_key")
+            if ka is None or kb is None:
+                if not allow_missing_key:
+                    raise CompareError(f"semantic_key missing for {key}; pairing is unchecked "
+                                       "(rerun with the current harness, or pass --allow-missing-key)")
+            elif ka != kb:
+                raise CompareError(f"semantic_key differs for {key}: not the same task")
+        elif ia[key]["prompt_hash"] != ib[key]["prompt_hash"]:
             raise CompareError(f"prompt hash differs for {key}")
         pairs.append((ia[key], ib[key]))
     only = (set(ia) ^ set(ib)) - skip
@@ -262,16 +277,39 @@ def _gate_a(by_test: dict) -> dict:
     r = _boot_trip(trip)
     r["gate"] = tri_state(r["lower"], r["upper"], ADH_MARGIN_PP, "loss")
     return r
-def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
+CROSS_MODEL_BANNER = ("model comparison: decision aid, margins inherited from the KV gates "
+                      "(OPEN: user confirms); no KLD or top-1 across models, G4 not evaluated")
+def _label(run: dict, default) -> str:
+    return run.get("label") or run.get("kv") or default
+def _prompt_token_ratio(pairs: list) -> dict:
+    """Per context, median of b/a prompt_tokens over prompts (one value per cluster) present in both runs."""
+    seen, by_ctx = set(), defaultdict(list)
+    for x, y in pairs:
+        pa, pb = x.get("prompt_tokens"), y.get("prompt_tokens")
+        if pa and pb and x["cluster"] not in seen:
+            seen.add(x["cluster"])
+            by_ctx[x["ctx"]].append(pb / pa)
+    return {c: {"n": len(v), "median_b_over_a": sorted(v)[len(v) // 2] if len(v) % 2 else
+                (sorted(v)[len(v) // 2 - 1] + sorted(v)[len(v) // 2]) / 2} for c, v in sorted(by_ctx.items())}
+def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None, cross_model: bool = False,
+            allow_missing_key: bool = False) -> dict:
     """a = fp8 reference run, b = nvfp4 run, floor = optional fp8 rerun (noise floor). `kld_fn(ctx, a_entry,
-    b_entry)` returns {"mean_kld","top1"} for a context; without it G4 reads b['kld'][ctx]['vs_ref'] if present."""
+    b_entry)` returns {"mean_kld","top1"} for a context; without it G4 reads b['kld'][ctx]['vs_ref'] if present.
+    cross_model: a and b are different models (labels from run.label); pairs by semantic_key, G4 is skipped and any
+    kld entry is refused."""
     smoke = a["run"].get("profile") == "smoke" or b["run"].get("profile") == "smoke"
-    pairs, refused = paired_items(a, b)
+    if cross_model and (a.get("kld") or b.get("kld")):
+        raise CompareError("kld entries present: KLD and top-1 are never compared across models")
+    pairs, refused = paired_items(a, b, cross_model, allow_missing_key)
     by_test = defaultdict(list)
     for x, y in pairs:
         by_test[x["test"]].append((x, y))
     out: dict = {"profile": "smoke" if smoke else "full", "capacity_refused": [list(k) for k in refused],
-                 "a_kv": a["run"].get("kv"), "b_kv": b["run"].get("kv"), "tests": {}, "gates": {}}
+                 "a_kv": _label(a["run"], "a") if cross_model else a["run"].get("kv"),
+                 "b_kv": _label(b["run"], "b") if cross_model else b["run"].get("kv"), "tests": {}, "gates": {}}
+    if cross_model:
+        out["cross_model"] = CROSS_MODEL_BANNER
+        out["prompt_tokens_ratio"] = _prompt_token_ratio(pairs)
 
     pool = [p for t in MANDATORY_ACC for p in by_test.get(t, [])]
     g1 = _boot(pool)
@@ -334,7 +372,7 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
     out["gates"]["G3"] = g3
 
     g4 = {"gate": "n/a", "contexts": {}}
-    ctxs = sorted(int(c) for c in (b.get("kld") or {}) if G4_CTX_RANGE[0] <= int(c) <= G4_CTX_RANGE[1])
+    ctxs = sorted(int(c) for c in (b.get("kld") or {}) if not cross_model and G4_CTX_RANGE[0] <= int(c) <= G4_CTX_RANGE[1])
     if ctxs:
         ok = True
         for c in ctxs:
@@ -396,6 +434,12 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
 
 def compare_md(c: dict) -> str:
     L = [f"# compare {c['a_kv']} (reference) vs {c['b_kv']}: {c['verdict']}", ""]
+    if c.get("cross_model"):
+        L += [c["cross_model"], ""]
+        for ctx, r in c.get("prompt_tokens_ratio", {}).items():
+            L.append(f"prompt_tokens ratio {c['b_kv']}/{c['a_kv']} at {int(ctx) // 1024}K: median "
+                     f"{r['median_b_over_a']:.3f} over {r['n']} prompts")
+        L.append("")
     g1 = c["gates"]["G1"]
     L.append(f"G1 composite: n={g1['n_items']} delta {g1['delta_pp']:+.2f} pp, lower bound {g1['lower']:+.2f} "
              f"(need >= -{G1_MARGIN_PP}) {g1['gate']}")
@@ -465,5 +509,31 @@ def compare_md(c: dict) -> str:
              f"noise floor reported: {v['noise_floor_reported']}")
     if c["capacity_refused"]:
         L.append(f"capacity_refused (excluded): {len(c['capacity_refused'])}")
+    L.append("")
+    return "\n".join(L)
+
+# ---------------------------------------------------------------- speed
+def _median(v: list) -> float | None:
+    v = sorted(v)
+    if not v:
+        return None
+    return v[len(v) // 2] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) / 2
+def speed_md(res: dict) -> str:
+    """Per (test, ctx): median prompt and generation speed from the stored `timings` (llama.cpp-style keys
+    prompt_per_second / predicted_per_second) and median request seconds. Items without timings are counted only."""
+    groups = defaultdict(list)
+    for i in res["items"]:
+        groups[(i["test"], i["ctx"])].append(i)
+    f = lambda x, d=1: "n/a" if x is None else f"{x:.{d}f}"
+    L = ["# speed summary (from stored per-request timings; one value per request, needle replies counted per item)", "",
+         "| test | ctx | items | with timings | median prompt tok/s | median decode tok/s | median seconds | median prompt tokens |",
+         "|---|---|---|---|---|---|---|---|"]
+    for (t, ctx), its in sorted(groups.items()):
+        tm = [i["timings"] for i in its if i.get("timings")]
+        L.append(f"| {t} | {ctx // 1024}K | {len(its)} | {len(tm)} | "
+                 f"{f(_median([x['prompt_per_second'] for x in tm if x.get('prompt_per_second') is not None]))} | "
+                 f"{f(_median([x['predicted_per_second'] for x in tm if x.get('predicted_per_second') is not None]))} | "
+                 f"{f(_median([i['seconds'] for i in its if i.get('seconds') is not None]))} | "
+                 f"{f(_median([i['prompt_tokens'] for i in its if i.get('prompt_tokens') is not None]), 0)} |")
     L.append("")
     return "\n".join(L)
