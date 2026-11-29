@@ -150,3 +150,18 @@ Printed verdict: **FAIL**, on bounds.
 | G4 | 0.00623 / 0.00797 / 0.00528 / 0.00956; top-1 98.6 to 99.1%: pass |
 
 Compared with the legacy writer (G1 -1.49 pp, bound -7.83; G4 fail at 256K), `f6` moves every number the right way and passes G4. Excluding truncated replies, needle and crossfile are identical to fp8 (99.0% and 98.2%). The remaining FAIL is the width of the bound on 404 items, not a measured loss.
+
+## full2 runs, 2026-11-28 (`results/2026-11-28-quality-full2/`)
+Profile `full2` (339 gated items, 19 independent needle prompts with 3 needles each, needle/crossfile cap 12,288 tokens, toolcall v2 with semantic argument checks, codeedit 30), seed 1234, `--max-context 275456`, build `basalt-k8v4` (and `basalt-prefill` for the prefill pair), `BASALT_NVFP4_READER=d1`. fp8 rerun noise floor: identical. About 44 min per run.
+
+| Comparison | Verdict | G1 composite | Failing gates | Notes |
+|---|---|---|---|---|
+| NVFP4 `f6` vs fp8 | **PASS** | -1.47 pp, bound -4.28 | none | crossfile -5.0 pp (9 worse / 3 better), bound exactly -10.0 |
+| k8v4 vs fp8 | FAIL | -2.06 pp, bound -5.31 | G1 by 0.31 pp; toolcall -8.33 pp (6 worse / 1 better, p 0.06); needle on width | KLD gates pass, best G4 of all |
+| FP8 prompt attention vs f16 (nvfp4 KV) | FAIL | +0.29 pp, bound -2.39 | toolcall -5.0 pp (7 worse / 4 better) | needle +5.3 pp |
+
+Truncation dropped as designed: needle finish=length 6 / 3 / 0 replies (fp8 / k8v4 / nvfp4), was 16 per format in `full`.
+
+Reading:
+- Toolcall v2 is the new weak spot and the noisiest test: fp8 itself scores only 85%, and every comparison has 6 to 11 discordant toolcall items out of 60. k8v4 has the best logit metrics yet the worst toolcall score, and NVFP4 the reverse. With exact KL showing k8v4 ≈ fp8, the k8v4 toolcall loss is more likely noise on a 60-item test with a low ceiling than a real effect, but this is not established. Toolcall needs more items before any format decision rests on it.
+- NVFP4 `f6` is the first compressed format to pass every pre-registered gate.

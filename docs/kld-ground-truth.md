@@ -71,3 +71,23 @@ Not in it: patches 0007 to 0009 (readers d2, d3, X1), `patches-prefill/0201` (FP
 - Three streams per depth: the bootstrap interval is coarse (section 5). More seeds (`--seeds 1,2,3,4,5,6`) cost 2.4 GiB x formats per depth and about 20 s to 160 s of engine time per extra stream and format.
 - Determinism (fp16 vs fp16b, and an fp8 rerun if wanted) is a precondition, not an assumption: any nonzero value there is the noise floor for everything else.
 - `legacy` on binary rows uses the engine's float32 row; the text path rounds to 6 decimals, so the two legacy values can differ in the 7th place.
+
+## GPU result, 2026-11-28 (`results/2026-11-28-kld-truth/report.md`)
+Build `basalt-k8v4`, `BASALT_NVFP4_READER=d1`, official pack. Exact full-vocabulary KL, 3 streams x 3,072 rows per depth, 95% two-stage bootstrap. fp16 vs fp16 rerun: exactly 0 at every depth (deterministic). Pool at `--max-context 1048576`: fp16 288,768, fp8 524,288, k8v4 616,038, nvfp4 747,110 positions.
+
+Exact KL(P16 || P) (mean over streams):
+
+| Depth | fp8 | k8v4 | nvfp4 f6 | nvfp4 f6+r0 | nvfp4 legacy |
+|---:|---:|---:|---:|---:|---:|
+| 32K | 0.00636 | 0.00557 | 0.00693 | 0.00729 | 0.00766 |
+| 64K | 0.00576 | 0.00543 | 0.00781 | 0.00698 | 0.00889 |
+| 128K | 0.00526 | 0.00522 | 0.00597 | 0.00612 | 0.00705 |
+| 256K | 0.00593 | 0.00616 | 0.00796 | 0.00650 | 0.00733 |
+
+Ratio to fp8 (target <= 1.10, upper 95% bound in brackets): k8v4 0.88 [1.03] / 0.94 [1.11] / 0.99 [1.11] / 1.04 [1.15]; nvfp4 f6 1.09 / 1.36 / 1.13 / 1.34; f6+r0 1.15 / 1.21 / 1.16 / 1.10; legacy 1.21 / 1.54 / 1.34 / 1.24.
+
+Findings:
+1. **FP8 KV itself costs as much as the compressed formats do relative to it.** KL(fp16 || fp8) is 0.0053 to 0.0064, about the same size as KL(fp8 || nvfp4). Most of the earlier "NVFP4 vs FP8 gap" is two errors of the same order, not FP8 being near-lossless.
+2. k8v4 matches fp8 (point estimate at or below 1.04 at every depth; upper bound meets 1.10 at 32K only).
+3. NVFP4 is 1.1 to 1.5x fp8. The `f6` writer helps at 32K and 128K, `f6+r0` at 256K; no single writer wins everywhere.
+4. The old top-256 estimator and the exact KL agree within about 2% (legacy vs exact columns in the report), so earlier harness KLDs were not materially wrong.

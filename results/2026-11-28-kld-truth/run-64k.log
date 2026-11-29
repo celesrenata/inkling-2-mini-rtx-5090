@@ -1,0 +1,66 @@
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | fp16 | fp16 | 3 | 238 | 6.9 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 65536 | fp16b | fp16 | 1 | 199 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 65536 | fp8 | fp8 | 3 | 238 | 6.9 | fits: pool 524288 positions (measured) |
+| 65536 | nvfp4-legacy | nvfp4 | 3 | 238 | 6.9 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6 | nvfp4 | 3 | 238 | 6.9 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6r0 | nvfp4 | 3 | 238 | 6.9 | fits: pool 747110 positions (measured) |
+| 65536 | k8v4 | k8v4 | 3 | 238 | 6.9 | fits: pool 616038 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.5 h. Compare CPU time (estimate): 0.3 h for 10 pair-depths. Disk: peak 21 GiB with --cleanup, 44 GiB without.
+[65536 fp16] seed 1: ok in 26.9 s
+[65536 fp16] seed 2: ok in 26.0 s
+[65536 fp16] seed 3: ok in 26.0 s
+[65536 fp16b] seed 1: ok in 26.5 s
+[65536 fp16 vs fp16b] seed 1: exact 0.000000 (31.4 s)
+[65536 fp16b] cleanup: freed 2.3 GiB
+[65536 fp8] seed 1: ok in 24.0 s
+[65536 fp8] seed 2: ok in 24.0 s
+[65536 fp8] seed 3: ok in 24.7 s
+[65536 fp16 vs fp8] seed 1: exact 0.005349 (35.0 s)
+[65536 fp16 vs fp8] seed 2: exact 0.005097 (29.2 s)
+[65536 fp16 vs fp8] seed 3: exact 0.006842 (29.3 s)
+[65536 nvfp4-legacy] seed 1: ok in 23.7 s
+[65536 nvfp4-legacy] seed 2: ok in 24.5 s
+[65536 nvfp4-legacy] seed 3: ok in 25.5 s
+[65536 fp16 vs nvfp4-legacy] seed 1: exact 0.007074 (29.5 s)
+[65536 fp16 vs nvfp4-legacy] seed 2: exact 0.007714 (29.5 s)
+[65536 fp16 vs nvfp4-legacy] seed 3: exact 0.011891 (30.5 s)
+[65536 fp8 vs nvfp4-legacy] seed 1: exact 0.006511 (31.9 s)
+[65536 fp8 vs nvfp4-legacy] seed 2: exact 0.006123 (29.6 s)
+[65536 fp8 vs nvfp4-legacy] seed 3: exact 0.010991 (31.4 s)
+[65536 nvfp4-legacy] cleanup: freed 6.9 GiB
+[65536 nvfp4-f6] seed 1: ok in 25.1 s
+[65536 nvfp4-f6] seed 2: ok in 24.2 s
+[65536 nvfp4-f6] seed 3: ok in 23.5 s
+[65536 fp16 vs nvfp4-f6] seed 1: exact 0.006125 (30.4 s)
+[65536 fp16 vs nvfp4-f6] seed 2: exact 0.007279 (33.0 s)
+[65536 fp16 vs nvfp4-f6] seed 3: exact 0.010018 (36.5 s)
+[65536 fp8 vs nvfp4-f6] seed 1: exact 0.006928 (29.7 s)
+[65536 fp8 vs nvfp4-f6] seed 2: exact 0.005723 (30.2 s)
+[65536 fp8 vs nvfp4-f6] seed 3: exact 0.009189 (33.3 s)
+[65536 nvfp4-f6] cleanup: freed 6.9 GiB
+[65536 nvfp4-f6r0] seed 1: ok in 23.6 s
+[65536 nvfp4-f6r0] seed 2: ok in 23.6 s
+[65536 nvfp4-f6r0] seed 3: ok in 23.7 s
+[65536 fp16 vs nvfp4-f6r0] seed 1: exact 0.006104 (34.3 s)
+[65536 fp16 vs nvfp4-f6r0] seed 2: exact 0.005866 (29.3 s)
+[65536 fp16 vs nvfp4-f6r0] seed 3: exact 0.008956 (30.2 s)
+[65536 fp8 vs nvfp4-f6r0] seed 1: exact 0.005964 (30.6 s)
+[65536 fp8 vs nvfp4-f6r0] seed 2: exact 0.005860 (30.5 s)
+[65536 fp8 vs nvfp4-f6r0] seed 3: exact 0.008959 (29.8 s)
+[65536 nvfp4-f6r0] cleanup: freed 6.9 GiB
+[65536 k8v4] seed 1: ok in 23.9 s
+[65536 k8v4] seed 2: ok in 24.3 s
+[65536 k8v4] seed 3: ok in 23.9 s
+[65536 fp16 vs k8v4] seed 1: exact 0.004108 (29.8 s)
+[65536 fp16 vs k8v4] seed 2: exact 0.004896 (29.7 s)
+[65536 fp16 vs k8v4] seed 3: exact 0.007284 (32.2 s)
+[65536 fp8 vs k8v4] seed 1: exact 0.004952 (37.3 s)
+[65536 fp8 vs k8v4] seed 2: exact 0.005620 (29.8 s)
+[65536 fp8 vs k8v4] seed 3: exact 0.008024 (31.4 s)
+[65536 k8v4] cleanup: freed 6.9 GiB
+[65536 fp16] cleanup: freed 6.9 GiB
+[65536 fp8] cleanup: freed 6.9 GiB
+run: matrix complete; next: `kld-matrix report`

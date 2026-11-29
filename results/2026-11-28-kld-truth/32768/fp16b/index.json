@@ -1,0 +1,30 @@
+{
+ "label": "fp16b",
+ "kv": "fp16",
+ "env": {},
+ "depth": 32768,
+ "max_context": 37888,
+ "status": "done",
+ "streams": {
+  "1": {
+   "ids_path": "/home/celes/inkling-evidence/kld-truth/run1/streams/ids-32768-1.json",
+   "first": 29695,
+   "ids_sha256": "eadd96d2b80ed7258d88638f550b17812de8497e19c318404a3a479eb7f722b0",
+   "n_tokens": 32768,
+   "seconds": 21.7,
+   "status": "ok",
+   "rows_bin": "/home/celes/inkling-evidence/kld-truth/run1/32768/fp16b/rows.bin",
+   "n_vocab": 200058,
+   "offset": 0,
+   "nbytes": 2458349568,
+   "n_rows": 3072,
+   "row_bytes": 800244
+  }
+ },
+ "pool": {
+  "mib": 10166.0,
+  "positions": 37888,
+  "slots": 1,
+  "slot_reach": 37888
+ }
+}
