@@ -50,6 +50,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("fp8_run")
     c.add_argument("nvfp4_run")
     c.add_argument("--floor", default=None, help="fp8 rerun (noise floor)")
+    c.add_argument("--common-tests", action="store_true", help="compare only the tests both runs contain (screening "
+                   "runs with --tests); the dropped tests are listed in the report")
     c.add_argument("--floor-cited", default=None, help="instead of a rerun: cite earlier evidence that the reference "
                    "is deterministic (e.g. a compare.json with 0 discordant items); recorded in the report")
     c.add_argument("--out", default=None, help="write compare.json and compare.md here")
@@ -167,13 +169,21 @@ def cmd_compare(a) -> int:
     from .tests import kld
     ra, rb = report.load_results(a.fp8_run), report.load_results(a.nvfp4_run)
     fl = report.load_results(a.floor) if a.floor else None
+    dropped: list = []
+    if a.common_tests:
+        common = {i["test"] for i in ra["items"]} & {i["test"] for i in rb["items"]}
+        dropped = sorted({i["test"] for i in ra["items"] + rb["items"]} - common)
+        for r in (ra, rb) + ((fl,) if fl else ()):
+            r["items"] = [i for i in r["items"] if i["test"] in common]
     seen: list = []
     try:
         c = report.compare(ra, rb, fl, kld_fn=kld.kld_fn_for(a.estimator, seen), floor_cited=a.floor_cited)
     except report.CompareError as e:
         print(f"compare refused: {e}", file=sys.stderr)
         return 2
-    md = report.compare_md(c)
+    if dropped:
+        c["tests_dropped_common_only"] = dropped
+    md = report.compare_md(c) + (f"\ncompared on common tests only; dropped: {', '.join(dropped)}\n" if dropped else "")
     print(md)
     if seen:
         print("\nKLD estimators per call (transition; G4 used --estimator " + a.estimator + "):")

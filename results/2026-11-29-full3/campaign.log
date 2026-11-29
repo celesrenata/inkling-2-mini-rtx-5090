@@ -6,3 +6,12 @@
 2026-11-29T02:24:32-08:00 nvfp4-f6: complete, skipped
 2026-11-29T02:24:32-08:00 nvfp4-f6: complete, skipped
 2026-11-29T02:24:44-08:00 kivi5i4: start
+2026-11-29T02:57:41-08:00 kivi5i4: exit 0, complete=yes
+2026-11-29T02:57:56-08:00 compare fp8 vs nvfp4-f6: exit 0
+2026-11-29T02:57:56-08:00 compare fp8 vs kivi5i4: exit 2
+2026-11-29T02:58:07-08:00 pre-f16: start
+2026-11-29T03:45:49-08:00 pre-f16: exit 0, complete=yes
+2026-11-29T03:46:01-08:00 pre-fp8: start
+2026-11-29T04:27:05-08:00 pre-fp8: exit 0, complete=yes
+2026-11-29T04:27:21-08:00 compare prefill: exit 0
+2026-11-29T04:27:21-08:00 campaign done
