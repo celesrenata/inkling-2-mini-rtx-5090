@@ -1,6 +1,7 @@
 """Fixture splits for the Phase II qualification protocol: seed ranges, the code-edit task partition and the
-holdout-once ledger. The splits are seed-disjoint and (code-edit) function-disjoint. They are NOT repository-disjoint:
-the vendored corpus and the code-edit pool use two repositories only (basalt, qwen)."""
+holdout-once ledger. The splits are seed-disjoint and (code-edit) function-disjoint. They are NOT repository-disjoint
+for the v1/v2 code-edit pool (basalt, qwen). The click variant (iq/codeedit_click.py, pallets/click 8.5.1) is a third
+repository, split by the same task-id bucket."""
 from __future__ import annotations
 import hashlib
 import json

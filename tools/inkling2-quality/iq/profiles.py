@@ -83,6 +83,12 @@ BUILD_OPTS["full3"] = {"needle": {"needles_per_prompt": 3}, "toolcall": {"varian
                        "codeedit": {"variant": "v2"}}
 MAX_TOKENS_OVERRIDE["full3"] = dict(MAX_TOKENS_OVERRIDE["full2"], toolcall=12288)  # 3 full2 toolcall replies hit 6,144
 MAX_CONTEXT_HEADROOM_BY_PROFILE["full3"] = 13312
+# ---- profile click1: the package-level code-edit tasks on the vendored pallets/click 8.5.1 (codeedit variant "click",
+# iq/codeedit_click.py), the third repository (D-6). 32K holds the tasks whose file fits (not core.py); 128K holds all.
+PROFILES["click1"] = {"contexts": [32 * K, 128 * K], "budget_seconds": None, "prompts": {"codeedit": 36}}
+ITEMS["click1"] = {"codeedit": {32 * K: 18, 128 * K: 18}}
+BUILD_OPTS["click1"] = {"codeedit": {"variant": "click"}}
+MAX_CONTEXT_HEADROOM_BY_PROFILE["click1"] = 13312
 # per-profile overrides of ANSWER_TOKENS_BY_TEST (estimate input only). toolcall: the largest per-format mean over the
 # 60 items of the five full2 runs (k8v4 1,038, f6 1,033; 32K means 601-822, 128K means 576-1,403), rounded up.
 ANSWER_TOKENS_BY_PROFILE = {"full3": {"toolcall": 1050}}
