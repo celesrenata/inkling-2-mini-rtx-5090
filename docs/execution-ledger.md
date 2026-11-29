@@ -116,8 +116,8 @@ Fault-injection, cancellation, disconnect, eviction, park/restore, restart and c
 ### F: Workload data (added by Amendment A1)
 | WP | Task | Status |
 |---|---|---|
-| F-1 | Characterize OmniRoute production workload from its telemetry/PostgreSQL (token distributions, arrivals, concurrency, context growth, structured and tool-call frequency, prefix reuse, prefill:decode, bursts, session lifetime, cancellations); aggregates only in the repo | READY (workflow launched) |
-| F-2 | Replay fixtures from those distributions; isolated replay of real requests with side-effect-free tools, data kept local | READY (workflow launched) |
+| F-1 | Workload characterization from OmniRoute PostgreSQL (7 days, 18,618 Qwen requests, aggregates only) | **DONE** (`docs/ws-f-workload.md`, `results/2026-11-29-workload/`, `tools/inkling2-workload`). Findings: input p50 57K / p99 119K / max 174K, only 10 requests (0.05%) above 128K; output p50 516, mean 1.9K; in-flight requests p99 4 (max 13), distinct conversations p99 3 (max 4-5), 10-way parallel fan-out in 28 clusters; arrivals clustered (CV 9.5); prefix: observed cache-read 62.2% of prompt tokens on Qwen, 92% potential within a session; 90% of requests offer ~71 tools, 99% of replies contain a tool call, stream 92%, `reasoning_effort=high` on 71% of parseable bodies, `max_tokens` 32K when set, no `response_format` use; cancellations 0.03%, 502s 0.5%. Limits: one operator, about 4 busy days. |
+| F-2 | Replay fixtures | spec generator and sanitized replay exporter done (selftest 10 pass); replay driver with LAN-only guard READY (CPU), depends on `tools/inkling2-load` (merged) |
 | F-3 | Canary deployment plan: OmniRoute opt-in routing, explicit service switch with lease, rollback test, stage criteria | after P6 |
 
 ### A: Cross-cutting
@@ -142,3 +142,11 @@ None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by pa
 | 2026-11-29 | d1dd17a | WS-C merged (OmniRoute/Menagerie surveys, agentic harness skeleton, Nix module fixes). WS-A planner: deployed Qwen is fork main 8489ecb, not 0594e77c. |
 | 2026-11-29 | a7e0a53 | WS-D merged: P7-3 closed, no NVFP4-key variant within 3.8x of kivi5. |
 | 2026-11-29 | 5e6bd73 | WS-B merged: Basalt batching survey, KV multi-session audit (isolation not demonstrated), load generator, GPU plans B0-B6. |
+
+## 6. Evidence-driven priority adjustments (from F-1, 2026-11-29)
+- The 1M-context goal stays the mission's stated target, but real use is 46K-69K typical and 119K at p99. Capacity work should first guarantee ≥ 4 concurrent sessions at ≥ 128K each plus burst of 10 requests, then pursue 1M.
+- Qualification concurrency level: 4 sessions (above the observed p99 of 3), burst 10 requests. 8 and 32 agents remain stress cases, not typical load.
+- Prefix retention across turns (92% of prompt tokens repeat within a session) matters more than raw prefill speed: gap G3 (cross-agent prefix reuse not live) and the conversation cache settings are now first-order for P3 and canary.
+- P1-3 evidence: real clients send stream=true, `reasoning_effort=high` (71%), tool_choice=auto with ~71 tools, parallel_tool_calls, max_tokens 32K. The Qwen vs Inkling protocol must mirror these, including a high-effort setting, not "low". Open: confirm Basalt honors `reasoning_effort` and `stream_options.include_usage`.
+- Canary stage 3 should be sized at ≤ 3 concurrent conversations.
+| 2026-11-29 | 1274e2f | WS-F merged: production workload characterization. Priorities adjusted (section 6). |
