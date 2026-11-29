@@ -33,8 +33,8 @@ serve() {  # tag, extra engine words
 }
 stop() { kill $SRV 2>/dev/null; wait $SRV 2>/dev/null; SRV=; sleep 5; }
 load() {  # tag mix
-  timeout 1500 $PY $LOAD run --endpoint http://127.0.0.1:$PORT --model inkling --cells 8x64Ki --mix $2 --turns 4 --canary \
-    --shared-prefix-chars 60000 --seed 7 --temperature 0 --keep-text --gpu off --out $OUT/$1 --run-id $1 > $OUT/$1.txt 2>&1
+  timeout 1500 $PY $LOAD run --endpoint http://127.0.0.1:$PORT --model inkling --cells 8x64Ki --mix $2 --turns 4 --canary --calibrate \
+    --shared-prefix-chars 60000 --seed 7 --temperature 0 --max-tokens 1024 --extra-body '{"reasoning_effort":"none"}' --keep-text --gpu off --out $OUT/$1 --run-id $1 > $OUT/$1.txt 2>&1
   local rc=$?
   local s; s=$(find $OUT/$1 -name summary.json | head -1)
   $PY - "$s" "$1" <<'EOF' | tee -a $LOG

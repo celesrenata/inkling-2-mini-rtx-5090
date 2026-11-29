@@ -1,0 +1,6 @@
+1 slots: 512 tokens in 1.61 s = 317.2 tok/s together, 0 experts in RAM; slot 0 conv DIFFERS
+2 slots: 1024 tokens in 2.65 s = 386.4 tok/s together, 0 experts in RAM; slot 0 conv DIFFERS, slot 1 struct DIFFERS
+4 slots: 2048 tokens in 3.90 s = 525.8 tok/s together, 0 experts in RAM; slot 0 conv DIFFERS, slot 1 struct DIFFERS, slot 2 prose DIFFERS, slot 3 conv DIFFERS
+8 slots: 4096 tokens in 6.44 s = 636.2 tok/s together, 0 experts in RAM; slot 0 conv DIFFERS, slot 1 struct DIFFERS, slot 2 prose DIFFERS, slot 3 conv DIFFERS, slot 4 struct DIFFERS, slot 5 prose DIFFERS, slot 6 conv DIFFERS, slot 7 struct DIFFERS
+BATCH DIFFERS
+exit=1

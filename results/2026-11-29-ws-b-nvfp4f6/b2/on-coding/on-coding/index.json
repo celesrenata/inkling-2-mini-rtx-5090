@@ -1,0 +1,11 @@
+[
+ {
+  "cell": "8x64Ki",
+  "mix": "homog:coding",
+  "dir": "8x64Ki__homog-coding",
+  "ok": 32,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 56.561845559934554
+ }
+]
