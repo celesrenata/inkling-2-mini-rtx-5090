@@ -415,7 +415,7 @@ def build_report(out):
     L += ["Authorized rows: %s" % (auth or "none"), "Accuracy-positive but not authorized: %s" % (accpos or "none"), "",
           "kivi5 (g128b5a|r0, fp16 open group) held-out: agg KL %s, median K-only output error %s, median output error with V f6 %s; visits 4-7 agg KL %s." % (g(mk[0]), g(mk[1]), g(mk[2]), g(mk47[0])), "",
           "Harness sanity (all 64 queries, median KL against the earlier sweep, tolerance 10 %): " + "; ".join("%s %s vs %s (%.1f %%)" % (a_, g(b_), g(c_), 100 * d_) for a_, b_, c_, d_ in sanity), "",
-          "## Held-out table (33 queries x 24 heads x 8 visits; KL ratio and bootstrap 95 % interval are against kivi5, 1,000 paired resamples of the held-out queries, seed 0)", "",
+          "## Held-out table (%d queries x 24 heads x %d visits; KL ratio and bootstrap 95 %% interval are against kivi5, 1,000 paired resamples of the held-out queries, seed 0)" % (ho.sum(), len(visits)), "",
           "| row | KL agg | KL / kivi5 [95 % boot] | K-only out err med (ratio) | out err with V f6 | out p95 K-only | MAE | worst visit KL ratio | KL ratio v4-7 | B/pos | fixed B | reader class | SM120 | mem | acc | out | visit | reader | verdict |",
           "|" + "---|" * 19]
     for r in sorted(table, key=lambda r: r["kl"]):
@@ -442,6 +442,10 @@ def build_report(out):
     L += ["", "## Calibration-half KL (labelled calibration, not a result)", "", "| row | agg KL calibration queries |", "|---|---|"]
     for rid in ids:
         L.append("| `%s` | %s |" % (rid, g(float(np.mean([per[v][rid]["kl"][cal].mean() for v in visits])))))
+    L += ["", "## Median KL over all queries (informational, added after the first result was seen: comparable with `docs/kv-format-sweep.md`; includes calibration queries, so in-sample for fitted rows)", "",
+          "| row | median KL | median K-only output error |", "|---|---|---|"]
+    for rid in ids:
+        L.append("| `%s` | %s | %s |" % (rid, g(float(np.median(arr[rid]["kl"]))), g(float(np.median(arr[rid]["relk"])))))
     with open(os.path.join(out, "report.md"), "w") as f:
         f.write("\n".join(L) + "\n")
     with open(os.path.join(out, "table.csv"), "w") as f:

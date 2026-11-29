@@ -94,5 +94,64 @@ The per-variant tables report, for every row of the registered list: agg KL and 
 `bash tools/nvfp4-accuracy/run_key_study.sh DUMP_DIR` (runs the self-test, then the study, one process per visit, writes `results/<date>-nvfp4-key-study/`).
 Self-test only: `uv run --with numpy python tools/nvfp4-accuracy/key_study.py --selftest`.
 
+## Results
+All numbers below are **measured**: produced by `tools/nvfp4-accuracy/key_study.py` on the real patch-0010 dump (`dump32k`, whole dump, 8 visits, one 32K prompt), CPU only, copied read-only from esnixi with `scp` to a temp dir. Source files: `results/2026-11-28-nvfp4-key-study/` (`report.md` full tables, `table.csv`, `decision.json`, `raw/visit*.npz`, `run.log`, `selftest.log`). Reproduction: `bash tools/nvfp4-accuracy/run_key_study.sh <dump dir>` (selftest 30 checks passed, then the run took about 4 min wall clock with 8 processes, far inside the 2 h box).
+
+**Decision: CLOSE. No variant meets the accuracy rule; no CUDA implementation is authorized.**
+
+Harness check (all 63 queries, medians): `legacy|r128` KL 3.841e-02 against 3.840e-02 in the earlier sweep, `kivi5` (`g128b5a|r0`) 2.503e-03 against 2.500e-03, `fp8` 2.647e-03 against 2.647e-03. The harness reproduces the earlier numbers.
+
+Held-out (queries at position >= 16,384: 32 queries x 24 heads x 8 visits; statistics fitted on keys and queries below 16,384 of the same visit), against kivi5 (agg KL 3.093e-03, K-only output error median 1.151e-02, V f6 output error 3.111e-02):
+| row | held-out agg KL | KL / kivi5 | K-only out err / kivi5 | B/pos | reader class | SM120 |
+|---|---|---|---|---|---|---|
+| `kivi5|r0` | 3.093e-03 | 1.00 | 1.00 | 10496 | 9 (sealed-group reader) | n/a (5-bit codes) |
+| `fp8|r0` | 3.665e-03 | 1.18 | 1.24 | 13312 | 0 | not E2M1 |
+| `legacy|r128` (shipped) | 5.331e-02 | 17.23 | 4.79 | 10240 | 0 | native |
+| `f6|r128` | 4.229e-02 | 13.67 | 4.24 | 10240 | 0 | native |
+| `f6|r0` | 3.461e-02 | 11.19 | 3.93 | 10240 | 0 | native |
+| `f6|r0:ctr` (A1) | 2.623e-02 | 8.48 | 3.37 | 10240 | 0 | native |
+| `f6|r0:aff05` (A2) | 2.173e-02 | 7.02 | 3.05 | 10240 | 0 | native |
+| `f6|r0:aff10` (A3) | 2.274e-02 | 7.35 | 3.12 | 10240 | 0 | native |
+| `f6|r0:boff` (B1) | 3.342e-02 | 10.80 | 3.78 | 10240 | 3 | partial |
+| `f6|r0:rowaff` (B2) | 2.661e-02 | 8.60 | 3.33 | 10240 | 2 | native |
+| `f6|r0:gain` (B3) | 2.595e-02 | 8.39 | 3.29 | 10240 | 1 | native |
+| `f6|r0:qw` (C1) | 2.649e-02 | 8.56 | 3.42 | 10240 | 0 | native |
+| `f6|r0:qw+gainq` (C2) | 2.273e-02 | 7.35 | 3.11 | 10240 | 1 | native |
+| `f6|r0:aff05+qw+gainq` (D1) | 1.364e-02 | 4.41 | 2.37 | 10240 | 1 | native |
+| `f6|r0:aff10+qw+gainq` (D2, best variant) | 1.329e-02 | 4.30 | 2.34 | 10240 | 1 | native |
+| `f6|r0:aff05+boff` (D3) | 2.040e-02 | 6.59 | 2.95 | 10240 | 3 | partial |
+| `f6|r0:ctr+sink` (E1) | 2.630e-02 | 8.50 | 3.37 | 10240 | 0 | native |
+| `f6|r0:aff05+qw+gainq+sink` (E2) | 1.362e-02 | 4.40 | 2.34 | 10240 | 1 | native |
+| `f6|r0:ctr-nocomp` (N1, negative control) | 1.207e-01 | 39.01 | 3.69 | 10240 | 0 | native |
+| `alloc5(f6|r0:aff10+qw+gainq)` (F1) | 1.211e-02 | 3.92 | 2.18 | 10480 | 1 + second row type | partial |
+| `alloc-visit1(...)` (F2, ineligible: 10,624 B) | 1.187e-02 | 3.84 | 2.15 | 10624 | 1 + second row type | partial |
+The `|r128` rows of every variant are in `report.md`; none is better than its `|r0` counterpart (best `f6|r128:aff05+qw+gainq`, KL ratio 7.37). Bootstrap 95 % interval of the KL ratio for the best variant (D2): 4.06 to 4.56; for F1: 3.71 to 4.15. Every other column (output error with V f6, p95, MAE, per-visit KL, worst-visit ratio, K NMSE on all keys and on held-out keys, criterion flags) is in `report.md`.
+
+Answers per question:
+1. **Per-channel affine smoothing (A2, A3):** cuts held-out KL by 37 % (A2) against `f6|r0`, and 8.5x of kivi5 becomes 7.0x. Its static table is 512 B per kv head and visit (32 KiB in total) and costs no per-key reader work (q' = q * s_c plus one q.mu per query). It is nowhere near kivi5. K NMSE on held-out keys 5.9e-03 (A2) against 1.05e-03 (kivi5) and 7.0e-04 (fp8).
+2. **Scale and offset in the 8 pad bytes (B1 block offsets, B2 row offset and gain):** B1 gives 3 % lower KL than `f6|r0`, B2 about 23 % lower. Block offsets need a rank-8 per-key correction in the reader (class 3) for almost no gain.
+3. **Query-weighted scale selection (C1, C2):** 23 % (C1) and 34 % (C2) lower KL than `f6|r0`, on calibration queries from the first half.
+4. **Per-row gain (B3):** 25 % lower KL than `f6|r0`.
+5. **Learned-sink compensation (E1, E2):** the fitted logit gains are about 1.002 to 1.005 and the sink shifts about 0.04 to 0.05 (`report.md`); E1 and E2 are not better than A1 and D1 held out (8.50 against 8.48, 4.40 against 4.41 of kivi5). The control N1 shows why the constant matters: dropping `q.mu` while the sink stays (shift invariance does not hold) raises KL to 3.9 to 4.1 times the shipped writer's level (0.121 against 0.0346 for `f6|r0`). The correct compensation is exact (selftest: with the exact core, A1, A2, A3 and B1 give KL below 1e-7 against the reference) and is free in the reader, but it does not move accuracy.
+6. **Sensitive (visit, kv head) allocation (F1):** base chosen on the calibration half of visits 0 to 3 (lowest KL): D2. Five pairs promoted to fp8 K (calibration-half ranking): (visit 2, head 0), (6, 0), (4, 0), (1, 1), (1, 2); 10,480 B/position, within kivi5's 10,496. KL 3.92x kivi5 (D2 alone 4.30x). Promoting a whole visit (F2, 10,624 B, over budget) gives 3.84x. Visit-level allocation is not the lever either.
+7. **Unconstrained accuracy of the NVFP4 container:** fp8 K (K NMSE 7.0e-04) is the only row in the same range as kivi5; E2M1 codes at block 16 stay at K NMSE about 5e-03 with every transform tried, five times kivi5's 1.05e-03.
+
+Pre-registered rule, in order:
+- Criterion 2 (KL <= 0.70 x kivi5 and bootstrap upper bound <= 0.85) fails for every variant: the best ratio is 3.84 (F2, ineligible), 3.92 (F1) and 4.30 (D2, plain). Criterion 3 (output error <= 0.85 x) fails: best ratio 2.15 to 2.34. Criterion 4 fails.
+- Criteria 1 and 5 (memory, reader and hardware) would have passed for every class 0 to 2 variant at 10,240 B/position with a table of at most 48 KiB; they were never the limit.
+- No row is "accuracy-positive". No variant is authorized.
+
+Reader complexity and hardware (read from the layouts, **estimate**, nothing implemented): A1 to A3, C1, E1 and E2 add nothing per key. B3, C2, D1, D2 add one scalar per key and query head. B2 adds one offset term per key and query head. B1 and D3 add a rank-8 correction. Every variant keeps E2M1 elements and E4M3 block scales, so the mxf4nvf4 operand format is unchanged; the extra terms are Q-prep constants or per-key scalars. A2 to A3 scale Q per channel, which changes what the experimental Q quantizer (reader x1) would round. None of this was needed for the decision.
+
+## Deviations
+- The dump has 63 query positions (qpos 1,024 + 508 i, i = 0..62), not 64: 31 calibration queries (position < 16,384) and 32 held-out queries, not 33. The rule and the thresholds were not affected; the bootstrap resamples the 32 held-out queries.
+- After the first result was seen, the report script was changed in two ways: the table header prints the real query count instead of a fixed "33", and a table of median KL over all queries (comparable with the earlier sweep) was added (labelled informational). The numbers in the decision tables are identical in the first and the final run (the final run is the saved one, made with the one-command script). No variant, threshold or split was changed.
+- The first full run in this session was interrupted by the tool timeout during the second run; the saved results come from a complete uninterrupted one-command run.
+- Centering here (`f6|r0:ctr`, median KL over all queries 2.034e-02, 0.53 x `legacy|r128`) is weaker than the earlier sweep's `mse+ctr/mse|r0` (1.648e-02, 0.43 x). The differences: base codec `f6` instead of `mse`, and the mean here is fitted on the first half of the keys only (the earlier mean used the whole visit, in sample). The earlier figure is therefore partly in-sample.
+- Held-out here means disjoint positions of one sequence, not a different sequence (none exists). Fitted per-channel statistics from one prompt would face a different prompt in deployment; the study may therefore be optimistic for the variants, and still all of them fail by a factor of four.
+
+## Limits
+One 32K coding prompt, 63 sampled query positions, attention model of single layers without the output gate (as `nvfp4_eval.py`), no end-to-end KLD, no GPU, V identical in all rows. A 5-bit asymmetric per-channel K (kivi5) is a different codec (31 levels per channel group of 128 tokens, an fp16 open group) from E2M1 (7 magnitudes per block of 16); the study shows the NVFP4 container cannot be made to approach it by the transforms listed, not that no transform exists. No sequence-level statistics beyond per-channel mean and sd, no learned rotation, no per-channel scale folded into 4-bit Q were tried.
+
 ## Ledger update section (for `docs/execution-ledger.md`, not edited by this workstream)
-To be filled with the result in the results commit.
+`P7-3 | Phase II workstream D | NVFP4-key study | CLOSED, negative result, 2026-11-28 | branch nvfp4-key-study, docs/ws-d-nvfp4-key-study.md, results/2026-11-28-nvfp4-key-study/ | Pre-registered rule applied: no variant (per-channel affine smoothing, scale+offset in the pad bytes, query-weighted scale, per-row gain, sink compensation, 5-pair fp8 allocation) comes within 3.8x of kivi5's held-out attention-logit KL (best plain variant 4.30x, best with allocation 3.92x at 10,480 B/pos; kivi5 3.093e-03, fp8 K 1.18x). No CUDA implementation authorized. Offline, CPU only, one 32K dump (one sequence; held-out = disjoint positions). Decision 3 of the status brief: stop format work at kivi5 for keys.`
