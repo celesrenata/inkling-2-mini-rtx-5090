@@ -185,3 +185,22 @@ Supersedes conflicting priorities. Measured facts and decisions are separated fr
 3. CPU-side meanwhile: OmniRoute D-1..D-3 changes against the existing provider branch (mock tests), Click corpus and manifest, power simulation, cache-trace derivation from local OmniRoute history, protocol compatibility tests against source and stub.
 4. Restore Qwen, verify readiness, then the live low-priority Qwen baseline.
 | 2026-11-29 | next | Amendment A2 recorded; patch 0022 discrepancy resolved from host artifacts (docs stale, evidence exists, binary identity partly inferred). |
+
+## 8. Provisional KV format selection (user decision, 2026-11-29; supersedes AD-3 ordering)
+| Format | Role | Condition |
+|---|---|---|
+| NVFP4 f6 | Leading production candidate; used now for concurrency, prefix-cache and integration development | Format-specific parity (B0) and session isolation (B2) on NVFP4 f6 first; full3 result and new gates T/S/U/A still apply |
+| fp8 | Conservative reference and fallback profile | If NVFP4 f6 fails qualification, fp8 is the candidate; gates are not lowered |
+| kivi5i4 | Priority challenger | Targeted screening KV-S1 below; full qualification only if screening justifies it |
+| kivi5 | Kept for investigation, deprioritized | Only revisited if full3 resolves its task-level regressions (full2: codeedit width FAIL, crossfile 9 worse / 2 better) |
+Final selection order: coding correctness, semantic tool-call reliability, session isolation, validated tasks per GPU-hour, concurrent context capacity, latency and energy, numerical fidelity. No promotion on KLD or kernel speed alone. Open-ended KV format research closes after this comparison; effort moves to prefix reuse, concurrency, speculative decoding and the Qwen comparison.
+
+full3 runs to completion (user decision reversed the earlier stop request; nothing was interrupted: the stop attempt failed for lack of root and changed nothing on the host).
+
+### KV-S1: kivi5i4 targeted screening
+- Hypothesis: kivi5i4 is non-inferior to fp8 on crossfile, codeedit, toolcall (semantic gates S/U/A) and truncation T, i.e. the kivi5 crossfile signal does not carry over when V is int4 (keys are identical to kivi5, so a key-side cause would reproduce).
+- Evidence before running (measured, `~/inkling-evidence/kivi5bb/`): one-slot capacity 728,056 positions (fp8 524,288, NVFP4 747,110); wiki KLD 0.00512 / top-1 97.06% (fp8 0.00431 / 97.05%, kivi5 0.00485 / 96.92%); post-0022 prompt parity at pos0=127 4.21e-4 (gate 4e-3). V int4 NMSE 1.058e-2 vs 8.70e-3 for kivi5's V (`docs/kv-kivi.md`). No exact KLD, no task run.
+- Smallest experiment: one run, `--profile full3 --tests crossfile,toolcall,codeedit`, seed 1234, same harness clone, binary, pack and max-context as full3, so prompts are identical (verified for crossfile: 120/120 plan hashes equal full3 fp8's, host dry run 2026-11-29). 300 prompts, ESTIMATE 1,920 s; hard budget 3,600 s. Compared against full3 `fp8` with `fp8-rerun` as noise floor; no fp8 rerun is duplicated. GPU power sampled every 5 s.
+- Script: `tools/inkling2-quality/run-kivi5i4-screen.sh` (waits for full3 `done.flag`, takes `flock` on the lease, writes `~/inkling-evidence/quality/kivi5i4-screen/`). Needs root like full3; not yet launched.
+- Reading rules: G1 here pools only the three screened families (stated in the report). Any gate FAIL on crossfile or codeedit with the kivi5 direction ends the challenge (keys implicated). INCONCLUSIVE on width alone: no expansion before the pooled-seed power plan says one more seed can resolve it. PASS on all: expand to the qualification split.
+| 2026-11-29 | next | Section 8: KV selection revised (NVFP4 f6 lead, fp8 fallback, kivi5i4 challenger, kivi5 deprioritized); KV-S1 screening script and protocol. |
