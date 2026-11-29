@@ -50,6 +50,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("fp8_run")
     c.add_argument("nvfp4_run")
     c.add_argument("--floor", default=None, help="fp8 rerun (noise floor)")
+    c.add_argument("--floor-cited", default=None, help="instead of a rerun: cite earlier evidence that the reference "
+                   "is deterministic (e.g. a compare.json with 0 discordant items); recorded in the report")
     c.add_argument("--out", default=None, help="write compare.json and compare.md here")
     c.add_argument("--estimator", choices=("legacy", "exact", "coarse"), default="legacy",
                    help="KLD estimator for G4 (default legacy = the old top-K one; exact and coarse need binary rows "
@@ -167,7 +169,7 @@ def cmd_compare(a) -> int:
     fl = report.load_results(a.floor) if a.floor else None
     seen: list = []
     try:
-        c = report.compare(ra, rb, fl, kld_fn=kld.kld_fn_for(a.estimator, seen))
+        c = report.compare(ra, rb, fl, kld_fn=kld.kld_fn_for(a.estimator, seen), floor_cited=a.floor_cited)
     except report.CompareError as e:
         print(f"compare refused: {e}", file=sys.stderr)
         return 2

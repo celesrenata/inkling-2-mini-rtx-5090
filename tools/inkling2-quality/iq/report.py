@@ -292,7 +292,7 @@ def _prompt_token_ratio(pairs: list) -> dict:
     return {c: {"n": len(v), "median_b_over_a": sorted(v)[len(v) // 2] if len(v) % 2 else
                 (sorted(v)[len(v) // 2 - 1] + sorted(v)[len(v) // 2]) / 2} for c, v in sorted(by_ctx.items())}
 def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None, cross_model: bool = False,
-            allow_missing_key: bool = False) -> dict:
+            allow_missing_key: bool = False, floor_cited: str | None = None) -> dict:
     """a = fp8 reference run, b = nvfp4 run, floor = optional fp8 rerun (noise floor). `kld_fn(ctx, a_entry,
     b_entry)` returns {"mean_kld","top1"} for a context; without it G4 reads b['kld'][ctx]['vs_ref'] if present.
     cross_model: a and b are different models (labels from run.label); pairs by semantic_key, G4 is skipped and any
@@ -410,10 +410,10 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None, cross_mode
     # validity (full profile only)
     n_pool = len(pool)
     val = {"items_in_G1": n_pool, "min_items": VALID_MIN_ITEMS, "fp8_scores": {t: r["fp8_mean"] for t, r in g2.items()},
-           "noise_floor_reported": floor is not None}
+           "noise_floor_reported": floor is not None, "noise_floor_cited": floor_cited}
     low = [t for t, m in val["fp8_scores"].items() if m < VALID_MIN_FP8_SCORE]
     val["fp8_below_70pct"] = low
-    val["ok"] = n_pool >= VALID_MIN_ITEMS and not low and floor is not None
+    val["ok"] = n_pool >= VALID_MIN_ITEMS and not low and (floor is not None or bool(floor_cited))
     if floor is not None:
         fpairs, _ = paired_items(a, floor)
         out["noise_floor"] = _boot([p for t in MANDATORY_ACC for p in [q for q in fpairs if q[0]["test"] == t]])
@@ -506,7 +506,8 @@ def compare_md(c: dict) -> str:
         L.append(f"  fp8 rerun floor ctx {k // 1024}K: KLD {v['mean_kld']:.5f} top-1 {v['top1']:.4f}")
     v = c["validity"]
     L.append(f"validity: items {v['items_in_G1']}/{v['min_items']}, fp8 below 70%: {v['fp8_below_70pct'] or 'none'}, "
-             f"noise floor reported: {v['noise_floor_reported']}")
+             f"noise floor reported: {v['noise_floor_reported']}"
+             + (f", noise floor cited: {v['noise_floor_cited']}" if v.get("noise_floor_cited") else ""))
     if c["capacity_refused"]:
         L.append(f"capacity_refused (excluded): {len(c['capacity_refused'])}")
     L.append("")
