@@ -14,6 +14,24 @@ let
     then "${pkgs.python3}/bin/python3 ${cfg.gpuLaunch}"
     # documented fallback when the host launcher is not supplied
     else "${pkgs.util-linux}/bin/flock --exclusive ${cfg.gpuLockFile}";
+  # Qualified serving profiles (docs/execution-ledger.md): engine words and environment per profile.
+  profiles = {
+    # NVFP4 KV, writer f6, reader d1: 4 slots x 163,840 positions (B4: the pool holds exactly 4 x 163,840 with DSpark on).
+    "nvfp4f6-4x160k" = {
+      args = [ "--kv" "nvfp4" "--parallel" "4" "--max-context" "163840" ];
+      env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; };
+    };
+    # fp8 fallback: 4 slots x 122,880 (B4: 124,928 positions a slot when all four are full).
+    "fp8-4x120k" = {
+      args = [ "--kv" "fp8" "--parallel" "4" "--max-context" "122880" ];
+      env = { };
+    };
+  };
+  prof = if cfg.profile == null then { args = [ ]; env = { }; } else profiles.${cfg.profile};
+  parkArgs = lib.optionals (cfg.conversationCacheMiB > 0) [
+    "--conversation-cache-mib" (toString cfg.conversationCacheMiB)
+    "--conversation-cache-slots" (toString cfg.conversationCacheSlots)
+  ];
 in
 {
   options.services.inkling2-rtx = {
@@ -56,6 +74,26 @@ in
       default = 600;
       description = "Start timeout and /health wait in seconds (covers the lease wait and the model load).";
     };
+    profile = mkOption {
+      type = types.nullOr (types.enum (builtins.attrNames profiles));
+      default = null;
+      description = "Qualified serving profile (KV format, slots, context, environment). null: none, only extraArgs.";
+    };
+    conversationCacheMiB = mkOption {
+      type = types.ints.unsigned;
+      default = 0;
+      description = "Host RAM for parked conversations (--conversation-cache-mib; 0 = off, Basalt's default). Parking restore was checked exact for fp8 and NVFP4 f6 (2026-11-29); a 57K-token NVFP4 conversation takes about 2.7 GB.";
+    };
+    conversationCacheSlots = mkOption {
+      type = types.ints.positive;
+      default = 16;
+      description = "At most this many parked conversations (--conversation-cache-slots).";
+    };
+    promptQuantum = mkOption {
+      type = types.ints.unsigned;
+      default = 0;
+      description = "BASALT_PROMPT_QUANTUM (patch 0025): a batch admission reads its prompt in pieces of this many tokens with the running slots' rounds between them. 0 = off.";
+    };
     extraArgs = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -75,12 +113,14 @@ in
       startLimitBurst = 5;
       requires = [ "arcane-gpu-lock.service" ];
       after = [ "arcane-gpu-lock.service" "network.target" ];
-      environment.ARCANE_GPU_LOCK = cfg.gpuLockFile;
+      environment = { ARCANE_GPU_LOCK = cfg.gpuLockFile; }
+        // prof.env
+        // lib.optionalAttrs (cfg.promptQuantum > 0) { BASALT_PROMPT_QUANTUM = toString cfg.promptQuantum; };
       serviceConfig = {
         User = cfg.user;
         Group = cfg.group;
         ExecStart = ''
-          ${launcher} ${cfg.package}/bin/inkling2-api --model ${cfg.modelPath} --host ${cfg.host} --port ${toString cfg.port} ${lib.escapeShellArgs cfg.extraArgs}
+          ${launcher} ${cfg.package}/bin/inkling2-api --model ${cfg.modelPath} --host ${cfg.host} --port ${toString cfg.port} ${lib.escapeShellArgs (prof.args ++ parkArgs ++ cfg.extraArgs)}
         '';
         # readiness: the unit is active only once Basalt's /health answers (curl fails after readyTimeoutSec)
         ExecStartPost = "${pkgs.curl}/bin/curl --silent --fail --output /dev/null --retry 1000 --retry-delay 2 --retry-connrefused --retry-max-time ${toString cfg.readyTimeoutSec} ${healthUrl}";
