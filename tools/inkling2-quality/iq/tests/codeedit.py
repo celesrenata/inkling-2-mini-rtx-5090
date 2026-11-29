@@ -142,7 +142,7 @@ def run_unittest(module_src: str, test_src: str, timeout: float = TIMEOUT) -> di
                                timeout=timeout)
         except subprocess.TimeoutExpired:
             return {"passed": False, "timed_out": True, "output": f"timeout after {timeout} s"}
-        out = p.stdout.decode("utf-8", "replace").replace(d, ".")
+        out = p.stdout.decode("utf-8", "replace").replace(os.path.realpath(d), ".").replace(d, ".")
         out = re.sub(r"in \d+\.\d+s", "in 0.000s", out)
         return {"passed": p.returncode == 0, "timed_out": False, "output": out}
 
