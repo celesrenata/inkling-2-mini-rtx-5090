@@ -59,7 +59,8 @@ class ChatClient:
             ch = data["choices"][0]
             msg = ch["message"]
             out.update(ok=True, content=msg.get("content"), tool_calls=msg.get("tool_calls"),
-                       finish_reason=ch.get("finish_reason"))
+                       finish_reason=ch.get("finish_reason"),
+                       reasoning=msg.get("reasoning_content") or msg.get("reasoning"))
             u = data.get("usage") or {}
             out["usage"] = data.get("usage")
             out["timings"] = data.get("timings")

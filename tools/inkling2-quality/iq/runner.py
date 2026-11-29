@@ -193,6 +193,10 @@ def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> N
                     report.add_item(res, test=test, ctx=ctx, item_id=it["item_id"], cluster=case.cluster,
                                     prompt_hash=case.prompt_hash, score=it["score"], metrics=m,
                                     answer=_answer_text(r), finish_reason=r.get("finish_reason"),
+                                    # a reply cut at max_tokens keeps its reasoning's last 2,000 chars (answer loop or
+                                    # re-opened thinking: gate T diagnosis); other replies store none
+                                    reasoning_tail=((r.get("reasoning") or "")[-2000:] or None)
+                                    if r.get("finish_reason") == "length" else None,
                                     completion_tokens=r.get("completion_tokens"), semantic_key=skey,
                                     prompt_tokens=r.get("prompt_tokens"), seconds=round(r.get("seconds") or 0.0, 3),
                                     timings=r.get("timings"))

@@ -46,7 +46,7 @@ def truncated(item: dict) -> bool:
 def add_item(res: dict, *, test: str, ctx: int, item_id: str, cluster: str, prompt_hash: str, score: float,
              metrics: dict | None = None, answer: str | None = None, finish_reason: str | None = None,
              completion_tokens: int | None = None, semantic_key: str | None = None, prompt_tokens: int | None = None,
-             seconds: float | None = None, timings: dict | None = None) -> None:
+             seconds: float | None = None, timings: dict | None = None, reasoning_tail: str | None = None) -> None:
     it = {"test": test, "ctx": ctx, "item_id": item_id, "cluster": cluster, "prompt_hash": prompt_hash,
           "score": float(score)}
     if answer is not None:
@@ -57,7 +57,7 @@ def add_item(res: dict, *, test: str, ctx: int, item_id: str, cluster: str, prom
     if metrics:
         it["metrics"] = metrics
     for k, v in (("semantic_key", semantic_key), ("prompt_tokens", prompt_tokens), ("seconds", seconds),
-                 ("timings", timings)):
+                 ("timings", timings), ("reasoning_tail", reasoning_tail)):
         if v is not None:  # optional fields keep results.json of older runs and default runs unchanged
             it[k] = v
     res["items"].append(it)
