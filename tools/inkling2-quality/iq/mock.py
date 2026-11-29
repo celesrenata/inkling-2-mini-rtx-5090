@@ -48,7 +48,8 @@ class MockServer:
                 pt = r.get("prompt_tokens")
                 if pt is None:
                     pt = int(len(json.dumps(body["messages"])) / 3.4)
-                self._send(200, {"choices": [{"index": 0, "message": msg,
+                extra = {"timings": r["timings"]} if r.get("timings") else {}
+                self._send(200, {**extra, "choices": [{"index": 0, "message": msg,
                                               "finish_reason": r.get("finish_reason", "stop")}],
                                  "usage": {"prompt_tokens": pt, "completion_tokens": r.get("completion_tokens", 8),
                                            "total_tokens": pt + 8}})

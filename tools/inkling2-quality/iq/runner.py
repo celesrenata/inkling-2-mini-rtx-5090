@@ -9,7 +9,7 @@ import os
 import sys
 import time
 
-from . import profiles, report, runinfo, splits
+from . import pairing, profiles, report, runinfo, splits
 from .engine import EngineError, EngineScorer
 from .server import ChatClient, ServerProcess
 from .tests import REGISTRY, kld
@@ -70,6 +70,17 @@ def make_counter(a):
     return TokenCounter.approximate("--model or Basalt tree not found")
 
 
+def request_options(a) -> tuple[str | None, float | None]:
+    """(effort, temperature) as sent: 'default' omits the field (None). The default run is effort low, temperature 0."""
+    effort = getattr(a, "effort", "low")
+    temp = str(getattr(a, "temperature", "0"))
+    if temp == "default":
+        return (None if effort == "default" else effort), None
+    try:
+        t = float(temp)
+    except ValueError:
+        raise RunError(f"--temperature must be a number or 'default', got {temp!r}")
+    return (None if effort == "default" else effort), t
 def _capped(case, cap: int | None):
     """A copy of the case with max_tokens set to the profile's cap (the prompt and its hash are unaffected)."""
     return case if cap is None else dataclasses.replace(case, max_tokens=cap)
@@ -123,6 +134,12 @@ def _run_info(a, rs, table, counter, argv, no_gpu_query=False) -> dict:
         info["build_opts"] = profiles.BUILD_OPTS[rs["profile"]]
         info["max_tokens_override"] = profiles.MAX_TOKENS_OVERRIDE.get(rs["profile"], {})
         extra = json.dumps([info["build_opts"], info["max_tokens_override"]], sort_keys=True)
+    opts = [x for x in (("effort", a.effort) if a.effort == "default" else None,
+                        ("temperature", str(a.temperature)) if str(getattr(a, "temperature", "0")) != "0" else None)
+            if x]
+    if opts:  # recorded (and part of the signature) only when non-default, so existing signatures hold
+        info.update(opts)
+        extra += json.dumps(opts)
     split, label = getattr(a, "split", None), getattr(a, "label", None)
     if split or label:  # recorded (and part of the signature) only when set, so older signatures are unchanged
         info["split"], info["label"] = split, label
@@ -146,6 +163,7 @@ def _answer_text(r: dict) -> str:
     return ""
 def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> None:
     done = report.done_hashes(res)
+    effort, temperature = request_options(a)
     errors = 0
     for test, lst in cases.items():
         mod = REGISTRY[test]
@@ -155,8 +173,8 @@ def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> N
             if rs["budget_seconds"] and time.time() - t0 > rs["budget_seconds"]:
                 raise BudgetExceeded(f"budget of {rs['budget_seconds']:.0f} s used before {case.case_id}")
             tools = case.meta.get("tools") if test == "toolcall" else None
-            r = client.chat(case.messages, seed=a.seed, max_tokens=case.max_tokens, effort=a.effort, tools=tools,
-                            model=getattr(client, "served_model", None))
+            r = client.chat(case.messages, seed=a.seed, max_tokens=case.max_tokens, effort=effort, tools=tools,
+                            temperature=temperature, model=getattr(client, "served_model", None))
             if r["capacity_refused"]:
                 report.add_refused(res, test=test, ctx=ctx, item_id=case.case_id, prompt_hash=case.prompt_hash,
                                    note=str(r["error"])[:200])
@@ -165,6 +183,7 @@ def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> N
                 if errors >= MAX_CONSECUTIVE_HTTP_ERRORS:
                     _save(res, out)
                     raise RunError(f"{errors} consecutive HTTP failures, last: {r['error']}")
+                skey = pairing.semantic_key(test, case.truth)
                 for it in mod.score(case, r)["items"]:
                     m = dict(it.get("metrics") or {})
                     if not r["ok"]:
@@ -172,7 +191,9 @@ def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> N
                     report.add_item(res, test=test, ctx=ctx, item_id=it["item_id"], cluster=case.cluster,
                                     prompt_hash=case.prompt_hash, score=it["score"], metrics=m,
                                     answer=_answer_text(r), finish_reason=r.get("finish_reason"),
-                                    completion_tokens=r.get("completion_tokens"))
+                                    completion_tokens=r.get("completion_tokens"), semantic_key=skey,
+                                    prompt_tokens=r.get("prompt_tokens"), seconds=round(r.get("seconds") or 0.0, 3),
+                                    timings=r.get("timings"))
             _save(res, out)
 
 
@@ -226,6 +247,7 @@ def run(a, *, client=None, counter=None, overrides: dict | None = None, argv: li
             splits.check_seed(split, a.seed)
             if split == "holdout" and not getattr(a, "label", None):
                 raise RunError("--split holdout needs --label (the holdout runs once per label)")
+        request_options(a)
         rs = resolve(a, overrides)
         counter = counter or make_counter(a)
         cases = _chat_cases(rs, a, counter)

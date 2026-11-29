@@ -10,7 +10,11 @@ import os
 import re
 import tempfile
 import unittest
-from .. import cli, report, splitpower, splits, stats
+import shutil
+import subprocess
+from .. import cli, gpusample, mock, pairing, report, runner, splitpower, splits, stats
+from ..server import ChatClient
+from .common import prompt_hash
 from ..adherence import adherent
 from ..tokens import TokenCounter
 from . import REGISTRY, codeedit
@@ -295,4 +299,176 @@ class SplitPowerTests(unittest.TestCase):
         self.assertIn("not repository-disjoint", text)
 
 
-CLASSES = [TriStateTests, GateCompareTests, AdherenceTests, UnintendedTests, SplitTests, SplitPowerTests]
+K = 1024
+OVER = {"items": {"needle": {32 * K: 1}, "crossfile": {32 * K: 2}, "contradiction": {32 * K: 2},
+                  "toolcall": {32 * K: 2}, "codeedit": {32 * K: 1}}}
+def _args(out, *extra, seed="7"):
+    return cli.build_parser().parse_args(["run", "--kv", "x", "--profile", "full", "--out", out, "--engine-bin", "/x/bin/b",
+                                          "--model", "m", "--seed", seed, *extra])
+def _mock_run(out: str, cpt: float, *extra, seed="7", label=None, timings=None, bodies=None) -> dict:
+    """One `full` run of OVER on an oracle mock server; cpt = chars per token of the approximate counter."""
+    counter = TokenCounter.approximate("selftest", cpt)
+    runner._CASES.clear()  # the case cache keys all approximate counters alike; these runs differ in chars/token
+    a = _args(out, *extra, *(["--label", label] if label else []), seed=seed)
+    rs = runner.resolve(a, OVER)
+    cases = runner._chat_cases(rs, a, counter)
+    by_hash = {c.prompt_hash: c for lst in cases.values() for _, c in lst}
+    def respond(body):
+        r = REGISTRY[by_hash[prompt_hash(body["messages"])].test].oracle(by_hash[prompt_hash(body["messages"])])
+        r = r if isinstance(r, dict) else {"content": r}
+        return dict(r, timings=timings) if timings else r
+    with mock.MockServer(respond) as srv:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = runner.run(a, client=ChatClient(srv.url, timeout=120), counter=counter, overrides=OVER, argv=["selftest"])
+        if bodies is not None:
+            bodies.extend(srv.requests)
+    assert rc == 0, rc
+    return report.load_results(out)
+class PairingTests(unittest.TestCase):
+    def test_semantic_key_stable_across_tokenizers_for_all_builders(self):
+        c34, c42 = TokenCounter.approximate("a", 3.4), TokenCounter.approximate("b", 4.2)
+        for name, mod in REGISTRY.items():
+            a, b = mod.build(32 * K, 1234, 2, c34), mod.build(32 * K, 1234, 2, c42)
+            self.assertEqual([c.case_id for c in a], [c.case_id for c in b], name)
+            self.assertEqual([pairing.semantic_key(name, c.truth) for c in a],
+                             [pairing.semantic_key(name, c.truth) for c in b], name)
+    def test_semantic_key_differs_across_seeds_and_the_layout_fields_are_the_only_exemption(self):
+        c = TokenCounter.approximate("a", 3.4)
+        for name in ("needle", "crossfile", "toolcall"):
+            k1 = [pairing.semantic_key(name, x.truth) for x in REGISTRY[name].build(32 * K, 1, 2, c)]
+            k2 = [pairing.semantic_key(name, x.truth) for x in REGISTRY[name].build(32 * K, 2, 2, c)]
+            self.assertNotEqual(k1, k2, name)
+        truth = REGISTRY["needle"].build(32 * K, 1, 1, c)[0].truth
+        changed = json.loads(json.dumps(truth))
+        changed["needles"][0]["code"] = "ZZZ"
+        self.assertNotEqual(pairing.semantic_key("needle", truth), pairing.semantic_key("needle", changed))
+class CrossModelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="iq-wsa-xm-")
+        cls.ref = _mock_run(os.path.join(cls.tmp, "ref"), 3.4, label="inkling")
+        cls.other = _mock_run(os.path.join(cls.tmp, "other"), 4.2, label="qwen")
+        cls.seed8 = _mock_run(os.path.join(cls.tmp, "seed8"), 4.2, seed="8")
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+    def test_runs_store_pairing_and_speed_fields(self):
+        it = self.ref["items"][0]
+        self.assertTrue(it["semantic_key"] and it["prompt_tokens"] and it["seconds"] >= 0)
+        self.assertNotIn("timings", it)
+    def test_pairs_runs_with_different_prompt_hashes(self):
+        ha = {i["prompt_hash"] for i in self.ref["items"]}
+        hb = {i["prompt_hash"] for i in self.other["items"]}
+        self.assertTrue(ha - hb and hb - ha)  # the filler differs with the tokenizer, so some prompt hashes differ
+        with self.assertRaises(report.CompareError):
+            report.compare(self.ref, self.other)
+        c = report.compare(self.ref, self.other, cross_model=True)
+        self.assertEqual((c["a_kv"], c["b_kv"]), ("inkling", "qwen"))
+        self.assertEqual(c["gates"]["G4"]["gate"], "n/a")
+        self.assertTrue(c["gates"]["G1"]["n_items"] > 0)
+        self.assertIn("decision aid", report.compare_md(c))
+        self.assertTrue(c["prompt_tokens_ratio"])
+    def test_refuses_kld_entries(self):
+        withkld = dict(self.other, kld={"32768": {"status": "ok"}})
+        with self.assertRaises(report.CompareError):
+            report.compare(self.ref, withkld, cross_model=True)
+    def test_refuses_mismatched_seed(self):
+        with self.assertRaises(report.CompareError):
+            report.compare(self.ref, self.seed8, cross_model=True)
+    def test_refuses_missing_key_unless_allowed(self):
+        stripped = json.loads(json.dumps(self.other))
+        for i in stripped["items"]:
+            i.pop("semantic_key")
+        with self.assertRaises(report.CompareError):
+            report.compare(self.ref, stripped, cross_model=True)
+        self.assertIn("gates", report.compare(self.ref, stripped, cross_model=True, allow_missing_key=True))
+    def test_refuses_a_different_task_behind_the_same_id(self):
+        bad = json.loads(json.dumps(self.other))
+        bad["items"][0]["semantic_key"] = "0" * 64
+        with self.assertRaises(report.CompareError):
+            report.compare(self.ref, bad, cross_model=True)
+    def test_compare_models_command(self):
+        for name in ("ref", "other"):
+            self.assertTrue(os.path.isdir(os.path.join(self.tmp, name)))
+        out = os.path.join(self.tmp, "cmp")
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            rc = cli.main(["compare-models", os.path.join(self.tmp, "ref"), os.path.join(self.tmp, "other"), "--out", out])
+        self.assertEqual(rc, 0)
+        self.assertTrue(os.path.exists(os.path.join(out, "compare.md")))
+        self.assertIn("decision aid", buf.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["compare-models", os.path.join(self.tmp, "ref"), os.path.join(self.tmp, "seed8")]), 2)
+class RunOptionTests(unittest.TestCase):
+    def _bodies(self, *extra):
+        bodies: list = []
+        with tempfile.TemporaryDirectory() as d:
+            _mock_run(os.path.join(d, "r"), 3.4, *extra, bodies=bodies)
+        self.assertTrue(bodies)
+        return bodies
+    def test_defaults_send_effort_low_and_temperature_zero(self):
+        b = self._bodies()
+        self.assertTrue(all(x["reasoning_effort"] == "low" and x["temperature"] == 0 for x in b))
+    def test_effort_default_omits_reasoning_effort(self):
+        self.assertTrue(all("reasoning_effort" not in x and x["temperature"] == 0 for x in self._bodies("--effort", "default")))
+    def test_temperature_default_omits_temperature_and_a_number_is_sent(self):
+        self.assertTrue(all("temperature" not in x and x["reasoning_effort"] == "low"
+                            for x in self._bodies("--temperature", "default")))
+        self.assertTrue(all(x["temperature"] == 0.6 for x in self._bodies("--temperature", "0.6")))
+    def test_run_info_records_options_only_when_non_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = _mock_run(os.path.join(d, "a"), 3.4)["run"]
+            dflt = _mock_run(os.path.join(d, "b"), 3.4, "--effort", "default", "--temperature", "default")["run"]
+        self.assertNotIn("temperature", base)
+        self.assertEqual((dflt["effort"], dflt["temperature"]), ("default", "default"))
+        self.assertNotEqual(base["signature"], dflt["signature"])
+    def test_bad_temperature_is_refused(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["run", "--kv", "x", "--out", d, "--engine-bin", "/x/bin/b", "--model", "/x/m",
+                                       "--dry-run", "--temperature", "warm"]), 2)
+    def test_timings_are_stored_and_summarized(self):
+        tm = {"prompt_per_second": 100.0, "predicted_per_second": 20.0}
+        with tempfile.TemporaryDirectory() as d:
+            res = _mock_run(os.path.join(d, "t"), 3.4, timings=tm)
+            self.assertEqual(res["items"][0]["timings"], tm)
+            md = report.speed_md(res)
+            self.assertIn("| crossfile | 32K | 2 | 2 | 100.0 | 20.0 |", md)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(["speed-summary", os.path.join(d, "t")]), 0)
+            self.assertTrue(os.path.exists(os.path.join(d, "t", "speed-summary.md")))
+class GpuSampleTests(unittest.TestCase):
+    ROWS = ["2026/11/29 10:00:00.000, 100.0, 1000, 10, 2000", "2026/11/29 10:00:01.000, 200.0, 1500, 50, 2100",
+            "2026/11/29 10:00:02.000, 300.0, 3000, 90, 2200", "2026/11/29 10:00:03.000, [N/A], 2000, 40, 2100",
+            "2026/11/29 10:00:04.000, 100.0, 1200, 5, 1900"]
+    def _csv(self, d):
+        path = os.path.join(d, "gpu.csv")
+        with open(path, "w") as f:
+            f.write("\n".join(self.ROWS) + "\n")
+        return path
+    def test_hand_computed_summary(self):
+        import datetime as dt
+        with tempfile.TemporaryDirectory() as d:
+            g = gpusample.summarize(self._csv(d))
+            # power samples 100, 200, 300 (1 s apart), the N/A row skipped, then 100 two seconds later:
+            # trapezoids 150 + 250 + (300 + 100) / 2 * 2 = 800 J
+            self.assertEqual(g["samples"], 5)
+            self.assertAlmostEqual(g["energy_j"], 150 + 250 + 400)
+            self.assertAlmostEqual(g["mean_power_w"], 175.0)
+            self.assertEqual((g["max_power_w"], g["peak_mem_mib"]), (300.0, 3000.0))
+            self.assertAlmostEqual(g["seconds"], 4.0)
+            t = dt.datetime(2026, 11, 29, 10, 0, 1).timestamp()
+            w = gpusample.summarize(self._csv(d), t, t + 1)  # rows at +1 s and +2 s
+            self.assertEqual(w["samples"], 2)
+            self.assertAlmostEqual(w["energy_j"], 250.0)
+class ScriptTests(unittest.TestCase):
+    PATH = os.path.join(os.path.dirname(os.path.dirname(HERE)), "run-qwen-baseline.sh")
+    @unittest.skipUnless(shutil.which("bash"), "bash not available")
+    def test_bash_syntax(self):
+        r = subprocess.run(["bash", "-n", self.PATH], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+    def test_script_is_marked_not_executed_and_strict(self):
+        text = open(self.PATH).read()
+        self.assertIn("set -euo pipefail", text)
+        self.assertIn("NOT EXECUTED", text)
+        self.assertTrue(os.access(self.PATH, os.X_OK))
+CLASSES = [TriStateTests, GateCompareTests, AdherenceTests, UnintendedTests, SplitTests, SplitPowerTests, PairingTests,
+           CrossModelTests, RunOptionTests, GpuSampleTests, ScriptTests]
