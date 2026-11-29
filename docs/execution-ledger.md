@@ -29,8 +29,8 @@ Priority P0..P8 from the mission. "Gate" is the acceptance criterion; none is me
 ### P0 Finish the current campaign
 | WP | Task | Status | Depends | Gate / next |
 |---|---|---|---|---|
-| P0-1 | kivi5 exact full-vocabulary KLD matrix (`kld-truth`) | RUNNING (started 23:00) | none | Pull `kld-truth/` when `done`; run `kld-matrix report`; check fp16:fp16b is exactly 0 and the binary path in `results.json` is the kivi build. |
-| P0-2 | kivi5 full2 | BLOCKED on P0-1 | P0-1 | Verdict by pre-registered gates; compare against the existing fp8 full2 baseline from the same profile and seed. |
+| P0-1 | kivi5 exact full-vocabulary KLD matrix | **DONE 2026-11-29**. Artifacts `results/2026-11-29-kivi5-kld/report.{md,json}` (host `~/inkling-evidence/kivi5bb/kld-truth`). fp16:fp16b is exactly 0 at every depth. KL(fp16\|\|kivi5) vs KL(fp16\|\|fp8), exact, 3 streams/depth: 32K 0.891 (upper95 1.021), 64K 1.120 (1.291), 128K 1.009 (1.144), 256K 1.086 (1.299), pooled 1.024 [0.928, 1.134], upper95 1.114 vs target 1.10: **INCONCLUSIVE** (point estimate meets, not established). Absolute exact KL 0.0053-0.0065, below G4 0.0100; top-1 vs fp16 98.4-98.9%. Binary and pack were those named in the run command (kivi-tests 0.5.7 store path). | none | Reading: kivi5 is about as accurate as fp8 at 10.25 vs 16 KiB per position; more streams would be needed to establish the 1.10 ratio. |
+| P0-2 | kivi5 full2 | RUNNING (started about 00:20 on 11-29, out `~/inkling-evidence/kivi5bb/full2-kivi5`, `--max-context 275456`) | P0-1 | Verdict by pre-registered gates; compare against the existing fp8 full2 baseline from the same profile and seed. |
 | P0-3 | full3 set (fp8, kivi5, k8v4, NVFP4 f6, fp8 rerun, FP8-vs-f16 prompt attention) | BLOCKED on P0-2 | P0-2 | Report PASS/FAIL/INCONCLUSIVE per format. Do not touch the queue. |
 | P0-4 | Provenance audit: each run's `run.engine_bin`, pack sha256, `--kv`, `BASALT_PROMPT_ATTN` env, prompt hashes match the intended configuration | READY (CPU, on pulled results) | results arriving | Written as `docs/campaign-audit.md`. Any mismatch is investigated before analysis. |
 | P0-5 | Failure analyses: tool-call semantic errors, truncation, context-depth and visit/head correlation, prompt-vs-decode difference, page-boundary and speculative correctness | BLOCKED on P0-3 | P0-3 | Reuse `docs/quality-toolcall-v2-analysis.md` method on full3. |
@@ -69,10 +69,10 @@ Open question: measuring the deployed Qwen needs it serving. The harness can run
 ### P4 Native-weight 1M context
 | WP | Task | Status | Depends |
 |---|---|---|---|
-| P4-1 | Measure under-load PCIe bandwidth (pinned H2D/D2H, and with an active decode), NUMA/topology (`numactl -H`, `lspci -vv`), NVMe bandwidth, two-NVMe striping check | READY (CPU/host, short GPU copy test needs a window) | window for the GPU part |
+| P4-1 | Under-load PCIe bandwidth, NUMA/topology, NVMe bandwidth, striping | plan written (`docs/ws-e-obs-memory.md`), not run. Note: `--expert-profile-save` and `--vram-elastic` are Qwen4exp-only at the pin; Inkling sweeps use `--expert-cache` and `--expert-profile`. | window | |
 | P4-2 | Expert placement sweep with Basalt's elastic placement: resident expert count vs KV positions vs tok/s; profile routing popularity on coding workloads | BLOCKED | P2-1, window |
 | P4-3 | Long-context quality at 32K to 1 Mi with real source corpora, depth deciles | BLOCKED | P4-2 |
-| P4-4 | Historical-KV tiering feasibility arithmetic before any implementation (bytes per decode step over PCIe vs 9-12 ms window) | READY (CPU arithmetic) | P4-1 |
+| P4-4 | Historical-KV tiering feasibility arithmetic | **DONE** (`docs/ws-e-obs-memory.md`, `tools/kv-tier-arith`). Whole-history KV over PCIe needs 224-1909 GB/s vs 31.5 theoretical: infeasible; at most 1.3-11% of history per window could cross. Estimate-based (25 GB/s achievable assumed, dense reads). | none | Conclusion: 1M must come from resident KV (capacity), not streaming. Revisit after P4-1. |
 
 ### P5 Menagerie agentic evaluation
 | WP | Task | Status | Depends |
@@ -87,7 +87,7 @@ Open question: measuring the deployed Qwen needs it serving. The harness can run
 | P6-1 | OmniRoute: read provider/model config, routing, capability and context metadata, cancellation, errors, fallback | READY | none |
 | P6-2 | Routing policy and accurate capability advertising; no silent downgrade | BLOCKED | P6-1, P3 admission API |
 | P6-3 | `services.inkling2-rtx`: readiness/health, structured logs, graceful stop, restart policy, lease handling, state dir; apply `docs/nix-flakes-refactored-integration.patch` only to a staged copy of host config, never to production directly | READY (review), apply BLOCKED on a deploy window | none |
-| P6-4 | Metrics endpoint and Grafana dashboard definitions; no prompt or tool-argument text in telemetry | READY after P3-1 | P3-1 |
+| P6-4 | Metrics endpoint and Grafana dashboards | **DONE as design + sidecar** (`tools/inkling2-metrics`, Grafana JSON, Prometheus examples; selftest passes on the Mac). Basalt patches still needed for admission rejections, truncation, tool-call failures, KV fragmentation. Not validated against a live Basalt or GPU. | P3-1 | |
 
 ### P7 Speculative and hardware work
 | WP | Task | Status | Depends |
@@ -103,7 +103,7 @@ Fault-injection, cancellation, disconnect, eviction, park/restore, restart and c
 ### A: Cross-cutting
 | WP | Task | Status |
 |---|---|---|
-| A1 | Regroup patches into four categories and mark upstream candidates | READY |
+| A1 | Regroup patches into four categories and mark upstream candidates | **DONE as index** (`docs/patch-index.md`); no files moved because the flake selects patches by prefix and directory. | |
 | A2 | Consolidated status document updated at every milestone | OPEN |
 
 ## 3. Change log
@@ -117,3 +117,4 @@ Decode glue fusion (patches-fuse), expert-tile tuning (patches-expert), W4A4 dec
 ## 5. Unresolved defects
 None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by patch 0022 and its parity passes.
 | 2026-11-29 | next | P3-1 survey: Basalt at the pin already batches Inkling (up to 64 slots) with prefix cache, parking and Prometheus. Reframed P3 as qualification of our KV patches under multiple sessions. |
+| 2026-11-29 | 14639eb+ | WS-E merged (patch index, metrics sidecar, KV-over-PCIe verdict). P0-1 kivi5 exact KLD pulled: INCONCLUSIVE vs 1.10 target, point estimate 1.024. |
