@@ -1,0 +1,58 @@
+{
+ "label": "fp16",
+ "kv": "fp16",
+ "env": {},
+ "depth": 262144,
+ "max_context": 267264,
+ "status": "done",
+ "streams": {
+  "1": {
+   "ids_path": "/home/celes/inkling-evidence/kld-truth/run1/streams/ids-262144-1.json",
+   "first": 259071,
+   "ids_sha256": "19398e3e699555124d9a9c82afada0c928fe1c016acb542ffbdb451711761db9",
+   "n_tokens": 262144,
+   "seconds": 70.0,
+   "status": "ok",
+   "rows_bin": "/home/celes/inkling-evidence/kld-truth/run1/262144/fp16/rows.bin",
+   "n_vocab": 200058,
+   "offset": 0,
+   "nbytes": 2458349568,
+   "n_rows": 3072,
+   "row_bytes": 800244
+  },
+  "2": {
+   "ids_path": "/home/celes/inkling-evidence/kld-truth/run1/streams/ids-262144-2.json",
+   "first": 259071,
+   "ids_sha256": "5bef6919ee32c3765c9118db65bee20d58f0a2b62049f15c417799b935d6a298",
+   "n_tokens": 262144,
+   "seconds": 69.8,
+   "status": "ok",
+   "rows_bin": "/home/celes/inkling-evidence/kld-truth/run1/262144/fp16/rows.bin",
+   "n_vocab": 200058,
+   "offset": 2458349568,
+   "nbytes": 2458349568,
+   "n_rows": 3072,
+   "row_bytes": 800244
+  },
+  "3": {
+   "ids_path": "/home/celes/inkling-evidence/kld-truth/run1/streams/ids-262144-3.json",
+   "first": 259071,
+   "ids_sha256": "d23a7ea9a9580a8f14e0a82b1ae85a5b2a4763aacb08780b73231f4c168fedec",
+   "n_tokens": 262144,
+   "seconds": 69.4,
+   "status": "ok",
+   "rows_bin": "/home/celes/inkling-evidence/kld-truth/run1/262144/fp16/rows.bin",
+   "n_vocab": 200058,
+   "offset": 4916699136,
+   "nbytes": 2458349568,
+   "n_rows": 3072,
+   "row_bytes": 800244
+  }
+ },
+ "pool": {
+  "mib": 10168.0,
+  "positions": 267264,
+  "slots": 1,
+  "slot_reach": 267264
+ }
+}

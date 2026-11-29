@@ -1,0 +1,99 @@
+................................................................................................F.......................
+======================================================================
+FAIL: test_full_builders_unchanged (iq.tests.selftest_power.FixtureTests.test_full_builders_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/celes/sources/celesrenata/inkling-2-mini-rtx-5090/tools/inkling2-quality/iq/tests/selftest_power.py", line 41, in test_full_builders_unchanged
+    self.assertEqual(got, hashes, t)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: {'codeedit-32-000': '663a3e626c482bc93fe6a0e7e1a08c1b6cc54814f[107 chars]4ff'} != {'codeedit-32-000': 'ba7fa6debb19097d6cbe29967ef2db37ec006abb7[107 chars]eec'}
+- {'codeedit-32-000': '663a3e626c482bc93fe6a0e7e1a08c1b6cc54814f0cc08e0967c30a7b5ca1b56',
+-  'codeedit-32-001': '3667ed03f373e1c65b3dbd2014b6e9dd6439c35888e4f5747790f299313214ff'}
++ {'codeedit-32-000': 'ba7fa6debb19097d6cbe29967ef2db37ec006abb787cec36b4cdd9cb4111eb1e',
++  'codeedit-32-001': '003500b64991a94a951f1571565dde3d25e42a97afcce992fb33d730048e3eec'} : codeedit
+
+----------------------------------------------------------------------
+Ran 120 tests in 102.838s
+
+FAILED (failures=1)
+[500 fp16] seed 1: capacity_refused in 0.0 s
+[500 fp8] seed 1: capacity_refused in 0.0 s
+[200 fp16] seed 1: ok in 0.0 s
+[200 fp16] seed 2: ok in 0.0 s
+[200 fp16] seed 3: ok in 0.0 s
+[200 fp16b] seed 1: ok in 0.0 s
+[200 fp8] seed 1: ok in 0.0 s
+[200 fp8] seed 2: ok in 0.0 s
+[200 fp8] seed 3: ok in 0.0 s
+[200 nvfp4-legacy] seed 1: ok in 0.0 s
+[200 nvfp4-legacy] seed 2: ok in 0.0 s
+[200 nvfp4-legacy] seed 3: ok in 0.0 s
+[200 nvfp4-f6] seed 1: ok in 0.0 s
+[200 nvfp4-f6] seed 2: ok in 0.0 s
+[200 nvfp4-f6] seed 3: ok in 0.0 s
+[200 nvfp4-f6r0] seed 1: ok in 0.0 s
+[200 nvfp4-f6r0] seed 2: ok in 0.0 s
+[200 nvfp4-f6r0] seed 3: ok in 0.0 s
+[200 k8v4] seed 1: ok in 0.0 s
+[200 k8v4] seed 2: ok in 0.0 s
+[200 k8v4] seed 3: ok in 0.0 s
+[200 fp16 vs fp16b] seed 1: exact 0.000000 (0.0 s)
+[200 fp16 vs fp8] seed 1: exact 0.000180 (0.0 s)
+[200 fp16 vs fp8] seed 2: exact 0.000172 (0.0 s)
+[200 fp16 vs fp8] seed 3: exact 0.000157 (0.0 s)
+[200 fp16 vs nvfp4-legacy] seed 1: exact 0.004504 (0.0 s)
+[200 fp16 vs nvfp4-legacy] seed 2: exact 0.004314 (0.0 s)
+[200 fp16 vs nvfp4-legacy] seed 3: exact 0.003924 (0.0 s)
+[200 fp16 vs nvfp4-f6] seed 1: exact 0.002207 (0.0 s)
+[200 fp16 vs nvfp4-f6] seed 2: exact 0.002112 (0.0 s)
+[200 fp16 vs nvfp4-f6] seed 3: exact 0.001922 (0.0 s)
+[200 fp16 vs nvfp4-f6r0] seed 1: exact 0.001621 (0.0 s)
+[200 fp16 vs nvfp4-f6r0] seed 2: exact 0.001552 (0.0 s)
+[200 fp16 vs nvfp4-f6r0] seed 3: exact 0.001412 (0.0 s)
+[200 fp16 vs k8v4] seed 1: exact 0.000405 (0.0 s)
+[200 fp16 vs k8v4] seed 2: exact 0.000388 (0.0 s)
+[200 fp16 vs k8v4] seed 3: exact 0.000353 (0.0 s)
+[200 fp8 vs nvfp4-legacy] seed 1: exact 0.002883 (0.0 s)
+[200 fp8 vs nvfp4-legacy] seed 2: exact 0.002763 (0.0 s)
+[200 fp8 vs nvfp4-legacy] seed 3: exact 0.002512 (0.0 s)
+[200 fp8 vs nvfp4-f6] seed 1: exact 0.001126 (0.0 s)
+[200 fp8 vs nvfp4-f6] seed 2: exact 0.001079 (0.0 s)
+[200 fp8 vs nvfp4-f6] seed 3: exact 0.000981 (0.0 s)
+[200 fp8 vs nvfp4-f6r0] seed 1: exact 0.000721 (0.0 s)
+[200 fp8 vs nvfp4-f6r0] seed 2: exact 0.000690 (0.0 s)
+[200 fp8 vs nvfp4-f6r0] seed 3: exact 0.000628 (0.0 s)
+[200 fp8 vs k8v4] seed 1: exact 0.000045 (0.0 s)
+[200 fp8 vs k8v4] seed 2: exact 0.000043 (0.0 s)
+[200 fp8 vs k8v4] seed 3: exact 0.000039 (0.0 s)
+# KLD ground truth: same-engine matrix
+
+Target: KL(P16||Pcand) <= 1.10 x KL(P16||P8), same engine. Interval: 95%, two-stage bootstrap (300 reps): streams, then 64-row blocks inside each stream. Rows are the last 3,072 of each stream (1,536 copy tail, 1,536 unseen tail).
+
+## depth 200
+
+| ref | test | streams | exact mean [95% CI] | coarse mean [95% CI] | legacy mean [95% CI] | top-1 agree | per-stream exact |
+|---|---|---:|---|---|---|---|---|
+| fp16 | fp16b | 1 | 0.000000 [0.000000, 0.000000] | 0.000000 [0.000000, 0.000000] | 0.000000 [0.000000, 0.000000] | 100.00% | 0.000000 |
+| fp16 | fp8 | 3 | 0.000170 [0.000157, 0.000180] | 0.000170 [0.000157, 0.000180] | 0.000170 [0.000157, 0.000180] | 99.44% | 0.000180, 0.000172, 0.000157 |
+| fp16 | k8v4 | 3 | 0.000382 [0.000353, 0.000405] | 0.000382 [0.000353, 0.000405] | 0.000382 [0.000353, 0.000405] | 99.44% | 0.000405, 0.000388, 0.000353 |
+| fp16 | nvfp4-f6 | 3 | 0.002080 [0.001922, 0.002207] | 0.002080 [0.001922, 0.002207] | 0.002080 [0.001922, 0.002207] | 96.61% | 0.002207, 0.002112, 0.001922 |
+| fp16 | nvfp4-f6r0 | 3 | 0.001528 [0.001412, 0.001621] | 0.001528 [0.001412, 0.001621] | 0.001528 [0.001412, 0.001621] | 96.61% | 0.001621, 0.001552, 0.001412 |
+| fp16 | nvfp4-legacy | 3 | 0.004247 [0.003924, 0.004504] | 0.004247 [0.003924, 0.004504] | 0.004247 [0.003924, 0.004504] | 96.05% | 0.004504, 0.004314, 0.003924 |
+| fp8 | k8v4 | 3 | 0.000042 [0.000039, 0.000045] | 0.000042 [0.000039, 0.000045] | 0.000042 [0.000039, 0.000045] | 100.00% | 0.000045, 0.000043, 0.000039 |
+| fp8 | nvfp4-f6 | 3 | 0.001062 [0.000981, 0.001126] | 0.001062 [0.000981, 0.001126] | 0.001062 [0.000981, 0.001126] | 97.18% | 0.001126, 0.001079, 0.000981 |
+| fp8 | nvfp4-f6r0 | 3 | 0.000680 [0.000628, 0.000721] | 0.000680 [0.000628, 0.000721] | 0.000680 [0.000628, 0.000721] | 97.18% | 0.000721, 0.000690, 0.000628 |
+| fp8 | nvfp4-legacy | 3 | 0.002719 [0.002512, 0.002883] | 0.002719 [0.002512, 0.002883] | 0.002719 [0.002512, 0.002883] | 96.61% | 0.002883, 0.002763, 0.002512 |
+
+## Ratio to fp8 (KL(P16||Pcand) / KL(P16||P8), exact, target <= 1.10)
+
+| depth | candidate | ratio [95% CI] | upper95 | per-stream ratios | verdict |
+|---|---|---|---:|---|---|
+| 200 | nvfp4-legacy | 25.025 [25.008, 25.044] | 25.037 | 25.008, 25.044, 25.024 | misses target |
+| 200 | nvfp4-f6 | 12.258 [12.253, 12.264] | 12.262 | 12.253, 12.264, 12.258 | misses target |
+| 200 | nvfp4-f6r0 | 9.005 [9.002, 9.009] | 9.007 | 9.002, 9.009, 9.004 | misses target |
+| 200 | k8v4 | 2.250 [2.250, 2.251] | 2.250 | 2.250, 2.251, 2.250 | misses target |
+| all | nvfp4-legacy | 25.025 [25.008, 25.044] | 25.037 | 25.008, 25.044, 25.024 | misses target |
+| all | nvfp4-f6 | 12.258 [12.253, 12.264] | 12.262 | 12.253, 12.264, 12.258 | misses target |
+| all | nvfp4-f6r0 | 9.005 [9.002, 9.009] | 9.007 | 9.002, 9.009, 9.004 | misses target |
+| all | k8v4 | 2.250 [2.250, 2.251] | 2.250 | 2.250, 2.251, 2.250 | misses target |
+

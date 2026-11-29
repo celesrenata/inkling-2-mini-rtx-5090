@@ -1,0 +1,12 @@
+inkling2-quality run plan: profile=full2 kv=fp8 seed=1234 max-context=275456
+token counter: exact
+  needle         32K x6, 64K x6, 128K x4, 256K x3  (19 prompt hashes)
+  crossfile      32K x40, 64K x40, 128K x40  (120 prompt hashes)
+  contradiction  32K x24, 64K x24, 128K x24  (72 prompt hashes)
+  retention      32K x16  (16 prompt hashes)
+  toolcall       32K x30, 128K x30  (60 prompt hashes)
+  codeedit       32K x20, 128K x10  (30 prompt hashes)
+  kld            32K x1, 64K x1, 128K x1, 256K x1  (raw engine, one stream per context)
+estimated wall time: 2180 s (ESTIMATE from documented speeds, not a measurement)
+kld: engine KV pool 275456 positions (10249 MiB), one slot reaches 275456; streams longer than that are refused by the engine
+done in 2631 s; results in /home/celes/inkling-evidence/quality/full2/fp8/results.json

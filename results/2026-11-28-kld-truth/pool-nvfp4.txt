@@ -1,0 +1,2 @@
+basalt inkling2: card plan: 27.84 GiB free; experts 14.62 GiB, the slots' own 0.12 GiB (125.7 MiB each), shared and spare 3.08 GiB, the least pool 0.04 GiB
+basalt inkling2: KV pool: 10248 MiB, 747110 positions across the 1 slot (747110 a slot when all are full; one slot can reach 747110)
