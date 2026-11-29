@@ -1,0 +1,21 @@
+# kv-sweep run log (host celes@192.168.133.3, CPU only, no GPU/CUDA, qwen27b.service untouched)
+python:  /nix/store/df7svziz5wd7ivzg1rn0zb3rka09w4j9-python3-3.14.10-env/bin/python (3.14.10), run as `nice -n 19`
+sources: scp tools/nvfp4-accuracy/*.py -> /tmp/kv-sweep-src (commit of this branch)
+dump:    /home/celes/inkling-evidence/nvfp4-accuracy/dump32k (n_pos 32768, 8 visits, 63 query positions), read in place, not copied or committed
+raw:     /tmp/kv-sweep-raw/visit{0..7}.npz (host only, not committed); repro raws in /tmp/kv-sweep-repro; report dir /tmp/kv-sweep-out (also holds mixed.csv)
+
+selftests (host): kv_sweep_quant.py 67 PASS 0 FAIL; kv_sweep.py 19 PASS 0 FAIL; nvfp4_eval.py 27 PASS 0 FAIL
+
+1. reproduction (5 formats x 8 visits, 8 shards, --no-regions not used):
+   nohup nice -n 19 python kv_sweep.py --dump D --raw /tmp/kv-sweep-repro --visits V --formats 'legacy/legacy|r128,mse/mse|r128,f6/f6|r128,fp8/fp8|r0,fp8/legacy|r0'
+   294 s per shard (visits 0,7 first: 294.3 s, 293.9 s; visits 1..6 in parallel afterwards), peak RSS 2.19 GB per process
+   result: all rows equal to results/2026-11-28-nvfp4-writer/offline/report.md to every printed digit (see repro-check.md)
+
+2. stage1 (175 formats incl. @cal-even, regions on), 8 shards, one per visit:
+   nohup nice -n 19 python kv_sweep.py --dump D --raw /tmp/kv-sweep-raw --visits V --set stage1 --heldout > /tmp/kv-sweep-raw/shardV.log
+   start 12:45 PST 2026-11-28; ~100 to 115 s per format per shard (host load 11 to 12); each shard 18,600 s (5.17 h); peak RSS 2.62 GB per process (8 x 2.62 = ~21 GB total); no format cuts
+3. stage2 (KIVI shortlist from stage1: best 4 K-only KIVI by KL with K <= 88 B/pos/head, all r0):
+   --set stage2 --kivi-shortlist 'g128b5a/fp16|r0,g32b5s/fp16|r0,g64b5s/fp16|r0,g128b5s/fp16|r0'   (16 K+V formats)
+   8 shards, 1,691 s each (visit 0; others within 1%), peak RSS 2.23 GB per process
+4. report: kv_sweep.py --report --raw /tmp/kv-sweep-raw --out /tmp/kv-sweep-out -> report.md (96,022 B), report.csv (600,462 B), mixed.csv (41,466 B, not committed)
+   scp'd to results/2026-11-28-kv-sweep/. legacy row: 9216 exact / 10240 shipped B/position.
