@@ -1,0 +1,214 @@
+From eab536bfc3133d15ffab6acf0ce0760c0a2d3d0b Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 21:37:09 -0800
+Subject: [PATCH] inkling2: kivi5 checkpoints carry the open group's ring slots
+
+A checkpoint is mounted when the session can be two or more groups past it, and the 256-slot ring then holds other tokens' keys where the
+open rows [128 * (pos / 128), pos) of the resume position must be. running_state adds one 128-slot region per full visit under kivi5 and
+kivi5i4 (fixed size, running_bytes counts it). Tests: host ring model in kv_kivi_ref_test (ran, ok), parity case check_kivi_resume_earlier
+(built, not run). Not run on a GPU.
+---
+ include/basalt/models/inkling2/kv_format.hpp  |  5 ++
+ .../inkling2/kernels/kv_nvfp4_parity.cu       | 57 +++++++++++++++++++
+ src/models/inkling2/kv_kivi_ref_test.cpp      | 43 ++++++++++++++
+ src/models/inkling2/session.cpp               | 11 ++--
+ 4 files changed, 112 insertions(+), 4 deletions(-)
+
+diff --git a/include/basalt/models/inkling2/kv_format.hpp b/include/basalt/models/inkling2/kv_format.hpp
+index 340c20a2..59070899 100644
+--- a/include/basalt/models/inkling2/kv_format.hpp
++++ b/include/basalt/models/inkling2/kv_format.hpp
+@@ -70,6 +70,11 @@ constexpr uint64_t kivi_saved_bytes(int heads, int64_t n, int v_row = kKiviVRowB
+ }
+ /// Where the open rows of positions [128 * (n / 128), n) start in the ring: the group's 128 slots are contiguous (the ring is two groups).
+ constexpr uint64_t kivi_open_ring_offset(int heads, int64_t n) { return (uint64_t) kivi_open_slot(n / kKiviGroup * kKiviGroup) * heads * 128 * 2; }
++/// A checkpoint at position pos (running_state) carries the 128 ring slots of its open group, [128 * (pos / 128), +128), per full visit: a
++/// checkpoint is mounted at any later time, when the live session may be two or more groups past it and has overwritten those slots (the
++/// ring holds the last two groups). The size is fixed, as running_bytes() is; the slots below pos are the ones a query at or after pos reads.
++constexpr uint64_t kivi_checkpoint_open_bytes(int heads) { return (uint64_t) kKiviGroup * heads * 128 * 2; }
++constexpr uint64_t kivi_checkpoint_open_offset(int heads, int64_t pos) { return kivi_open_ring_offset(heads, pos); }
+ /// The NVFP4 writer code of --kv kivi5's value rows: BASALT_NVFP4_WRITER's scale rule if the variable is set (any rotation in it
+ /// is ignored, the rows are unrotated: r0), else f6. Read once, as kv_writer_code().
+ inline int kivi_writer_code() {
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index adf2afe2..648a70e6 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -1952,6 +1952,61 @@ static bool check_kivi_rollback_and_restore(const KiviFixture& fx) {
+     win.release();
+     return good;
+ }
++// Resume at an earlier, unaligned position (checkpoint mount, request_restore.cpp): positions 0..139 are written, the checkpoint saves the 128
++// ring slots of the open group (kivi_checkpoint_open_*, what running_state carries), the session runs on to 412 (group 3's rows overwrite the
++// slots of group 1), and the mount puts the saved slots back. A window at 140 over the mounted state must give a clean run's bits; without the
++// mount (the control) it must not, so the case is not vacuous. Every window of the live part has its own random rows: the key rows do not depend
++// on the position, so one repeated row block would write the same bytes again.
++static bool check_kivi_resume_earlier(const KiviFixture& fx) {
++    constexpr int cap = 512, resume = 140, live_end = 412;
++    std::mt19937 rng(0x5f4a27);
++    KiviWin win;
++    KiviState clean, ctrl, mounted;
++    std::vector<float*> ys;
++    bool ok = win.init(rng, cap) && clean.init(fx, cap, 0) && ctrl.init(fx, cap, 0) && mounted.init(fx, cap, 0);
++    const auto rows_for = [&]() {
++        float* y = nullptr;
++        ok = ok && upload_rows(&y, rng, KiviWin::rows);
++        ys.push_back(y);
++        return y;
++    };
++    for (int p = 0; ok && p < resume; p += KiviWin::rows) {   // the shared history: the checkpoint's prefix
++        const int w = std::min<int>(KiviWin::rows, resume - p);
++        float* y = rows_for();
++        ok = ok && win.run(clean, y, w, p, nullptr) && win.run(ctrl, y, w, p, nullptr) && win.run(mounted, y, w, p, nullptr);
++    }
++    const size_t open_at = (size_t) ink::kivi_checkpoint_open_offset(ink::kKvHeads, resume), open_bytes = (size_t) ink::kivi_checkpoint_open_bytes(ink::kKvHeads);
++    std::vector<uint8_t> saved;
++    ok = ok && download(saved, mounted.open + open_at, open_bytes, "kivi resume save");
++    for (int p = resume; ok && p < live_end; p += KiviWin::rows) {   // the session runs on, past the group: the ring moves on (the clean state stays at 140)
++        float* y = rows_for();
++        ok = ok && win.run(ctrl, y, KiviWin::rows, p, nullptr) && win.run(mounted, y, KiviWin::rows, p, nullptr);
++    }
++    ok = ok && check_cuda(basalt::core::device_copy(mounted.open + open_at, saved.data(), open_bytes, cudaMemcpyHostToDevice), "kivi resume mount");
++    float* y_r = rows_for();
++    std::vector<uint8_t> out_clean, out_ctrl, out_mounted, ring_clean, ring_mounted, ring_ctrl;
++    ok = ok && win.run(clean, y_r, 4, resume, &out_clean) && win.run(ctrl, y_r, 4, resume, &out_ctrl) && win.run(mounted, y_r, 4, resume, &out_mounted);
++    ok = ok && download(ring_clean, clean.open, ink::kKiviOpenBytes, "kivi resume ring") && download(ring_mounted, mounted.open, ink::kKiviOpenBytes, "kivi resume ring") &&
++         download(ring_ctrl, ctrl.open, ink::kKiviOpenBytes, "kivi resume ring");
++    bool rows_equal = ok, ctrl_rows_differ = false;
++    for (int p = ink::kKiviGroup; ok && p < resume + 4; ++p) {
++        const size_t at = (size_t) ink::kivi_open_slot(p) * kKiviRowFp16;
++        rows_equal &= std::memcmp(ring_clean.data() + at, ring_mounted.data() + at, kKiviRowFp16) == 0;
++        ctrl_rows_differ |= std::memcmp(ring_clean.data() + at, ring_ctrl.data() + at, kKiviRowFp16) != 0;
++    }
++    bool nonzero = false;
++    for (const uint8_t b : out_clean) nonzero |= b != 0;
++    const bool out_equal = ok && out_clean == out_mounted, ctrl_differs = ok && out_clean != out_ctrl;
++    std::printf("kv kivi5 resume at %d after the session ran to %d: mounted_output_equal=%d mounted_open_rows_equal=%d control_output_differs=%d control_rows_differ=%d output_nonzero=%d\n",
++                resume, live_end, out_equal, rows_equal, ctrl_differs, ctrl_rows_differ, nonzero);
++    for (float* p : ys)
++        if (p) cudaFree(p);
++    clean.release();
++    ctrl.release();
++    mounted.release();
++    win.release();
++    return ok && out_equal && rows_equal && ctrl_differs && ctrl_rows_differ && nonzero;
++}
+ // attention_window (decode_prepare, kivi_seal, attention_decode into the q8_1 output) captured into a CUDA graph on a non-default stream: two
+ // replays and a second eager run must give the first eager run's bytes. Depth 4096 with width 1 and 8 ends on a group boundary (the window
+ // seals group 31 inside the graph), depth 130 crosses 127/128 mid-window.
+@@ -2044,6 +2099,7 @@ static bool check_kivi_variants(KiviFixture& fx, bool extended) {
+         ok = check_attention_kivi(fx, extended) && ok;
+         ok = check_kivi_prompt(fx) && ok;
+         ok = check_kivi_rollback_and_restore(fx) && ok;
++        ok = check_kivi_resume_earlier(fx) && ok;
+         ok = check_kivi_graph(fx) && ok;
+     }
+     g_kivi_i4 = false;
+@@ -2065,6 +2121,7 @@ static bool check_kivi(bool extended) {
+         ok = check_attention_kivi(fx, extended) && ok;
+         ok = check_kivi_prompt(fx) && ok;
+         ok = check_kivi_rollback_and_restore(fx) && ok;
++        ok = check_kivi_resume_earlier(fx) && ok;
+         ok = check_kivi_graph(fx) && ok;
+         std::printf("kv kivi5 checks: %s\n", ok ? "pass" : "FAIL");
+         ok = check_kivi_variants(fx, extended) && ok;   // converts the fixture's values to int4: last
+diff --git a/src/models/inkling2/kv_kivi_ref_test.cpp b/src/models/inkling2/kv_kivi_ref_test.cpp
+index 1d0b4d2c..d7577608 100644
+--- a/src/models/inkling2/kv_kivi_ref_test.cpp
++++ b/src/models/inkling2/kv_kivi_ref_test.cpp
+@@ -371,6 +371,48 @@ void test_variants() {
+     kr::k5_rotate(e0, rot);
+     expect(std::fabs(std::fabs(rot[0]) - 0.08838834764831845f) < 1e-7f && std::fabs(std::fabs(rot[77]) - 0.08838834764831845f) < 1e-7f, "k5v4 rotation is the normalized 128-point Hadamard");
+ }
++// A checkpoint mounted at `resume` while the session is past it: the ring (slot p & 255) as a table of the position each slot holds. The
++// session writes positions in order up to `live_end`; the checkpoint was captured at `resume` (its 128 open-group slots saved, as
++// running_state does) when the session was `ahead` rows past it. Without the saved slots, a session two or more groups past reads other
++// positions' rows; with them, every row [128 * (resume / 128), resume) is the row of its position again.
++void test_resume_earlier() {
++    constexpr int heads = 8;
++    expect(kivi_checkpoint_open_bytes(heads) == kKiviOpenVisitBytes(heads) / 2, "a checkpoint's open region is half the ring");
++    int stale_cases = 0;
++    for (int64_t resume = 1; resume < 700; resume += 7) {
++        for (int ahead = 0; ahead <= 16; ahead += 8) {
++            const int64_t start = kivi_open_start(resume);
++            std::vector<int64_t> ring(kKiviOpenRows, -1);
++            const auto write_to = [&](int64_t from, int64_t to) {
++                for (int64_t p = from; p < to; ++p) ring[(size_t) kivi_open_slot(p)] = p;
++            };
++            write_to(0, resume + ahead);
++            // the region: slots [first, first + 128), the ones the open rows of resume sit in
++            const size_t first = (size_t) (kivi_checkpoint_open_offset(heads, resume) / ((uint64_t) heads * 128 * 2));
++            expect(first + kKiviGroup <= (size_t) kKiviOpenRows && first % kKiviGroup == 0, "the region lies in the ring, group aligned", (long) first, (long) resume);
++            expect(first == (size_t) kivi_open_slot(start), "the region starts at the open group's first slot", (long) first, (long) resume);
++            std::vector<int64_t> saved(ring.begin() + (long) first, ring.begin() + (long) first + kKiviGroup);
++            for (int64_t live_end : {resume + 20, resume + 2 * kKiviGroup + 5, resume + 5 * kKiviGroup + 77}) {
++                std::vector<int64_t> now = ring;
++                const auto run = [&](std::vector<int64_t>& r) {
++                    for (int64_t p = resume + ahead; p < live_end; ++p) r[(size_t) kivi_open_slot(p)] = p;
++                };
++                run(now);
++                bool stale = false;
++                for (int64_t p = start; p < resume; ++p) stale |= now[(size_t) kivi_open_slot(p)] != p;
++                if (resume > start && live_end >= start + 2 * kKiviGroup) {
++                    expect(stale, "a session two groups past the open group has overwritten its rows", (long) resume, (long) live_end);
++                    ++stale_cases;
++                } else {
++                    expect(!stale || live_end >= start + 2 * kKiviGroup, "a session less than two groups past keeps them", (long) resume, (long) live_end);
++                }
++                std::copy(saved.begin(), saved.end(), now.begin() + (long) first);   // the mount
++                for (int64_t p = start; p < resume; ++p) expect(now[(size_t) kivi_open_slot(p)] == p, "after the mount the open rows are their positions' rows", (long) p, (long) live_end);
++            }
++        }
++    }
++    expect(stale_cases > 0, "the scenario that loses rows is exercised");
++}
+ }  // namespace
+ int main() {
+     test_half_helpers();
+@@ -384,6 +426,7 @@ int main() {
+     test_writer_code();
+     test_session_state();
+     test_variants();
++    test_resume_earlier();
+     if (failures != 0) {
+         std::fprintf(stderr, "kv_kivi_ref_test: %d failures\n", failures);
+         return 1;
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index cb130366..c321cbee 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -1187,7 +1187,7 @@ public:
+ 
+     size_t running_bytes() const override {
+         size_t n = 0;
+-        for (const VisitCache& c : vc_) n += (c.ring ? 2 * kv_bytes_of(c) : 0) + conv_ring_bytes();
++        for (const VisitCache& c : vc_) n += (c.ring ? 2 * kv_bytes_of(c) : 0) + conv_ring_bytes() + (m_.cache_kivi() && !c.ring ? (size_t) kivi_checkpoint_open_bytes(kKvHeads) : 0);
+         return n + dspark_.running_bytes();   // DSPARK HOOK
+     }
+ 
+@@ -1212,6 +1212,8 @@ public:
+             to.push_back({c.v_ring, kv_ring});
+             to.push_back({c.a_ring, e_ring});
+             to.push_back({c.m_ring, e_ring});
++            if (m_.cache_kivi() && !c.ring)   // the open group's ring slots: the ring has moved on when this checkpoint is mounted (kv_format.hpp)
++                to.push_back({static_cast<uint8_t*>(c.k_open) + kivi_checkpoint_open_offset(kKvHeads, pos), (size_t) kivi_checkpoint_open_bytes(kKvHeads)});
+         }
+         dspark_.running_state(pos, save, st);   // DSPARK HOOK
+         st.stream = stream_;
+@@ -1244,9 +1246,10 @@ public:
+     // of the open group are not sealed and mean nothing), k_scale the metadata of the groups [0, n / 128), v_scale the open fp16 rows of
+     // the positions [128 * (n / 128), n), which sit in the ring's slots p & 255, one contiguous run. Restoring them re-fills those slots.
+     // What the mechanism did before: the cells by position as above, the window rings and convolution rings by running_state, a rollback
+-    // is "the positions are overwritten". kivi5 needs no ring region in running_state: a checkpoint at `pos` keeps the ring rows of
+-    // [128 * (pos / 128), pos) intact while the session is at most kWindowRows rows past it, as the 256 slots keep those rows apart from
+-    // the rows of the next group (kv_format.hpp).
++    // is "the positions are overwritten". kivi5 adds one region per full visit to running_state: the 128 ring slots of the open group of
++    // `pos` (kivi_checkpoint_open_*). A checkpoint is mounted when the session may be any number of groups past it, and the 256 slots keep
++    // only the last two groups, so the rows [128 * (pos / 128), pos) a query after the mount reads as fp16 have to come back with it. Save
++    // runs while the session is at most kWindowRows rows past pos, when those slots are still intact (the next group's rows go to the other half).
+     model::Result save_cells(std::vector<core::ConversationKv>& kv, int64_t positions) override {
+         if (stale_) return stale();
+         if (m_.wedged()) return wedged();
+-- 
+2.56.1
+

@@ -1,6 +1,6 @@
 # `--kv kivi5` for Inkling 2 Mini: per-channel 5-bit keys in sealed 128-token groups, NVFP4 values
 
-**Nothing here has run on a GPU.** Patches 0016 to 0020 were compiled on the host (`celes@192.168.133.3`, scratch snapshots under `/tmp`) and checked with `ctest -L cpu` only. The parity binary is built and was never run. Tags: **verified** = read from a file in this repository or from a build log; **estimate** = arithmetic, not measured; **hypothesis** = a prediction the GPU window must confirm. GPU steps: `kv-kivi-run-plan.md`.
+**Nothing here has run on a GPU.** Patches 0016 to 0021 were compiled on the host (`celes@192.168.133.3`, scratch snapshots under `/tmp`) and checked with `ctest -L cpu` only. The parity binary is built and was never run. Tags: **verified** = read from a file in this repository or from a build log; **estimate** = arithmetic, not measured; **hypothesis** = a prediction the GPU window must confirm. GPU steps: `kv-kivi-run-plan.md`.
 
 ## Purpose and the offline result
 
@@ -47,7 +47,7 @@ Fixed costs of `kivi5` and `kivi5i4`: open ring 524,288 B per full visit and slo
 
 Today (read from `session.cpp` at the pin): full-visit cells are saved and restored by position (`save_cells`/`restore_cells`, `cell_format()`), window rings and convolution rings are covered by the `running_state` regions, and a rollback is "positions are overwritten". Nothing undoes a rejected row.
 
-For kivi5 (format 7), per full visit: the K and V cells of `n` positions (the open group's key cells are meaningless), `k_scale` = the metadata of the `floor(n/128)` sealed groups, `v_scale` = the open rows of positions `[128*floor(n/128), n)` as one contiguous ring run. `restore_cells` checks `cells == n` and the exact sizes. `running_state` needs no change: ring rows `[128*floor(pos/128), pos)` stay intact while the session is at most 16 rows (`kWindowRows`) past `pos`, because slots of rows `< pos+16` in the same or next group are distinct. Rollback stays "overwrite" (decision 2).
+For kivi5 (format 7), per full visit: the K and V cells of `n` positions (the open group's key cells are meaningless), `k_scale` = the metadata of the `floor(n/128)` sealed groups, `v_scale` = the open rows of positions `[128*floor(n/128), n)` as one contiguous ring run. `restore_cells` checks `cells == n` and the exact sizes. `running_state` gains one region per full visit (kivi5 and kivi5i4): the 128 ring slots of the open group of `pos` (`kivi_checkpoint_open_offset/bytes`, 256 KiB per visit, 2 MiB per checkpoint at 8 visits, a fixed size so `running_bytes()` stays the checkpoint size). Capture is valid because the ring rows `[128*floor(pos/128), pos)` are intact while the session is at most 16 rows (`kWindowRows`) past `pos` (the next group's rows go to the other half). Capture time is not the only time that matters: a checkpoint is mounted later (request_restore.cpp `checkpoint_mount`, also for a parked image resumed at an earlier checkpoint), and by then the session can be two or more groups past `pos`, so the ring holds other tokens' keys in those slots. The region puts the open rows back at mount, and the request rewrites cells from `pos` on as before. Live reuse (`resume` = the live conversation's own length) needs nothing: the session is at `resume`. The alternative, clamping `resume` down to a multiple of 128, does not work: the convolution and window rings of a checkpoint belong to its exact position. Rollback stays "overwrite" (decision 2). Covered by `kv_kivi_ref_test` (ring model, resume past two groups) and the parity binary's `check_kivi_resume_earlier` (built, not run).
 
 ## Capacity (estimate)
 
@@ -73,6 +73,7 @@ Remote `nix build .#basalt-kivi-tests` on `celes@192.168.133.3` (scratch snapsho
 | 0017 | 95/95 | `kivi_seal_kernel`, writers in `ops.cu`/`glue.cu` |
 | 0018, 0019 | 95/95 | `attn_kivi_kernel<16/32>`, `attn_prompt_kernel<Kivi>`, `kivi_ring_flush_kernel`, parity code |
 | 0020 | 95/95 | MODE 1 and 2 instances, `KiviI4`, `K5v4` |
+| 0021 | 95/95 | none (host code and parity code only) |
 
 Registers and local memory (source: `cuobjdump --dump-resource-usage` on the built `inkling2_kv_nvfp4_parity`; the build log has no `ptxas -v`). LOCAL 0 means no local-memory spill in each listed kernel.
 
@@ -90,7 +91,7 @@ Registers and local memory (source: `cuobjdump --dump-resource-usage` on the bui
 | `attn_prompt_kernel<KiviI4>` / `<K5v4>` | 168 / 167 | 0 | 0 | |
 | k8v4 reader for comparison | 180 and 199 | | 0 | |
 
-`git apply --index` of patches 0001..0006 and 0010..0020 in order on a pristine copy of `6035661e`: ok (re-checked after each patch). Two golden generators ran on the Mac in a numpy venv; the cpu test also passed on the Mac with clang++ at `-O1` and `-O3 -ffp-contract=fast`.
+`git apply --index` of patches 0001..0006 and 0010..0021 in order on a pristine copy of `6035661e`: ok (0001..0006, 0010..0021). Two golden generators ran on the Mac in a numpy venv; the cpu test also passed on the Mac with clang++ at `-O1` and `-O3 -ffp-contract=fast`.
 
 ## Not verified
 
