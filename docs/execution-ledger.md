@@ -1,0 +1,118 @@
+# Project Inkling Phase II: execution ledger
+
+Authoritative tracker. Statuses: DONE, RUNNING, READY (can start now), BLOCKED (names the dependency), OPEN. Every result entry must name its raw artifact. Nothing below is a measurement unless it cites one. Updated: 2026-11-29 (Sat Nov 28 23:2x PST on host).
+
+## 0. Verified state at start of Phase II
+| Fact | Evidence |
+|---|---|
+| Repo HEAD is `58a9006` (the status brief). No commits since; `origin/main` has none ahead. | `git log 58a9006..HEAD` empty; `git fetch` |
+| No new results have been committed after the brief. The kivi5 matrix is still running on the host. | `results/` newest dir `2026-11-29-kivi5`; host process below |
+| Host `esnixi` (`ssh celes@192.168.133.3`): `qwen27b.service` inactive (agreed window), GPU lease file `/run/arcane-gpu/5090.lock`, 20.4 GiB VRAM in use by the campaign. | `systemctl is-active`, `nvidia-smi` on 2026-11-28 23:22 PST |
+| Running: `inkling2-quality kld-matrix run` (pid 706296, started 23:00), kivi5 build `/nix/store/70ss1vdl...-basalt-inkling2-kivi-tests-0.5.7`, pairs `fp16:fp8, fp16:kivi5, fp8:kivi5, fp16:fp16b`, depths 32K..256K, seeds 1,2,3, out `~/inkling-evidence/kivi5bb/kld-truth`. At 23:22 depths 32768 and 65536 had finished streams, 131072 in progress. | `ps`, `ls kld-truth` |
+| Queued after it (per the brief, section 11): kivi5 full2, then full3 for fp8, kivi5, k8v4, NVFP4 f6, fp8 rerun, FP8-vs-f16 prompt attention (about 10 h). Not independently confirmed from a driver script yet. | brief only |
+| Deployed Qwen: `qwen27b.service`, python server `frontend/server.py` on 127.0.0.1:8010, `KV_DTYPE=nvfp4`, `SPEC=dflash2`, `MAX_SEQS=4`, `MAX_TOKENS=262144`, `MAX_TOKENS_FIT=1`, `WEIGHTS=gdnfp4`, `Q27_DRAFT_QUANT=fp4`, `STATE_HOST_CACHE=32`, `VISION=host`, served name `qwen3.8-27b-nvfp4`, runs as user `vllm` through `gpu_launch.py` (blocking flock on the lease). Runtime files `qwen27b-runtime-files-0.1.0+date=2026-11-26_8489ecb`. | `systemctl cat qwen27b.service` |
+| Qwen server API has `/v1/chat/completions` (seed, tools, `max_tokens`, `usage`, `timings`), `/tokenize`, `/metrics`, `/health`; thinking is on by default (`enable_thinking`). The local qwen3-27b-5090 checkout is a different branch (`fcf43ee`, `pr/nixos-flake-celes`) than the deployed `0594e77c`; the deployed revision's code has not been read yet. | `frontend/server.py` |
+| Build constraints: CUDA flake builds only on the host; the Mac (aarch64, no GPU) can run CPU-side harness code, doc work and `selftest` (139 tests pass, 20 skipped). | `inkling2-quality selftest` |
+
+## 1. Architecture decisions (supersede the brief's open items)
+| ID | Decision | Consequence recorded here |
+|---|---|---|
+| AD-1 | Pin+patches on Basalt `6035661e` stays. Patches grouped: correctness/reliability, production optimization, experimental research, integration/deployment. | Patch regroup is WP-A1. Upstream candidates: 0012 writer fix, 0022 kivi5 prompt-ring fix, 0010 dump. |
+| AD-2 | Official NVFP4/MXFP8 pack is the production candidate. IQ3_S is an isolated experimental profile and is never auto-selected. | Service module must have no code path that falls back to IQ3_S. |
+| AD-3 | KV hierarchy fp16 (truth), fp8 (reference), kivi5 (preferred candidate), NVFP4 f6 (max capacity), k8v4 (kept if task quality is better), kivi5i4 (experimental). Select by qualified agent throughput, not KLD. | |
+| AD-4 | FP8 prompt attention stays selectable; f16 is the reference until tool-call quality is qualified. On a reproducible regression, test mixed precision by visit/head before rejecting. | |
+| AD-5 | Qwen stays production default. No silent migration. Keep GPU lease and windows. | Every GPU job below is gated on a window. |
+
+## 2. Work packages
+Priority P0..P8 from the mission. "Gate" is the acceptance criterion; none is met unless a result row says so.
+
+### P0 Finish the current campaign
+| WP | Task | Status | Depends | Gate / next |
+|---|---|---|---|---|
+| P0-1 | kivi5 exact full-vocabulary KLD matrix (`kld-truth`) | RUNNING (started 23:00) | none | Pull `kld-truth/` when `done`; run `kld-matrix report`; check fp16:fp16b is exactly 0 and the binary path in `results.json` is the kivi build. |
+| P0-2 | kivi5 full2 | BLOCKED on P0-1 | P0-1 | Verdict by pre-registered gates; compare against the existing fp8 full2 baseline from the same profile and seed. |
+| P0-3 | full3 set (fp8, kivi5, k8v4, NVFP4 f6, fp8 rerun, FP8-vs-f16 prompt attention) | BLOCKED on P0-2 | P0-2 | Report PASS/FAIL/INCONCLUSIVE per format. Do not touch the queue. |
+| P0-4 | Provenance audit: each run's `run.engine_bin`, pack sha256, `--kv`, `BASALT_PROMPT_ATTN` env, prompt hashes match the intended configuration | READY (CPU, on pulled results) | results arriving | Written as `docs/campaign-audit.md`. Any mismatch is investigated before analysis. |
+| P0-5 | Failure analyses: tool-call semantic errors, truncation, context-depth and visit/head correlation, prompt-vs-decode difference, page-boundary and speculative correctness | BLOCKED on P0-3 | P0-3 | Reuse `docs/quality-toolcall-v2-analysis.md` method on full3. |
+| P0-6 | Preliminary Inkling candidate selection | BLOCKED on P0-5 | P0-5 | If nothing passes, diagnose; gates are not weakened. |
+
+### P1 Qwen comparative baseline (critical path)
+| WP | Task | Status | Depends | Gate / next |
+|---|---|---|---|---|
+| P1-1 | Harness attaches to an external OpenAI-style server: `run --endpoint URL [--tokenize-url] [--served-model]`, remote tokenizer sizing via `/tokenize`, KLD refused in this mode | **DONE** (this commit). Selftest 139 pass; plumbing check against `stub_openai.py` ran (smoke, needle 32K x4). Not yet run against real Qwen. | none | |
+| P1-2 | Read the deployed Qwen revision `0594e77c` and its template/tool parser; confirm which checkout the service executes | READY (host, read-only) | none | Fixes the thinking/effort methodology (below). |
+| P1-3 | Equal-semantics protocol: same tasks, each model's own chat template and tool schema; thinking mode matched to what OmniRoute/Menagerie actually send to each; token caps expressed per task, not per token count | OPEN decision, evidence needed from OmniRoute/Menagerie request logs | P1-2, P3 inspection | Record the choice and its reason before any Qwen number is produced. |
+| P1-4 | Qwen's 262144 limit: contexts above 262144 are `capacity_refused`, not failures; the 256K depth needs headroom (`SPEC_MARGIN`, output) so 256K-class prompts must be sized with Qwen's tokenizer | READY | P1-1 | Qwen/Inkling context sizing uses each tokenizer's count of the same source text. |
+| P1-5 | Qwen quality run `full3` (and `full2`) on deployed config, 3 repeats for noise floor | BLOCKED on GPU window after P0 | P1-1..4, window | The window needs `qwen27b` stopped and restarted afterward; or run on the live service with the harness, since the deployed engine is the thing being measured (open question below). |
+| P1-6 | Speed/latency/VRAM/energy for Qwen as deployed: prefill and decode tok/s, TTFT, ITL (from `usage`/`timings`), `nvidia-smi` memory and power samples, shared KV capacity from `/metrics` | READY to script, BLOCKED to run | window | |
+| P1-7 | Decision matrix with raw evidence | BLOCKED | P1-5, P1-6, P2 | Do not use cross-model KLD or top-1. |
+
+Open question: measuring the deployed Qwen needs it serving. The harness can run against the live service without stopping it (production traffic shares the 4 slots, so latency numbers would be contaminated). Quality numbers are unaffected. Plan: quality against the live service at low priority, speed/latency in a window. Decide with the user only if a window is needed beyond the already agreed ones.
+
+### P2 Freeze preliminary Inkling profile
+| WP | Task | Status | Depends |
+|---|---|---|---|
+| P2-1 | Choose KV and prompt-attention defaults from P0 | BLOCKED | P0-6 |
+| P2-2 | Add gates: truncation-rate increase upper bound <= +2 pp; semantic tool-call validity; multi-step coding correctness; unintended-modification detection; instruction adherence; operational correctness. Pre-register before the data are seen. | READY (harness code, CPU) | none |
+| P2-3 | Split fixtures into development / regression / qualification / holdout; seed ranges and repository sets recorded; holdout is run once | READY | none |
+| P2-4 | Power from measured cluster variance (existing `iq.power`), more independent prompts and repositories | READY | P2-3 |
+
+### P3 Concurrent inference
+| WP | Task | Status | Depends |
+|---|---|---|---|
+| P3-1 | Read Basalt's `serve/`, scheduler, `session.cpp`, KV pool, expert dispatch, speculative code at the pin; tabulate what exists for: multiple sequences, continuous batching, mixed prefill/decode, per-session spec state, prefix cache, cancellation, parking, fairness, admission, dynamic KV, per-request context guarantees | READY (CPU; Basalt tree on the host or the pinned source) | none |
+| P3-2 | Load generator for the matrix (1,2,4,8,16,32 agents; contexts per the mission table), metrics list as in the mission, homogeneous and heterogeneous mixes | READY (CPU) | P3-1 shapes the API |
+| P3-3 | Measure on GPU | BLOCKED | P2-1, window |
+| P3-4 | MoE expert-reuse profiling across sessions and verification rows; adaptive batching hypothesis | BLOCKED | P3-3 baseline |
+| P3-5 | Implement missing capabilities | BLOCKED | P3-1 gap list |
+
+### P4 Native-weight 1M context
+| WP | Task | Status | Depends |
+|---|---|---|---|
+| P4-1 | Measure under-load PCIe bandwidth (pinned H2D/D2H, and with an active decode), NUMA/topology (`numactl -H`, `lspci -vv`), NVMe bandwidth, two-NVMe striping check | READY (CPU/host, short GPU copy test needs a window) | window for the GPU part |
+| P4-2 | Expert placement sweep with Basalt's elastic placement: resident expert count vs KV positions vs tok/s; profile routing popularity on coding workloads | BLOCKED | P2-1, window |
+| P4-3 | Long-context quality at 32K to 1 Mi with real source corpora, depth deciles | BLOCKED | P4-2 |
+| P4-4 | Historical-KV tiering feasibility arithmetic before any implementation (bytes per decode step over PCIe vs 9-12 ms window) | READY (CPU arithmetic) | P4-1 |
+
+### P5 Menagerie agentic evaluation
+| WP | Task | Status | Depends |
+|---|---|---|---|
+| P5-1 | Read Menagerie's workflow, orchestration, tool schema, retry behavior | READY (clone `celesrenata/menagerie`) | none |
+| P5-2 | Harness with disposable worktrees/containers, deterministic validators, repositories chosen for diversity; token/tool/retry/energy accounting | READY (CPU) | P5-1 |
+| P5-3 | Run Qwen vs Inkling, single and concurrent | BLOCKED | P1, P2, P3 |
+
+### P6 Integration
+| WP | Task | Status | Depends |
+|---|---|---|---|
+| P6-1 | OmniRoute: read provider/model config, routing, capability and context metadata, cancellation, errors, fallback | READY | none |
+| P6-2 | Routing policy and accurate capability advertising; no silent downgrade | BLOCKED | P6-1, P3 admission API |
+| P6-3 | `services.inkling2-rtx`: readiness/health, structured logs, graceful stop, restart policy, lease handling, state dir; apply `docs/nix-flakes-refactored-integration.patch` only to a staged copy of host config, never to production directly | READY (review), apply BLOCKED on a deploy window | none |
+| P6-4 | Metrics endpoint and Grafana dashboard definitions; no prompt or tool-argument text in telemetry | READY after P3-1 | P3-1 |
+
+### P7 Speculative and hardware work
+| WP | Task | Status | Depends |
+|---|---|---|---|
+| P7-1 | DSpark acceptance study (context, KV format, prompt-attention precision, workload, concurrency); greedy-equivalence check against non-speculative | BLOCKED | P2-1, window |
+| P7-2 | Adaptive depth policy | BLOCKED | P7-1, P3 |
+| P7-3 | Bounded NVFP4-key offline study (affine smoothing, scale/offset in the 8 pad bytes, query-weighted scale, per-row gain, sink compensation, sensitive-head precision) against kivi5 on held-out dumps. Dumps exist (patch 0010). Time-boxed; CUDA only if clearly better | READY (CPU, Mac or host) | none |
+| P7-4 | SM120 instruction verification and fresh profile under concurrent load | BLOCKED | P3-3 |
+
+### P8 Reliability and promotion
+Fault-injection, cancellation, disconnect, eviction, park/restore, restart and cross-session isolation tests; sanitizer runs; 72 h soak; holdout run; promotion report. All BLOCKED on P2, P3, P6.
+
+### A: Cross-cutting
+| WP | Task | Status |
+|---|---|---|
+| A1 | Regroup patches into four categories and mark upstream candidates | READY |
+| A2 | Consolidated status document updated at every milestone | OPEN |
+
+## 3. Change log
+| Date | Commit | Entry |
+|---|---|---|
+| 2026-11-29 | (this commit) | Ledger created. Harness gains `--endpoint`, `--tokenize-url`, `--served-model` and remote tokenizer sizing; `stub_openai.py` added for plumbing checks. |
+
+## 4. Rejected and closed (from earlier work, carried forward)
+Decode glue fusion (patches-fuse), expert-tile tuning (patches-expert), W4A4 decode experts, L2 persisting, 2:4 sparsity, 2-bit experts. Reopen only with a materially different hypothesis.
+
+## 5. Unresolved defects
+None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by patch 0022 and its parity passes.
