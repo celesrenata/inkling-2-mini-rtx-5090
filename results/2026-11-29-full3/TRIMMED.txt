@@ -1,0 +1,2 @@
+2026-11-29T01:34:56-08:00 trimmed pid 1858954: --out /home/celes/inkling-evidence/quality/full3/kivi5
+2026-11-29T01:35:06-08:00 trimmed pid 2253014: --out /home/celes/inkling-evidence/quality/full3/k8v4

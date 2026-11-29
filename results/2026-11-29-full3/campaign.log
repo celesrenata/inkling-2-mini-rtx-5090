@@ -1,0 +1,8 @@
+2026-11-29T01:44:02-08:00 old driver /tmp/f3.sh stopped
+2026-11-29T01:44:02-08:00 f3-trim watcher stopped
+2026-11-29T01:44:02-08:00 campaign start (PREFILL=1, BUDGET=4500)
+2026-11-29T01:44:02-08:00 fp8: complete, skipped
+2026-11-29T01:44:02-08:00 nvfp4-f6: already running (pid 2254274), waiting
+2026-11-29T02:24:32-08:00 nvfp4-f6: complete, skipped
+2026-11-29T02:24:32-08:00 nvfp4-f6: complete, skipped
+2026-11-29T02:24:44-08:00 kivi5i4: start
