@@ -38,6 +38,10 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--port", type=int, default=18080)
     r.add_argument("--budget-seconds", type=float, default=None, help="hard abort (smoke default 900)")
     r.add_argument("--effort", default="low", help="reasoning_effort sent to the server")
+    r.add_argument("--split", choices=("development", "regression", "qualification", "holdout"), default=None,
+                   help="fixture split (iq/splits.py): the seed must lie in the split; code-edit uses the split's tasks")
+    r.add_argument("--holdout-ledger", default=None, help="holdout ledger file (default results/holdout-ledger.json)")
+    r.add_argument("--label", default=None, help="run label recorded in the run info; required for --split holdout")
     r.add_argument("--dry-run", action="store_true", help="build and hash prompts, print the plan, start nothing")
 
     c = sub.add_parser("compare", help="compare two result dirs/files with gates G1-G4")
@@ -72,6 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--discordance", type=float, required=True)
     w.add_argument("--margin", type=float, required=True, help="percentage points")
 
+    sp = sub.add_parser("split-power", help="cluster-variance power estimate for the splits (ESTIMATE, CPU only)")
+    sp.add_argument("--out", default=None, help="write the markdown report here (default: print)")
+    sp.add_argument("--discordance-mult", type=float, default=1.0, help="scale the observed cluster variance (sensitivity)")
     s = sub.add_parser("selftest", help="CPU-only self tests")
     s.add_argument("--only", default=None, help="comma list of groups: core,t1-4,t5-7,e2e")
 
@@ -92,6 +99,9 @@ def cmd_power(a) -> int:
     return 0
 
 
+def cmd_split_power(a) -> int:
+    from . import splitpower
+    return splitpower.main(a)
 def cmd_list(a) -> int:
     print("Time figures are ESTIMATES from documented speeds, not measurements from this harness.")
     print(f"model: prefill {profiles.PREFILL_TOK_S:.0f} tok/s, decode {profiles.DECODE_TOK_S:.0f} tok/s, "
@@ -179,6 +189,6 @@ def main(argv=None) -> int:
     if a.cmd == "selftest":
         from . import selftest
         return selftest.main(a.only)
-    return {"run": cmd_run, "compare": cmd_compare, "list": cmd_list, "power": cmd_power,
+    return {"run": cmd_run, "compare": cmd_compare, "list": cmd_list, "power": cmd_power, "split-power": cmd_split_power,
             "calibrate": cmd_calibrate,
                                   "kld-matrix": cmd_kld_matrix}[a.cmd](a)

@@ -96,6 +96,30 @@ The harness differs in four ways: temperature 0 plus seed, `reasoning_effort: lo
 - **(e) OPEN:** margins for a model-vs-model comparison. They are inherited from the KV gates; the user confirms.
 - **(f) OPEN:** a third repository set. It needs the user (vendoring and license).
 
+## 4. Fixture splits and power (P2-3, P2-4)
+Source: `tools/inkling2-quality/iq/splits.py` (read from code). `run --split NAME [--holdout-ledger PATH] [--label TEXT]` refuses a seed outside the split (rc 2), passes the split's task ids to the code-edit builder, and records `split` and `label` in the run info only when set. Default builder output is unchanged (`fixtures_full_hashes.json` is identical).
+| Split | Seeds | Code-edit tasks (of 38) | basalt / qwen tasks | Use |
+|---|---|---|---|---|
+| development | 100-199 (100) | 11 (`sha256(id)[:8] % 4 == 0`) | 10 / 1 | tuning, any number of runs |
+| regression | 1234 only | all 38 | 31 / 7 | the seed of every archived result |
+| qualification | 2000-2009 (10) | 18 (`% 4` in 1, 2) | 14 / 4 | the model comparison, repeats allowed |
+| holdout | 9000-9004 (5) | 9 (`% 4 == 3`) | 7 / 2 | run once per label |
+Holdout runs once: `run --split holdout` needs `--label`, and registers `{label, signature, utc}` in `results/holdout-ledger.json` before the first request. A second registration of the same label is refused (rc 2). A resumed run (same results dir and signature) is the same registered run and is not re-registered.
+**Not repository-disjoint.** The vendored corpus and the code-edit pool contain two repositories (basalt, qwen). The splits are seed-disjoint, and the code-edit tasks are function-disjoint, but every split draws filler and tasks from the same two repositories. A third repository set is OPEN (3.1 (f)); it needs the user (vendoring and license).
+### 4.1 Power (ESTIMATE)
+`inkling2-quality split-power` writes `results/2026-11-29-ws-a-power/split-power.md`. It is an ESTIMATE: a normal approximation from the archived fp8 vs compressed-KV results (`legacy`, `f6`, `k8v4`), not Qwen data. SE = sqrt(V0 / K), where V0 is the per-cluster variance at true effect 0. Gates with no archived discordant item use the `power.py` design floor d = 0.04 (marked in the table). Gate S uses the toolcall score discordance as a proxy, because no semantic metric is archived.
+Clusters for 80% power to pass at true effect 0 (ESTIMATE), against one `full3` run:
+| Gate | K80 | clusters in one run |
+|---|---|---|
+| G1 pooled | 785 | 391 |
+| G2 needle | 102 | 19 |
+| G2 crossfile | 50 | 120 |
+| G2 contradiction | 3 | 72 |
+| G2 toolcall (floor) | 25 | 150 |
+| G2 codeedit (floor) | 25 | 30 |
+| T truncation | 424 | 391 |
+| S toolcall proxy (floor) | 25 | 150 |
+Reading (ESTIMATE): one `full3` run is too small for G1 (about 2 runs needed), T (about 1.1 runs) and the needle G2 (about 5.4 runs). Pooling the 10 qualification seeds gives enough clusters for all of them; the 5 holdout seeds do not for needle G2 (pass probability 0.78 at effect 0). Code-edit tasks repeat across seeds, so pooled seed counts overstate independent code-edit clusters (not modelled).
 ## Ledger update (for the orchestrator to merge)
 
 Same table shape as `docs/execution-ledger.md` section 2. `docs/execution-ledger.md` is not edited by this workstream. Later WS-A steps append rows below.
@@ -104,3 +128,5 @@ Same table shape as `docs/execution-ledger.md` section 2. `docs/execution-ledger
 |---|---|---|---|---|
 | P1-2 | Read the deployed Qwen revision and its template/tool parser; confirm which checkout the service executes | **DONE** (read-only, 2026-11-29). Running frontend is fork `main@8489ecb` (37/37 runtime files byte-equal); `0594e77c` is only an ancestor, its link to the engine UNVERIFIED; Mac checkout `fcf43ee` is not the deployed code. See `docs/ws-a-qwen-baseline.md` section 1 and `findings-qwen.md` sections 1-2. | none | Thinking default on, effort map low/medium/xhigh, T<=0 greedy: fixes the methodology in section 3. |
 | P1-3 | Equal-semantics protocol: same tasks, each model's own template and tool schema; thinking/effort matched to what OmniRoute/Menagerie send; caps per task | **DONE with OPEN** items (a)-(f). Protocol recorded in `docs/ws-a-qwen-baseline.md` sections 2-3 from code reads (Menagerie `6a022be`, OmniRoute `1f4b0638`); no request logs read, production effort UNVERIFIED. Evidence: `findings-qwen.md` section 3. | P1-2 | Primary arm greedy + effort low; secondary arm client-default, 3 seeds. User confirms (b), (e), (f); (a) needs a request log. |
+| P2-3 | Fixture splits: development, regression, qualification, holdout; seed ranges, code-edit task partition, holdout-once ledger, `run --split/--label` | **DONE** (CPU only). `iq/splits.py`; splits are not repository-disjoint (two repositories); third repository set OPEN. See `docs/ws-a-qwen-baseline.md` section 4. | P2-2 | Holdout runs once per label; the qualification split carries the model comparison. |
+| P2-4 | Cluster-variance power script on existing results | **DONE** (CPU only). `inkling2-quality split-power`; output `results/2026-11-29-ws-a-power/split-power.md`, labelled ESTIMATE (archived KV-format results, not Qwen data). | P2-3 | One `full3` run does not reach 80% power for G1, T or needle G2 at effect 0; pool qualification seeds. |

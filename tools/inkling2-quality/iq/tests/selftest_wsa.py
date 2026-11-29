@@ -2,13 +2,18 @@
 synthetic compare() runs, `unintended_modification` and `adherent`. CPU only."""
 from __future__ import annotations
 import ast
+import contextlib
+import io
 import json
+import math
+import os
 import re
+import tempfile
 import unittest
-from .. import report
+from .. import cli, report, splitpower, splits, stats
 from ..adherence import adherent
 from ..tokens import TokenCounter
-from . import codeedit
+from . import REGISTRY, codeedit
 def _res(kv: str, spec: dict, mutate=None) -> dict:
     """spec {test: n_items}; every item is its own cluster, score 1.0. mutate(test, i, item_kwargs) may edit them."""
     res = report.new_results({"kv": kv, "profile": "full", "seed": 1, "max_context": 1000})
@@ -200,4 +205,94 @@ class UnintendedTests(unittest.TestCase):
         self.assertEqual(r["metrics"]["unintended"], 1)
         r = codeedit.score_source(self.multi, codeedit.oracle(self.multi))
         self.assertEqual((r["score"], r["metrics"]["unintended"]), (1.0, 0))
-CLASSES = [TriStateTests, GateCompareTests, AdherenceTests, UnintendedTests]
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+class SplitTests(unittest.TestCase):
+    def test_seed_ranges_disjoint(self):
+        names = ("development", "qualification", "holdout")
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                self.assertFalse(set(splits.seeds(a)) & set(splits.seeds(b)), (a, b))
+        for n in names:
+            self.assertNotIn(1234, splits.seeds(n))
+        self.assertEqual(splits.seeds("regression"), (1234,))
+
+    def test_task_partition_disjoint_and_complete(self):
+        dev, qual, hold = (set(splits.task_ids(n)) for n in ("development", "qualification", "holdout"))
+        self.assertFalse(dev & qual or dev & hold or qual & hold)
+        everything = {t["id"] for t in codeedit.load_tasks("v2")}
+        self.assertEqual(len(everything), 38)
+        self.assertEqual(dev | qual | hold, everything)
+        self.assertIsNone(splits.task_ids("regression"))
+
+    def test_build_task_ids_filter_and_default_hashes(self):
+        counter = TokenCounter.approximate("selftest")
+        ids = splits.task_ids("holdout")
+        cases = codeedit.build(32 * 1024, 9000, 6, counter, "v2", task_ids=ids)
+        used = {c.truth["task"] for c in cases} | {m["task"] for c in cases for m in c.truth.get("multi", [])}
+        self.assertTrue(used and used <= set(ids))
+        with open(os.path.join(HERE, "fixtures_full_hashes.json")) as f:
+            want = json.load(f)["codeedit"]
+        got = {c.case_id: c.prompt_hash for c in REGISTRY["codeedit"].build(32 * 1024, 1234, 2, counter)}
+        self.assertEqual(got, want)
+
+    def test_holdout_ledger_refuses_repeat(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "ledger.json")
+            splits.register_holdout(path, "a", "sig1")
+            splits.register_holdout(path, "b", "sig2")
+            with self.assertRaises(splits.SplitError):
+                splits.register_holdout(path, "a", "sig3")
+            with open(path) as f:
+                rows = json.load(f)
+            self.assertEqual([r["label"] for r in rows], ["a", "b"])
+            self.assertEqual(set(rows[0]), {"label", "signature", "utc"})
+
+    def test_run_refuses_seed_outside_split(self):
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            rc = cli.main(["run", "--kv", "x", "--out", d, "--engine-bin", "/nonexistent/bin/x", "--model", "/nonexistent/m", "--dry-run", "--split", "qualification", "--seed", "1"])
+        self.assertEqual(rc, 2)
+        self.assertIn("not in split", err.getvalue())
+
+    def test_run_accepts_seed_in_split_and_holdout_needs_label(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["run", "--kv", "x", "--out", d, "--engine-bin", "/nonexistent/bin/x", "--model", "/nonexistent/m", "--dry-run", "--split", "qualification",
+                                       "--seed", "2000"]), 0)
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cli.main(["run", "--kv", "x", "--out", d, "--engine-bin", "/nonexistent/bin/x", "--model", "/nonexistent/m", "--dry-run", "--split", "holdout",
+                                           "--seed", "9000"]), 2)
+
+
+class SplitPowerTests(unittest.TestCase):
+    def test_closed_form_se_and_cross_check(self):
+        # 40 clusters of 1 item, 4 with |d| = 1: V0 = mean(d^2) = 0.1, SE(K) = sqrt(V0 / K)
+        rows = [(1, 1)] * 2 + [(1, -1)] * 2 + [(1, 0)] * 36
+        st = splitpower.cluster_stats(rows)
+        self.assertAlmostEqual(st["v0"], 0.1)
+        self.assertAlmostEqual(splitpower.se_pp(st["v0"], 400), 100 * math.sqrt(0.1 / 400))
+        want = {r["true_loss_pp"]: r["p_pass"] for r in stats.power(400, 0.1, 5.0, losses=(0, 3, 5))}
+        for e in (0, 3, 5):
+            self.assertAlmostEqual(splitpower.p_pass(st["v0"], 400, 5.0, e), want[e])
+        k80 = splitpower.clusters_needed(0.1, 5.0)
+        self.assertGreaterEqual(splitpower.p_pass(0.1, k80, 5.0, 0.0), 0.80)
+        self.assertLess(splitpower.p_pass(0.1, k80 - 1, 5.0, 0.0), 0.80)
+
+    def test_design_effect_with_clustered_items(self):
+        # 10 clusters of 4 items; items inside a cluster move together: d = +-4 in 4 clusters, 0 elsewhere
+        rows = [(4, 4)] * 2 + [(4, -4)] * 2 + [(4, 0)] * 6
+        st = splitpower.cluster_stats(rows)
+        self.assertAlmostEqual(st["deff"], 4.0)
+        self.assertAlmostEqual(st["icc"], 1.0)
+
+    def test_report_is_labelled_estimate(self):
+        recs = [("crossfile", 32768, 1, 1 if i % 10 == 0 else 0, 0, False, False) for i in range(50)]
+        recs += [(t, 32768, 1, 0, 0, i == 0, False) for t in ("needle", "contradiction", "toolcall", "codeedit")
+                 for i in range(5)]
+        text = splitpower.report_md({"recs": {"synthetic": recs}})
+        self.assertIn("ESTIMATE", text.splitlines()[0])
+        self.assertIn("not repository-disjoint", text)
+
+
+CLASSES = [TriStateTests, GateCompareTests, AdherenceTests, UnintendedTests, SplitTests, SplitPowerTests]
