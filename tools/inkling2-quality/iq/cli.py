@@ -93,6 +93,9 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--discordance", type=float, required=True)
     w.add_argument("--margin", type=float, required=True, help="percentage points")
 
+    po = sub.add_parser("pool", help="pool runs of different seeds (code-edit clustered by task)")
+    po.add_argument("runs", nargs="+")
+    po.add_argument("--out", required=True)
     sp = sub.add_parser("split-power", help="cluster-variance power estimate for the splits (ESTIMATE, CPU only)")
     sp.add_argument("--out", default=None, help="write the markdown report here (default: print)")
     sp.add_argument("--discordance-mult", type=float, default=1.0, help="scale the observed cluster variance (sensitivity)")
@@ -114,6 +117,11 @@ def cmd_power(a) -> int:
     for r in rows:
         print(f"{r['true_loss_pp']:>14} | {r['p_pass']:7.3f} | {r['p_fail']:.3f}")
     return 0
+
+
+def cmd_pool(a) -> int:
+    from . import pool
+    return pool.cmd_pool(a)
 
 
 def cmd_split_power(a) -> int:
@@ -256,6 +264,6 @@ def main(argv=None) -> int:
         from . import selftest
         return selftest.main(a.only)
     return {"run": cmd_run, "compare": cmd_compare, "compare-models": cmd_compare_models,
-            "speed-summary": cmd_speed_summary, "list": cmd_list, "power": cmd_power, "split-power": cmd_split_power,
+            "speed-summary": cmd_speed_summary, "list": cmd_list, "power": cmd_power, "split-power": cmd_split_power, "pool": cmd_pool,
             "calibrate": cmd_calibrate,
                                   "kld-matrix": cmd_kld_matrix}[a.cmd](a)

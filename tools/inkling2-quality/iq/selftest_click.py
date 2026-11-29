@@ -74,7 +74,37 @@ class ClickVariant(unittest.TestCase):
         self.assertNotIn("class _OptionParser", text)
 
 
-CLASSES = [ClickVariant]
+class PoolTests(unittest.TestCase):
+    def _run(self, d, seed, items, **run):
+        import json, os
+        os.makedirs(d, exist_ok=True)
+        json.dump({"schema": 1, "run": dict({"seed": seed, "profile": "full3", "kv": "nvfp4"}, **run), "items": items,
+                   "capacity_refused": [], "kld": {}, "complete": True, "seconds": 1}, open(os.path.join(d, "results.json"), "w"))
+
+    def test_pool_clusters(self):
+        import tempfile, os
+        from . import pool
+        ce = lambda i, task: {"test": "codeedit", "ctx": 32768, "item_id": f"codeedit-32-00{i}", "cluster": f"codeedit-32-00{i}",
+                              "score": 1.0, "metrics": {"task": task}}
+        cf = {"test": "crossfile", "ctx": 32768, "item_id": "crossfile-32-000", "cluster": "crossfile-32-000", "score": 1.0}
+        with tempfile.TemporaryDirectory() as d:
+            self._run(f"{d}/a", 2000, [ce(0, "t1"), ce(1, "t2"), cf])
+            self._run(f"{d}/b", 2001, [ce(0, "t1"), cf])
+            out = pool.pool([f"{d}/a", f"{d}/b"])
+            cl = {i["item_id"]: i["cluster"] for i in out["items"]}
+            self.assertEqual(cl["s2000:codeedit-32-000"], "codeedit:t1")
+            self.assertEqual(cl["s2001:codeedit-32-000"], "codeedit:t1")
+            self.assertEqual(cl["s2000:crossfile-32-000"], "s2000:crossfile-32-000")
+            self.assertNotEqual(cl["s2000:crossfile-32-000"], cl["s2001:crossfile-32-000"])
+            self._run(f"{d}/c", 2000, [cf])
+            with self.assertRaises(pool.PoolError):
+                pool.pool([f"{d}/a", f"{d}/c"])
+            self._run(f"{d}/e", 2002, [cf], kv="fp8")
+            with self.assertRaises(pool.PoolError):
+                pool.pool([f"{d}/a", f"{d}/e"])
+
+
+CLASSES = [ClickVariant, PoolTests]
 
 
 if __name__ == "__main__":

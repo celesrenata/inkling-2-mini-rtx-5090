@@ -341,6 +341,7 @@ def score_answer(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
     task = next(x for x in load_tasks([t["task"]]))
     mutated = mutate(task["file_src"], t["qualname"], t["kind"], t["site"])
     m = {"kind": t["kind"], "block": False, "spliced": False, "timed_out": False, "family": task["family"],
+         "task": t["task"],
          "locate": bool(t.get("locate"))}
     ok = 0.0
     block = ce.first_python_block(answer_text)
