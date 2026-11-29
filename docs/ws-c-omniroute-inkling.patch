@@ -1,0 +1,157 @@
+From 77773cbeb1098009f7b3e8a0ef5e7a7daf18e7a8 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 23:37:54 -0800
+Subject: [PATCH] feat: add inkling local provider profile and read Basalt
+ meta.n_ctx window
+
+Adds the 'inkling' local self-hosted provider (passthrough, no declared window)
+and maps /v1/models meta.n_ctx to inputTokenLimit in model discovery
+(meta.n_ctx_train is ignored).
+Verified: node --test on inkling-provider-profile, vllm-max-model-len-12858,
+provider-hints, providers-constants-split, providers-page-utils,
+ollama-local-provider, providers-route-managed-catalog: 57 pass, 0 fail.
+Not run: full suite, lint, typecheck, build.
+---
+ open-sse/executors/default.ts               |  1 +
+ src/lib/providerModels/modelDiscovery.ts    |  4 ++
+ src/shared/constants/providers.ts           |  1 +
+ src/shared/constants/providers/local.ts     | 19 ++++++++
+ tests/unit/inkling-provider-profile.test.ts | 50 +++++++++++++++++++++
+ 5 files changed, 75 insertions(+)
+ create mode 100644 tests/unit/inkling-provider-profile.test.ts
+
+diff --git a/open-sse/executors/default.ts b/open-sse/executors/default.ts
+index 2e629da6d..325c1ce7c 100644
+--- a/open-sse/executors/default.ts
++++ b/open-sse/executors/default.ts
+@@ -386,6 +386,7 @@ export class DefaultExecutor extends BaseExecutor {
+       case "modal":
+       case "reka":
+       case "vllm":
++      case "inkling":
+       case "lemonade":
+       case "llamafile":
+       case "triton":
+diff --git a/src/lib/providerModels/modelDiscovery.ts b/src/lib/providerModels/modelDiscovery.ts
+index 969e15ae5..eebcff610 100644
+--- a/src/lib/providerModels/modelDiscovery.ts
++++ b/src/lib/providerModels/modelDiscovery.ts
+@@ -615,6 +615,9 @@ export function normalizeDiscoveredModels(
+     // window as `max_model_len`, the value the engine was actually started with.
+     // Without it a vLLM model syncs with no window at all and the resolver hands
+     // out the 128K default, understating a 250K deployment by half. #12858
++    // Basalt (Inkling) and llama.cpp-style servers report the loaded window as
++    // `meta.n_ctx`. Only `n_ctx` is read: `meta.n_ctx_train` is the training
++    // window, not what the engine was started with, and must never be advertised.
+     // Anthropic Models API reports the window as `max_input_tokens` and the output
+     // cap as `max_tokens`. #14159 briefly treated `max_tokens` as a window candidate;
+     // that mapped Claude Opus 5 to 128K instead of 1M. Do not put `max_tokens` here.
+@@ -624,6 +627,7 @@ export function normalizeDiscoveredModels(
+       record.contextWindow,
+       record.max_model_len,
+       record.maxModelLen,
++      asRecord(record.meta).n_ctx,
+       record.max_context_window,
+       record.max_input_tokens,
+       record.maxInputTokens,
+diff --git a/src/shared/constants/providers.ts b/src/shared/constants/providers.ts
+index c8000bfb8..ca359908e 100644
+--- a/src/shared/constants/providers.ts
++++ b/src/shared/constants/providers.ts
+@@ -223,6 +223,7 @@ export const SELF_HOSTED_CHAT_PROVIDER_IDS = new Set([
+   "ollama-local",
+   "lm-studio",
+   "vllm",
++  "inkling",
+   "lemonade",
+   "llamafile",
+   "llama-cpp",
+diff --git a/src/shared/constants/providers/local.ts b/src/shared/constants/providers/local.ts
+index f1627f63f..0a7ea58f6 100644
+--- a/src/shared/constants/providers/local.ts
++++ b/src/shared/constants/providers/local.ts
+@@ -73,6 +73,25 @@ export const LOCAL_PROVIDERS = {
+     localDefault: "http://localhost:8000/v1",
+     passthroughModels: true,
+   },
++  // Inkling 2 Mini (Basalt server). Loopback only; the port is not decided, so
++  // localDefault is a placeholder that the connection's baseUrl must replace.
++  // The window is NOT declared here: it comes from the engine's own /v1/models
++  // `meta.n_ctx` (modelDiscovery.ts) or an operator context override, so a 1M
++  // native context is never advertised for a deployment that was not started with it.
++  inkling: {
++    id: "inkling",
++    serviceKinds: ["llm"],
++    alias: "inkling",
++    name: "Inkling 2 Mini",
++    icon: "memory",
++    color: "#B45309",
++    textIcon: "IK",
++    website: "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
++    authHint:
++      "API key optional. Set the connection base URL to the Inkling (Basalt) OpenAI-compatible endpoint, for example http://127.0.0.1:<port>/v1. The port is not decided yet; the default below is a placeholder.",
++    localDefault: "http://127.0.0.1:18080/v1",
++    passthroughModels: true,
++  },
+   lemonade: {
+     id: "lemonade",
+     serviceKinds: ["llm", "embedding"],
+diff --git a/tests/unit/inkling-provider-profile.test.ts b/tests/unit/inkling-provider-profile.test.ts
+new file mode 100644
+index 000000000..a63f2d7c0
+--- /dev/null
++++ b/tests/unit/inkling-provider-profile.test.ts
+@@ -0,0 +1,50 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { normalizeDiscoveredModels } from "@/lib/providerModels/modelDiscovery";
++import {
++  LOCAL_PROVIDERS,
++  isLocalProvider,
++  isSelfHostedChatProvider,
++} from "@/shared/constants/providers";
++import { defaultUseUpstream429BreakerHints } from "../../src/shared/utils/providerHints.ts";
++
++// Inkling (Basalt) lists its loaded window as `meta.n_ctx` in /v1/models, not as `max_model_len`.
++test("inkling profile is a local, self-hosted, passthrough provider with no declared window", () => {
++  assert.equal(isLocalProvider("inkling"), true);
++  assert.equal(isSelfHostedChatProvider("inkling"), true);
++  assert.equal(LOCAL_PROVIDERS.inkling.passthroughModels, true);
++  assert.equal("contextLength" in LOCAL_PROVIDERS.inkling, false);
++  assert.match(LOCAL_PROVIDERS.inkling.localDefault, /^http:\/\/127\.0\.0\.1:/);
++});
++
++test("inkling profile does not trip the upstream 429 breaker defaults", () => {
++  assert.equal(defaultUseUpstream429BreakerHints("inkling"), false);
++});
++
++test("discovery maps Basalt meta.n_ctx into inputTokenLimit", () => {
++  const [model] = normalizeDiscoveredModels([
++    { id: "inkling-2-mini", object: "model", owned_by: "basalt", meta: { n_ctx: 8192 } },
++  ]);
++  assert.equal(model.inputTokenLimit, 8192);
++});
++
++test("discovery ignores meta.n_ctx_train (training window, not the loaded window)", () => {
++  const [model] = normalizeDiscoveredModels([
++    { id: "inkling-2-mini", meta: { n_ctx_train: 1048576 } },
++  ]);
++  assert.equal(model.inputTokenLimit, undefined);
++});
++
++test("discovery keeps max_model_len ahead of meta.n_ctx", () => {
++  const [model] = normalizeDiscoveredModels([
++    { id: "vendor/both", max_model_len: 131072, meta: { n_ctx: 8192 } },
++  ]);
++  assert.equal(model.inputTokenLimit, 131072);
++});
++
++test("discovery ignores a non-positive or non-numeric meta.n_ctx", () => {
++  const [zero] = normalizeDiscoveredModels([{ id: "a", meta: { n_ctx: 0 } }]);
++  const [text] = normalizeDiscoveredModels([{ id: "b", meta: { n_ctx: "8192" } }]);
++  assert.equal(zero.inputTokenLimit, undefined);
++  assert.equal(text.inputTokenLimit, undefined);
++});
+-- 
+2.56.1
+
