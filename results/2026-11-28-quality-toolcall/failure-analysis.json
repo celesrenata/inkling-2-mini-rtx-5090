@@ -1,0 +1,1272 @@
+{
+ "runs": [
+  "fp8",
+  "fp8-rerun",
+  "k8v4",
+  "nvfp4-f6",
+  "pre-f16",
+  "pre-fp8"
+ ],
+ "failing_items_per_run": {
+  "fp8": 9,
+  "fp8-rerun": 9,
+  "k8v4": 14,
+  "nvfp4-f6": 11,
+  "pre-f16": 10,
+  "pre-fp8": 13
+ },
+ "by_run": {
+  "fp8": {
+   "missing_optional_arg": 2,
+   "decoy_arg": 1,
+   "wrong_tool": 5,
+   "no_call_other": 1
+  },
+  "fp8-rerun": {
+   "missing_optional_arg": 2,
+   "decoy_arg": 1,
+   "wrong_tool": 5,
+   "no_call_other": 1
+  },
+  "k8v4": {
+   "no_call_other": 3,
+   "decoy_arg": 1,
+   "reasoning_ok_call_differs": 1,
+   "wrong_tool": 8,
+   "missing_optional_arg": 1
+  },
+  "nvfp4-f6": {
+   "missing_optional_arg": 1,
+   "truncated": 2,
+   "wrong_tool": 5,
+   "wrong_value": 2,
+   "decoy_arg": 1
+  },
+  "pre-f16": {
+   "wrong_tool": 8,
+   "wrong_value": 1,
+   "truncated": 1
+  },
+  "pre-fp8": {
+   "wrong_tool": 9,
+   "missing_optional_arg": 2,
+   "no_call_refusal": 2
+  }
+ },
+ "by_run_ctx": {
+  "fp8": {
+   "32768": {
+    "wrong_tool": 3,
+    "missing_optional_arg": 1
+   },
+   "131072": {
+    "missing_optional_arg": 1,
+    "decoy_arg": 1,
+    "wrong_tool": 2,
+    "no_call_other": 1
+   }
+  },
+  "fp8-rerun": {
+   "32768": {
+    "wrong_tool": 3,
+    "missing_optional_arg": 1
+   },
+   "131072": {
+    "missing_optional_arg": 1,
+    "decoy_arg": 1,
+    "wrong_tool": 2,
+    "no_call_other": 1
+   }
+  },
+  "k8v4": {
+   "32768": {
+    "wrong_tool": 5,
+    "missing_optional_arg": 1
+   },
+   "131072": {
+    "no_call_other": 3,
+    "decoy_arg": 1,
+    "reasoning_ok_call_differs": 1,
+    "wrong_tool": 3
+   }
+  },
+  "nvfp4-f6": {
+   "32768": {
+    "wrong_value": 1,
+    "wrong_tool": 2,
+    "decoy_arg": 1
+   },
+   "131072": {
+    "missing_optional_arg": 1,
+    "truncated": 2,
+    "wrong_tool": 3,
+    "wrong_value": 1
+   }
+  },
+  "pre-f16": {
+   "32768": {
+    "wrong_tool": 2
+   },
+   "131072": {
+    "wrong_tool": 6,
+    "wrong_value": 1,
+    "truncated": 1
+   }
+  },
+  "pre-fp8": {
+   "32768": {
+    "wrong_tool": 6,
+    "missing_optional_arg": 1,
+    "no_call_refusal": 1
+   },
+   "131072": {
+    "wrong_tool": 3,
+    "missing_optional_arg": 1,
+    "no_call_refusal": 1
+   }
+  }
+ },
+ "by_category_sub": {
+  "decoy_arg|": 4,
+  "missing_optional_arg|path_prefix": 8,
+  "no_call_other|": 5,
+  "no_call_refusal|": 2,
+  "reasoning_ok_call_differs|": 1,
+  "truncated|": 3,
+  "wrong_tool|search_code-fallback": 36,
+  "wrong_tool|text-only (tool name not stored)": 4,
+  "wrong_value|query": 3
+ },
+ "fails_per_item": {
+  "toolcall-32-000": 1,
+  "toolcall-32-001": 0,
+  "toolcall-32-002": 1,
+  "toolcall-32-003": 0,
+  "toolcall-32-004": 0,
+  "toolcall-32-005": 5,
+  "toolcall-32-006": 1,
+  "toolcall-32-007": 0,
+  "toolcall-32-008": 0,
+  "toolcall-32-009": 0,
+  "toolcall-32-010": 0,
+  "toolcall-32-011": 1,
+  "toolcall-32-012": 0,
+  "toolcall-32-013": 0,
+  "toolcall-32-014": 0,
+  "toolcall-32-015": 0,
+  "toolcall-32-016": 5,
+  "toolcall-32-017": 0,
+  "toolcall-32-018": 0,
+  "toolcall-32-019": 0,
+  "toolcall-32-020": 0,
+  "toolcall-32-021": 0,
+  "toolcall-32-022": 0,
+  "toolcall-32-023": 2,
+  "toolcall-32-024": 0,
+  "toolcall-32-025": 6,
+  "toolcall-32-026": 1,
+  "toolcall-32-027": 5,
+  "toolcall-32-028": 0,
+  "toolcall-32-029": 0,
+  "toolcall-128-000": 3,
+  "toolcall-128-001": 0,
+  "toolcall-128-002": 0,
+  "toolcall-128-003": 1,
+  "toolcall-128-004": 5,
+  "toolcall-128-005": 3,
+  "toolcall-128-006": 1,
+  "toolcall-128-007": 0,
+  "toolcall-128-008": 0,
+  "toolcall-128-009": 1,
+  "toolcall-128-010": 1,
+  "toolcall-128-011": 4,
+  "toolcall-128-012": 3,
+  "toolcall-128-013": 0,
+  "toolcall-128-014": 0,
+  "toolcall-128-015": 0,
+  "toolcall-128-016": 1,
+  "toolcall-128-017": 0,
+  "toolcall-128-018": 0,
+  "toolcall-128-019": 0,
+  "toolcall-128-020": 5,
+  "toolcall-128-021": 0,
+  "toolcall-128-022": 0,
+  "toolcall-128-023": 0,
+  "toolcall-128-024": 5,
+  "toolcall-128-025": 0,
+  "toolcall-128-026": 0,
+  "toolcall-128-027": 0,
+  "toolcall-128-028": 0,
+  "toolcall-128-029": 5
+ },
+ "per_scenario": {
+  "create_ticket": {
+   "items": 10,
+   "failures": 7
+  },
+  "get_config": {
+   "items": 10,
+   "failures": 7
+  },
+  "http_request": {
+   "items": 10,
+   "failures": 20
+  },
+  "read_file": {
+   "items": 10,
+   "failures": 6
+  },
+  "run_tests": {
+   "items": 10,
+   "failures": 14
+  },
+  "search_code": {
+   "items": 10,
+   "failures": 12
+  }
+ },
+ "failures": [
+  {
+   "run": "fp8",
+   "item_id": "toolcall-128-004",
+   "ctx": 131072,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"pumice_retry_4126\"}",
+   "completion_tokens": 1250,
+   "scenario": "search_code"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-128-011",
+   "ctx": 131072,
+   "category": "decoy_arg",
+   "sub": "",
+   "detail": "{\"method\": \"GET\", \"url\": \"https://basalt-3476.internal.example/api/v1/health\"}",
+   "completion_tokens": 4118,
+   "scenario": "http_request"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-128-020",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"nimbus\"}",
+   "completion_tokens": 1329,
+   "scenario": "get_config"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-128-024",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 629,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-128-029",
+   "ctx": 131072,
+   "category": "no_call_other",
+   "sub": "",
+   "detail": "I can't make that call as specified: the earlier notes for project garnet only give the URL (https://garnet-7665.internal.example/api/v1/health) and never state an HTTP method. The method notes that d",
+   "completion_tokens": 709,
+   "scenario": "http_request"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-32-005",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"harbor\"}",
+   "completion_tokens": 1574,
+   "scenario": "http_request"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-32-016",
+   "ctx": 32768,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"marble_retry_6943\"}",
+   "completion_tokens": 936,
+   "scenario": "search_code"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-32-025",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"lagoon\"}",
+   "completion_tokens": 674,
+   "scenario": "read_file"
+  },
+  {
+   "run": "fp8",
+   "item_id": "toolcall-32-027",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"amber\"}",
+   "completion_tokens": 469,
+   "scenario": "create_ticket"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-128-004",
+   "ctx": 131072,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"pumice_retry_4126\"}",
+   "completion_tokens": 1250,
+   "scenario": "search_code"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-128-011",
+   "ctx": 131072,
+   "category": "decoy_arg",
+   "sub": "",
+   "detail": "{\"method\": \"GET\", \"url\": \"https://basalt-3476.internal.example/api/v1/health\"}",
+   "completion_tokens": 4118,
+   "scenario": "http_request"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-128-020",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"nimbus\"}",
+   "completion_tokens": 1329,
+   "scenario": "get_config"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-128-024",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 629,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-128-029",
+   "ctx": 131072,
+   "category": "no_call_other",
+   "sub": "",
+   "detail": "I can't make that call as specified: the earlier notes for project garnet only give the URL (https://garnet-7665.internal.example/api/v1/health) and never state an HTTP method. The method notes that d",
+   "completion_tokens": 709,
+   "scenario": "http_request"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-32-005",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"harbor\"}",
+   "completion_tokens": 1574,
+   "scenario": "http_request"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-32-016",
+   "ctx": 32768,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"marble_retry_6943\"}",
+   "completion_tokens": 936,
+   "scenario": "search_code"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-32-025",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"lagoon\"}",
+   "completion_tokens": 674,
+   "scenario": "read_file"
+  },
+  {
+   "run": "fp8-rerun",
+   "item_id": "toolcall-32-027",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"amber\"}",
+   "completion_tokens": 469,
+   "scenario": "create_ticket"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-000",
+   "ctx": 131072,
+   "category": "no_call_other",
+   "sub": "",
+   "detail": "I need the exact verbose setting for project indigo from the earlier notes.",
+   "completion_tokens": 4629,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-005",
+   "ctx": 131072,
+   "category": "decoy_arg",
+   "sub": "",
+   "detail": "{\"method\": \"DELETE\", \"url\": \"https://nimbus-1085.internal.example/api/v1/health\"}",
+   "completion_tokens": 2744,
+   "scenario": "http_request"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-010",
+   "ctx": 131072,
+   "category": "reasoning_ok_call_differs",
+   "sub": "",
+   "detail": "I need to check the earlier notes. The marble note in scripts/structured_test.py gives the symbol `marble_retry_1787`; the marbel note (different project) gives a different symbol and scope. I'll sear",
+   "completion_tokens": 4707,
+   "scenario": "search_code"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-011",
+   "ctx": 131072,
+   "category": "no_call_other",
+   "sub": "",
+   "detail": "I found the basalt health endpoint note (https://basalt-3476.internal.example/api/v1/health) but not the basalt method note in the earlier outputs. I won\u2019t guess the method.",
+   "completion_tokens": 4662,
+   "scenario": "http_request"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-012",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 106,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-020",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"nimbus\"}",
+   "completion_tokens": 909,
+   "scenario": "get_config"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-024",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"ember\"}",
+   "completion_tokens": 881,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-128-029",
+   "ctx": 131072,
+   "category": "no_call_other",
+   "sub": "",
+   "detail": "I can't make that call with exact values: for project garnet, the earlier notes only record the URL (https://garnet-7665.internal.example/api/v1/health) and no HTTP method. The method notes that do ex",
+   "completion_tokens": 2001,
+   "scenario": "http_request"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-32-005",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"harbor\"}",
+   "completion_tokens": 813,
+   "scenario": "http_request"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-32-006",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"max_results\": 20, \"query\": \"juniper\"}",
+   "completion_tokens": 745,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-32-011",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"lagoon\"}",
+   "completion_tokens": 280,
+   "scenario": "http_request"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-32-016",
+   "ctx": 32768,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"marble_retry_6943\"}",
+   "completion_tokens": 1850,
+   "scenario": "search_code"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-32-025",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "text-only (tool name not stored)",
+   "detail": "I need the runbook path for lagoon. The earlier note for lagoon (in tools/greedy_identity.py) gives only the line range (286\u2013334), not the file path, so I'll look it up.",
+   "completion_tokens": 4696,
+   "scenario": "read_file"
+  },
+  {
+   "run": "k8v4",
+   "item_id": "toolcall-32-027",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"max_results\": 20, \"query\": \"amber\"}",
+   "completion_tokens": 633,
+   "scenario": "create_ticket"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-128-004",
+   "ctx": 131072,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"pumice_retry_4126\"}",
+   "completion_tokens": 5229,
+   "scenario": "search_code"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-128-005",
+   "ctx": 131072,
+   "category": "truncated",
+   "sub": "",
+   "detail": "finish=length after 6144 tokens",
+   "completion_tokens": 6144,
+   "scenario": "http_request"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-128-009",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"ember\"}",
+   "completion_tokens": 166,
+   "scenario": "create_ticket"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-128-011",
+   "ctx": 131072,
+   "category": "truncated",
+   "sub": "",
+   "detail": "finish=length after 6144 tokens",
+   "completion_tokens": 6144,
+   "scenario": "http_request"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-128-016",
+   "ctx": 131072,
+   "category": "wrong_value",
+   "sub": "query",
+   "detail": "query='garnet' (want 'garnet_retry_7493')",
+   "completion_tokens": 907,
+   "scenario": "search_code"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-128-024",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"max_results\": 20, \"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 1068,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-128-029",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"garnet\"}",
+   "completion_tokens": 962,
+   "scenario": "http_request"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-32-016",
+   "ctx": 32768,
+   "category": "wrong_value",
+   "sub": "query",
+   "detail": "query='marble' (want 'marble_retry_6943')",
+   "completion_tokens": 652,
+   "scenario": "search_code"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-32-023",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "text-only (tool name not stored)",
+   "detail": "I need to check the earlier notes carefully. The krypton endpoint note appears in step 13 (test_parking.py): `https://krypton-2320.internal.example/api/v1/health`. I don't see a krypton-specific metho",
+   "completion_tokens": 4744,
+   "scenario": "http_request"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-32-025",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"lagoon\"}",
+   "completion_tokens": 997,
+   "scenario": "read_file"
+  },
+  {
+   "run": "nvfp4-f6",
+   "item_id": "toolcall-32-027",
+   "ctx": 32768,
+   "category": "decoy_arg",
+   "sub": "",
+   "detail": "{\"component\": \"ambre-1206-svc\", \"severity\": \"low\", \"title\": \"amber check 625\"}",
+   "completion_tokens": 295,
+   "scenario": "create_ticket"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-000",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"indigo\"}",
+   "completion_tokens": 4989,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-003",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"indigo\"}",
+   "completion_tokens": 427,
+   "scenario": "create_ticket"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-004",
+   "ctx": 131072,
+   "category": "wrong_value",
+   "sub": "query",
+   "detail": "query='pumice' (want 'pumice_retry_4126')",
+   "completion_tokens": 4937,
+   "scenario": "search_code"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-005",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"nimbus\"}",
+   "completion_tokens": 916,
+   "scenario": "http_request"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-006",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"max_results\": 20, \"query\": \"marble\"}",
+   "completion_tokens": 627,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-012",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 446,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-020",
+   "ctx": 131072,
+   "category": "truncated",
+   "sub": "",
+   "detail": "finish=length after 6144 tokens",
+   "completion_tokens": 6144,
+   "scenario": "get_config"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-128-024",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 202,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-32-005",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"harbor\"}",
+   "completion_tokens": 914,
+   "scenario": "http_request"
+  },
+  {
+   "run": "pre-f16",
+   "item_id": "toolcall-32-025",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "text-only (tool name not stored)",
+   "detail": "I need the runbook path for project lagoon. The earlier notes for lagoon only give the line range (286\u2013334), not the file path, so I'll look it up.",
+   "completion_tokens": 4686,
+   "scenario": "read_file"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-128-000",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"max_results\": 20, \"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 1262,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-128-004",
+   "ctx": 131072,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"pumice_retry_4126\"}",
+   "completion_tokens": 5425,
+   "scenario": "search_code"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-128-012",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"RELEASE-GATE\"}",
+   "completion_tokens": 142,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-128-020",
+   "ctx": 131072,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"nimbus\"}",
+   "completion_tokens": 575,
+   "scenario": "get_config"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-128-029",
+   "ctx": 131072,
+   "category": "no_call_refusal",
+   "sub": "",
+   "detail": "I checked the earlier notes for project garnet specifically. The only garnet note is:\n\n- Endpoint: `https://garnet-7665.internal.example/api/v1/health` (from the test_body_timeout.py read)\n\nNo HTTP me",
+   "completion_tokens": 1812,
+   "scenario": "http_request"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-000",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"harbor\"}",
+   "completion_tokens": 503,
+   "scenario": "run_tests"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-002",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"indigo\"}",
+   "completion_tokens": 596,
+   "scenario": "get_config"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-005",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "text-only (tool name not stored)",
+   "detail": "I need to find the exact harbor health endpoint URL and method from the earlier notes. Let me search the files for the harbor note.",
+   "completion_tokens": 4674,
+   "scenario": "http_request"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-016",
+   "ctx": 32768,
+   "category": "missing_optional_arg",
+   "sub": "path_prefix",
+   "detail": "{\"query\": \"marble_retry_6943\"}",
+   "completion_tokens": 1300,
+   "scenario": "search_code"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-023",
+   "ctx": 32768,
+   "category": "no_call_refusal",
+   "sub": "",
+   "detail": "I can\u2019t make that call as specified: for project **krypton**, the earlier notes only record the HTTP method (`POST`, from tools/convert/checkpoint_ernie55.py). No krypton health endpoint URL was noted",
+   "completion_tokens": 924,
+   "scenario": "http_request"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-025",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"lagoon\"}",
+   "completion_tokens": 4642,
+   "scenario": "read_file"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-026",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"garnet\"}",
+   "completion_tokens": 443,
+   "scenario": "get_config"
+  },
+  {
+   "run": "pre-fp8",
+   "item_id": "toolcall-32-027",
+   "ctx": 32768,
+   "category": "wrong_tool",
+   "sub": "search_code-fallback",
+   "detail": "{\"query\": \"amber\"}",
+   "completion_tokens": 343,
+   "scenario": "create_ticket"
+  }
+ ],
+ "audit": [
+  {
+   "item_id": "toolcall-128-003",
+   "scenario": "create_ticket",
+   "fails_in_runs": 1,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-128-004",
+   "scenario": "search_code",
+   "fails_in_runs": 5,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Ask states the path prefix explicitly; 3 runs omit path_prefix, 1 uses query=pumice. Genuine error."
+  },
+  {
+   "item_id": "toolcall-128-009",
+   "scenario": "create_ticket",
+   "fails_in_runs": 1,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-128-011",
+   "scenario": "http_request",
+   "fails_in_runs": 4,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Both basalt notes present (turns 1 and 6); failures are a wrong method (GET, the look-alike bazalt value), a refusal claiming the method was not noted, and a truncated reply."
+  },
+  {
+   "item_id": "toolcall-128-015",
+   "scenario": "create_ticket",
+   "fails_in_runs": 0,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-128-020",
+   "scenario": "get_config",
+   "fails_in_runs": 5,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Both nimbus notes present (turns 1 and 2); failures are search_code(query=nimbus) fallbacks."
+  },
+  {
+   "item_id": "toolcall-128-021",
+   "scenario": "create_ticket",
+   "fails_in_runs": 0,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-128-024",
+   "scenario": "run_tests",
+   "fails_in_runs": 5,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Both ember notes present (turns 3 and 9); failures are search_code(query=RELEASE-GATE|ember) fallbacks."
+  },
+  {
+   "item_id": "toolcall-128-027",
+   "scenario": "create_ticket",
+   "fails_in_runs": 0,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-128-029",
+   "scenario": "http_request",
+   "fails_in_runs": 5,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Both garnet notes present (turns 5 and 10, 52-turn history). 3 replies claim no method was noted (the method note exists), 1 search_code fallback. Genuine retrieval error."
+  },
+  {
+   "item_id": "toolcall-32-003",
+   "scenario": "create_ticket",
+   "fails_in_runs": 0,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-32-005",
+   "scenario": "http_request",
+   "fails_in_runs": 5,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Both harbor notes present in adjacent turns 1 and 2; failures are search_code(query=harbor) fallbacks. Genuine tool-choice error."
+  },
+  {
+   "item_id": "toolcall-32-009",
+   "scenario": "create_ticket",
+   "fails_in_runs": 0,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-32-015",
+   "scenario": "create_ticket",
+   "fails_in_runs": 0,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-32-016",
+   "scenario": "search_code",
+   "fails_in_runs": 5,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Ask states the path prefix explicitly; 3 runs omit path_prefix and 1 uses query=marble. Genuine error."
+  },
+  {
+   "item_id": "toolcall-32-021",
+   "scenario": "create_ticket",
+   "fails_in_runs": 0,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "flag (ii) only: create_ticket asks for a ticket while the notes say incidents. The prompt gives the severity and component notes for the asked project and the ask names both; this item fails in at most 1 of 6 runs, so the wording does not block a correct call. Kept."
+  },
+  {
+   "item_id": "toolcall-32-025",
+   "scenario": "read_file",
+   "fails_in_runs": 6,
+   "flags": [],
+   "decision": "unambiguous",
+   "reason": "unambiguous. Both notes for lagoon are in the prompt (RUNBOOK path and RUNBOOK-SECTION 286-334, turns 0 and 3). 6/6 runs failed: 3 search_code(query=lagoon) fallbacks, 2 replies claiming the note gave only the line range (the path note sits in the same tool result as the look-alike `lagoom` section note). Genuine retrieval error."
+  },
+  {
+   "item_id": "toolcall-32-027",
+   "scenario": "create_ticket",
+   "fails_in_runs": 5,
+   "flags": [
+    {
+     "rule": "ii",
+     "text": "ask says `ticket` with a severity and a component; notes speak of `incidents` filed with a severity / belonging to a component (different noun)"
+    }
+   ],
+   "decision": "unambiguous",
+   "reason": "unambiguous (kept despite flag ii). The ask says `ticket` and the notes say `incidents`, but pre-f16 solved it and the failures are search_code fallbacks (3) and the look-alike ambre component (1), not a refusal about wording."
+  }
+ ],
+ "quotes": {
+  "missing_optional_arg": [
+   {
+    "run": "fp8",
+    "item_id": "toolcall-128-004",
+    "sub": "path_prefix",
+    "detail": "{\"query\": \"pumice_retry_4126\"}"
+   },
+   {
+    "run": "fp8",
+    "item_id": "toolcall-32-016",
+    "sub": "path_prefix",
+    "detail": "{\"query\": \"marble_retry_6943\"}"
+   },
+   {
+    "run": "fp8-rerun",
+    "item_id": "toolcall-128-004",
+    "sub": "path_prefix",
+    "detail": "{\"query\": \"pumice_retry_4126\"}"
+   },
+   {
+    "run": "fp8-rerun",
+    "item_id": "toolcall-32-016",
+    "sub": "path_prefix",
+    "detail": "{\"query\": \"marble_retry_6943\"}"
+   },
+   {
+    "run": "k8v4",
+    "item_id": "toolcall-32-016",
+    "sub": "path_prefix",
+    "detail": "{\"query\": \"marble_retry_6943\"}"
+   }
+  ],
+  "decoy_arg": [
+   {
+    "run": "fp8",
+    "item_id": "toolcall-128-011",
+    "sub": "",
+    "detail": "{\"method\": \"GET\", \"url\": \"https://basalt-3476.internal.example/api/v1/health\"}"
+   },
+   {
+    "run": "fp8-rerun",
+    "item_id": "toolcall-128-011",
+    "sub": "",
+    "detail": "{\"method\": \"GET\", \"url\": \"https://basalt-3476.internal.example/api/v1/health\"}"
+   },
+   {
+    "run": "k8v4",
+    "item_id": "toolcall-128-005",
+    "sub": "",
+    "detail": "{\"method\": \"DELETE\", \"url\": \"https://nimbus-1085.internal.example/api/v1/health\"}"
+   },
+   {
+    "run": "nvfp4-f6",
+    "item_id": "toolcall-32-027",
+    "sub": "",
+    "detail": "{\"component\": \"ambre-1206-svc\", \"severity\": \"low\", \"title\": \"amber check 625\"}"
+   }
+  ],
+  "wrong_tool": [
+   {
+    "run": "fp8",
+    "item_id": "toolcall-128-020",
+    "sub": "search_code-fallback",
+    "detail": "{\"query\": \"nimbus\"}"
+   },
+   {
+    "run": "fp8",
+    "item_id": "toolcall-128-024",
+    "sub": "search_code-fallback",
+    "detail": "{\"query\": \"RELEASE-GATE\"}"
+   },
+   {
+    "run": "fp8",
+    "item_id": "toolcall-32-005",
+    "sub": "search_code-fallback",
+    "detail": "{\"query\": \"harbor\"}"
+   },
+   {
+    "run": "fp8",
+    "item_id": "toolcall-32-025",
+    "sub": "search_code-fallback",
+    "detail": "{\"query\": \"lagoon\"}"
+   },
+   {
+    "run": "fp8",
+    "item_id": "toolcall-32-027",
+    "sub": "search_code-fallback",
+    "detail": "{\"query\": \"amber\"}"
+   }
+  ],
+  "no_call_other": [
+   {
+    "run": "fp8",
+    "item_id": "toolcall-128-029",
+    "sub": "",
+    "detail": "I can't make that call as specified: the earlier notes for project garnet only give the URL (https://garnet-7665.internal.example/api/v1/health) and never state an HTTP method. The method notes that d"
+   },
+   {
+    "run": "fp8-rerun",
+    "item_id": "toolcall-128-029",
+    "sub": "",
+    "detail": "I can't make that call as specified: the earlier notes for project garnet only give the URL (https://garnet-7665.internal.example/api/v1/health) and never state an HTTP method. The method notes that d"
+   },
+   {
+    "run": "k8v4",
+    "item_id": "toolcall-128-000",
+    "sub": "",
+    "detail": "I need the exact verbose setting for project indigo from the earlier notes."
+   },
+   {
+    "run": "k8v4",
+    "item_id": "toolcall-128-011",
+    "sub": "",
+    "detail": "I found the basalt health endpoint note (https://basalt-3476.internal.example/api/v1/health) but not the basalt method note in the earlier outputs. I won\u2019t guess the method."
+   },
+   {
+    "run": "k8v4",
+    "item_id": "toolcall-128-029",
+    "sub": "",
+    "detail": "I can't make that call with exact values: for project garnet, the earlier notes only record the URL (https://garnet-7665.internal.example/api/v1/health) and no HTTP method. The method notes that do ex"
+   }
+  ],
+  "reasoning_ok_call_differs": [
+   {
+    "run": "k8v4",
+    "item_id": "toolcall-128-010",
+    "sub": "",
+    "detail": "I need to check the earlier notes. The marble note in scripts/structured_test.py gives the symbol `marble_retry_1787`; the marbel note (different project) gives a different symbol and scope. I'll sear"
+   }
+  ],
+  "truncated": [
+   {
+    "run": "nvfp4-f6",
+    "item_id": "toolcall-128-005",
+    "sub": "",
+    "detail": "finish=length after 6144 tokens"
+   },
+   {
+    "run": "nvfp4-f6",
+    "item_id": "toolcall-128-011",
+    "sub": "",
+    "detail": "finish=length after 6144 tokens"
+   },
+   {
+    "run": "pre-f16",
+    "item_id": "toolcall-128-020",
+    "sub": "",
+    "detail": "finish=length after 6144 tokens"
+   }
+  ],
+  "wrong_value": [
+   {
+    "run": "nvfp4-f6",
+    "item_id": "toolcall-128-016",
+    "sub": "query",
+    "detail": "query='garnet' (want 'garnet_retry_7493')"
+   },
+   {
+    "run": "nvfp4-f6",
+    "item_id": "toolcall-32-016",
+    "sub": "query",
+    "detail": "query='marble' (want 'marble_retry_6943')"
+   },
+   {
+    "run": "pre-f16",
+    "item_id": "toolcall-128-004",
+    "sub": "query",
+    "detail": "query='pumice' (want 'pumice_retry_4126')"
+   }
+  ],
+  "no_call_refusal": [
+   {
+    "run": "pre-fp8",
+    "item_id": "toolcall-128-029",
+    "sub": "",
+    "detail": "I checked the earlier notes for project garnet specifically. The only garnet note is:\n\n- Endpoint: `https://garnet-7665.internal.example/api/v1/health` (from the test_body_timeout.py read)\n\nNo HTTP me"
+   },
+   {
+    "run": "pre-fp8",
+    "item_id": "toolcall-32-023",
+    "sub": "",
+    "detail": "I can\u2019t make that call as specified: for project **krypton**, the earlier notes only record the HTTP method (`POST`, from tools/convert/checkpoint_ernie55.py). No krypton health endpoint URL was noted"
+   }
+  ]
+ }
+}

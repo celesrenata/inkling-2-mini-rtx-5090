@@ -165,3 +165,7 @@ Truncation dropped as designed: needle finish=length 6 / 3 / 0 replies (fp8 / k8
 Reading:
 - Toolcall v2 is the new weak spot and the noisiest test: fp8 itself scores only 85%, and every comparison has 6 to 11 discordant toolcall items out of 60. k8v4 has the best logit metrics yet the worst toolcall score, and NVFP4 the reverse. With exact KL showing k8v4 ≈ fp8, the k8v4 toolcall loss is more likely noise on a 60-item test with a low ceiling than a real effect, but this is not established. Toolcall needs more items before any format decision rests on it.
 - NVFP4 `f6` is the first compressed format to pass every pre-registered gate.
+
+#### Toolcall v2 diagnosis (post-hoc, exploratory; the verdicts above stand)
+
+All 66 failing toolcall replies of the six runs are model errors (40 wrong tool, 36 of them the `search_code` fallback; 8 omitted `path_prefix`; 4 decoy values; 7 no-call replies; 3 `finish=length`). The prompts have no ambiguous or defective item, no failure is format-only, and the normalizing scorer (`norm`, whitespace and integral floats only) changes no stored score; the four rescored comparisons are identical to the originals. Details, quotes and the item audit: [quality-toolcall-v2-analysis.md](quality-toolcall-v2-analysis.md).
