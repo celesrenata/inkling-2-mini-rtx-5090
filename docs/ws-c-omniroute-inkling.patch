@@ -1,7 +1,7 @@
 From 77773cbeb1098009f7b3e8a0ef5e7a7daf18e7a8 Mon Sep 17 00:00:00 2001
 From: Celes Hillyerd <celes@celestium.life>
 Date: Sat, 28 Nov 2026 23:37:54 -0800
-Subject: [PATCH] feat: add inkling local provider profile and read Basalt
+Subject: [PATCH 1/3] feat: add inkling local provider profile and read Basalt
  meta.n_ctx window
 
 Adds the 'inkling' local self-hosted provider (passthrough, no declared window)
@@ -151,6 +151,693 @@ index 000000000..a63f2d7c0
 +  const [text] = normalizeDiscoveredModels([{ id: "b", meta: { n_ctx: "8192" } }]);
 +  assert.equal(zero.inputTokenLimit, undefined);
 +  assert.equal(text.inputTokenLimit, undefined);
++});
+-- 
+2.56.1
+
+
+From 376600a5d29fea630eee0a070ae9448dc37862f7 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sun, 29 Nov 2026 12:46:26 -0800
+Subject: [PATCH 2/3] feat: strict capacity policy for inkling (no guessed
+ window, no silent output clamp), port 18081
+
+Strict capacity providers (open-sse/services/capacityPolicy.ts; default: inkling; OMNIROUTE_STRICT_CAPACITY_PROVIDERS
+replaces the set, empty turns it off) get two rules at the final pre-flight gate in chatCore:
+- a context window known only from the generic 128000 catch-all is refused with 503 context_window_unknown and an
+  actionable message (configure an override or let the server report its window), instead of being guessed;
+- an explicit max_tokens / max_completion_tokens / max_output_tokens above the room left (window minus input, or
+  the model output cap) is refused with 400 output_exceeds_capacity, unless the client sends
+  X-OmniRoute-Allow-Output-Clamp: true; then the limit is reduced and reported in X-OmniRoute-Requested-Max-Tokens,
+  X-OmniRoute-Effective-Max-Tokens and X-OmniRoute-Output-Clamped (streaming and non-streaming), and logged.
+Other providers are unchanged. The inkling profile's default base URL moves to 127.0.0.1:18081.
+
+Tests: tests/unit/strict-capacity-policy.test.ts (10). Context/output/header/chatcore suites: 1483 of 1484 pass;
+the failure (chatcore-sanitization memory extraction) fails identically without this change. typecheck:core: 45
+errors, none in files touched here.
+---
+ open-sse/handlers/chatCore.ts                 | 61 +++++++++++-
+ .../handlers/chatCore/outputTokenBudget.ts    | 45 ++++++++-
+ open-sse/services/capacityPolicy.ts           | 83 +++++++++++++++++
+ src/shared/constants/headers.ts               |  3 +
+ src/shared/constants/providers/local.ts       |  8 +-
+ tests/unit/strict-capacity-policy.test.ts     | 93 +++++++++++++++++++
+ 6 files changed, 285 insertions(+), 8 deletions(-)
+ create mode 100644 open-sse/services/capacityPolicy.ts
+ create mode 100644 tests/unit/strict-capacity-policy.test.ts
+
+diff --git a/open-sse/handlers/chatCore.ts b/open-sse/handlers/chatCore.ts
+index 9dba834e7..cee87dbf1 100644
+--- a/open-sse/handlers/chatCore.ts
++++ b/open-sse/handlers/chatCore.ts
+@@ -409,7 +409,16 @@ import {
+   getTokenLimit,
+   getComboTargetTokenLimit,
+   resolveComboContextLimit,
++  resolveTokenLimit,
+ } from "../services/contextManager.ts";
++import {
++  clientAllowsOutputClamp,
++  isStrictCapacityProvider,
++  outputClampHeaders,
++  outputExceedsCapacityMessage,
++  unknownContextWindowMessage,
++  type OutputClamp,
++} from "../services/capacityPolicy.ts";
+ import { resolveBackgroundTaskRedirect } from "./chatCore/backgroundRedirect.ts";
+ import type {
+   CompressionConfig,
+@@ -2344,6 +2353,26 @@ async function handleChatCoreInner({
+         }
+       );
+   const inputTokenCap = inputCapResolution ? toPositiveInteger(inputCapResolution.cap) : null;
++  // Strict capacity providers (capacityPolicy.ts): an unknown window is not guessed, and an explicit output
++  // limit is never reduced without the client's X-OmniRoute-Allow-Output-Clamp.
++  const strictCapacity = isStrictCapacityProvider(provider);
++  if (
++    strictCapacity &&
++    !contextWindowChecksDisabled &&
++    !resolveTokenLimit(provider, effectiveModel).specific
++  ) {
++    const message = unknownContextWindowMessage(provider, effectiveModel);
++    log?.warn?.("CONTEXT", message);
++    trackPendingRequest(model, provider, pendingConnId, false, undefined, pendingRequestId);
++    return createErrorResult(
++      HTTP_STATUS.SERVICE_UNAVAILABLE,
++      message,
++      null,
++      "context_window_unknown",
++      "server_error"
++    );
++  }
++  const allowOutputClamp = strictCapacity && clientAllowsOutputClamp(clientRawRequest?.headers);
+   const outputBudget = enforceOutputTokenBudget(
+     body as Record<string, unknown>,
+     finalEstimatedInputTokens,
+@@ -2351,8 +2380,26 @@ async function handleChatCoreInner({
+     targetFormat === FORMATS.CLAUDE && sourceFormat !== FORMATS.CLAUDE ? DEFAULT_MAX_TOKENS : 0,
+     modelOutputCap,
+     inputTokenCap,
+-    outputReserveTokens
++    outputReserveTokens,
++    { strict: strictCapacity, allowClamp: allowOutputClamp }
+   );
++  if (outputBudget.ok === false && outputBudget.requestedOutputTokens !== undefined) {
++    const message = outputExceedsCapacityMessage(
++      provider,
++      effectiveModel,
++      outputBudget.requestedOutputTokens,
++      outputBudget.availableOutputTokens ?? 0
++    );
++    log?.warn?.("CONTEXT", message);
++    trackPendingRequest(model, provider, pendingConnId, false, undefined, pendingRequestId);
++    return createErrorResult(
++      HTTP_STATUS.BAD_REQUEST,
++      message,
++      null,
++      "output_exceeds_capacity",
++      "invalid_request_error"
++    );
++  }
+   if (outputBudget.ok === false) {
+     const exceededInputCap = outputBudget.maxInputTokens !== undefined;
+     const exceededReserve = outputBudget.outputReserveTokens !== undefined;
+@@ -2394,6 +2441,14 @@ async function handleChatCoreInner({
+     );
+   }
+   body = outputBudget.body;
++  const outputClamp: OutputClamp | null = outputBudget.clamp ?? null;
++  if (outputClamp) {
++    log?.info?.(
++      "CONTEXT",
++      `Output limit clamped with client permission for ${provider}/${effectiveModel}: ` +
++        `requested ${outputClamp.requested}, effective ${outputClamp.effective}`
++    );
++  }
+ 
+   let translatedBody = body;
+ 
+@@ -5820,7 +5875,7 @@ async function handleChatCoreInner({
+         providerResponse: responseBody,
+         clientResponse: translatedResponse,
+       });
+-      const responseHeaders = buildNonStreamingResponseHeaders({
++      const responseHeaders: Record<string, string> = buildNonStreamingResponseHeaders({
+         provider,
+         model,
+         startTime,
+@@ -5831,6 +5886,7 @@ async function handleChatCoreInner({
+         comboStrategy,
+         fallbackAttempts,
+       });
++      Object.assign(responseHeaders, outputClampHeaders(outputClamp));
+       // #6426: align response body `model` with the `X-OmniRoute-Model` header
+       // (both must be the resolved backend model). Some upstreams (notably legacy
+       // /v1/completions text-completion path) return a body `model` field that
+@@ -6110,6 +6166,7 @@ async function handleChatCoreInner({
+     requestedConnectionId: forcedConnectionId || null,
+     selectedConnectionId: credentials?.connectionId ?? null,
+   });
++  Object.assign(responseHeaders, outputClampHeaders(outputClamp));
+ 
+   // The streaming headers (turn-state included, when present) are committed to
+   // the client from here on — record which connection minted the blob so a
+diff --git a/open-sse/handlers/chatCore/outputTokenBudget.ts b/open-sse/handlers/chatCore/outputTokenBudget.ts
+index 8fa9b3856..e9be9f6de 100644
+--- a/open-sse/handlers/chatCore/outputTokenBudget.ts
++++ b/open-sse/handlers/chatCore/outputTokenBudget.ts
+@@ -12,6 +12,8 @@ export type OutputTokenBudgetResult =
+       body: Record<string, unknown>;
+       availableOutputTokens: number;
+       adjustedFields: string[];
++      /** Strict policy with client permission: the explicit limit that was reduced, and to what. */
++      clamp?: { requested: number; effective: number };
+     }
+   | {
+       ok: false;
+@@ -20,8 +22,21 @@ export type OutputTokenBudgetResult =
+       maxInputTokens?: number | null;
+       /** Set when the rejection came from input > contextLimit − outputReserveTokens. */
+       outputReserveTokens?: number;
++      /** Strict policy: an explicit output limit above the room left, refused instead of clamped. */
++      requestedOutputTokens?: number;
++      availableOutputTokens?: number;
+     };
+ 
++/** Strict capacity policy (capacityPolicy.ts): never reduce an explicit output limit unless allowClamp. */
++export type OutputTokenBudgetPolicy = { strict?: boolean; allowClamp?: boolean };
++
++function explicitOutputRequest(body: Record<string, unknown> | null | undefined): number | null {
++  const requested = OUTPUT_TOKEN_FIELDS.map((field) => body?.[field]).filter(
++    (value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0
++  );
++  return requested.length > 0 ? Math.floor(Math.max(...requested)) : null;
++}
++
+ /**
+  * Output room to reserve in the context window for admission.
+  *
+@@ -127,7 +142,8 @@ export function enforceOutputTokenBudget(
+   defaultOutputTokens = 0,
+   maxOutputTokenCap?: number | null,
+   maxInputTokenCap?: number | null,
+-  outputReserveTokens?: number | null
++  outputReserveTokens?: number | null,
++  policy: OutputTokenBudgetPolicy = {}
+ ): OutputTokenBudgetResult {
+   const normalizedInputTokens = Math.max(0, Math.ceil(estimatedInputTokens));
+   const normalizedContextLimit = Math.max(1, Math.floor(contextLimit));
+@@ -156,7 +172,13 @@ export function enforceOutputTokenBudget(
+     typeof outputReserveTokens === "number" && Number.isFinite(outputReserveTokens)
+       ? Math.max(0, Math.floor(outputReserveTokens))
+       : 0;
+-  if (normalizedReserve > 0 && normalizedInputTokens > normalizedContextLimit - normalizedReserve) {
++  const strictRequested = policy.strict ? explicitOutputRequest(body) : null;
++  const skipReserveForClamp = policy.strict === true && policy.allowClamp === true && strictRequested !== null;
++  if (
++    !skipReserveForClamp &&
++    normalizedReserve > 0 &&
++    normalizedInputTokens > normalizedContextLimit - normalizedReserve
++  ) {
+     return {
+       ok: false,
+       estimatedInputTokens: normalizedInputTokens,
+@@ -209,6 +231,25 @@ export function enforceOutputTokenBudget(
+     };
+   }
+ 
++  if (strictRequested !== null && strictRequested > effectiveCap) {
++    if (!policy.allowClamp) {
++      return {
++        ok: false,
++        estimatedInputTokens: normalizedInputTokens,
++        contextLimit: normalizedContextLimit,
++        requestedOutputTokens: strictRequested,
++        availableOutputTokens: effectiveCap,
++      };
++    }
++    const clamped = adjustOutputTokenFields(body, effectiveCap);
++    return {
++      ok: true,
++      ...clamped,
++      availableOutputTokens,
++      clamp: { requested: strictRequested, effective: effectiveCap },
++    };
++  }
++
+   const adjusted = adjustOutputTokenFields(body, effectiveCap);
+   return { ok: true, ...adjusted, availableOutputTokens };
+ }
+diff --git a/open-sse/services/capacityPolicy.ts b/open-sse/services/capacityPolicy.ts
+new file mode 100644
+index 000000000..0d4dc3f29
+--- /dev/null
++++ b/open-sse/services/capacityPolicy.ts
+@@ -0,0 +1,83 @@
++/**
++ * Strict capacity policy for self-hosted providers whose context window and output room are real resources
++ * (Inkling on a single GPU). For a strict provider:
++ *   - an unknown context window (only the generic 128000 catch-all resolved) makes the model unavailable for
++ *     capacity-aware routing: the request is refused with `context_window_unknown` instead of being sized
++ *     against a guessed window;
++ *   - an explicit output limit (max_tokens / max_completion_tokens / max_output_tokens) is never reduced
++ *     silently: the request is refused with `output_exceeds_capacity`, unless the client sent
++ *     `X-OmniRoute-Allow-Output-Clamp: true`, in which case the reduction is reported in the
++ *     X-OmniRoute-Requested-Max-Tokens / -Effective-Max-Tokens / -Output-Clamped response headers.
++ * Other providers keep their existing behaviour. OMNIROUTE_STRICT_CAPACITY_PROVIDERS (comma list) replaces the
++ * default set; an empty value turns the policy off.
++ */
++import { OMNIROUTE_RESPONSE_HEADERS } from "@/shared/constants/headers";
++
++export const DEFAULT_STRICT_CAPACITY_PROVIDERS: readonly string[] = ["inkling"];
++export const OUTPUT_CLAMP_PERMISSION_HEADER = "x-omniroute-allow-output-clamp";
++
++export function strictCapacityProviders(env: string | undefined = process.env.OMNIROUTE_STRICT_CAPACITY_PROVIDERS): Set<string> {
++  if (env === undefined) return new Set(DEFAULT_STRICT_CAPACITY_PROVIDERS);
++  return new Set(
++    env
++      .split(",")
++      .map((s) => s.trim().toLowerCase())
++      .filter(Boolean)
++  );
++}
++
++export function isStrictCapacityProvider(provider: string | null | undefined, env?: string): boolean {
++  if (!provider) return false;
++  return strictCapacityProviders(env === undefined ? process.env.OMNIROUTE_STRICT_CAPACITY_PROVIDERS : env).has(
++    provider.toLowerCase()
++  );
++}
++
++type HeaderSource = Headers | Record<string, unknown> | null | undefined;
++
++function readHeader(headers: HeaderSource, name: string): string | null {
++  if (!headers) return null;
++  if (typeof (headers as Headers).get === "function") return (headers as Headers).get(name);
++  const rec = headers as Record<string, unknown>;
++  const key = Object.keys(rec).find((k) => k.toLowerCase() === name);
++  const value = key === undefined ? undefined : rec[key];
++  if (Array.isArray(value)) return value.length ? String(value[0]) : null;
++  return value == null ? null : String(value);
++}
++
++export function clientAllowsOutputClamp(headers: HeaderSource): boolean {
++  const v = readHeader(headers, OUTPUT_CLAMP_PERMISSION_HEADER);
++  return v != null && ["1", "true", "yes"].includes(v.trim().toLowerCase());
++}
++
++export type OutputClamp = { requested: number; effective: number };
++
++export function outputClampHeaders(clamp: OutputClamp | null | undefined): Record<string, string> {
++  if (!clamp) return {};
++  return {
++    [OMNIROUTE_RESPONSE_HEADERS.requestedMaxTokens]: String(clamp.requested),
++    [OMNIROUTE_RESPONSE_HEADERS.effectiveMaxTokens]: String(clamp.effective),
++    [OMNIROUTE_RESPONSE_HEADERS.outputClamped]: "true",
++  };
++}
++
++export function unknownContextWindowMessage(provider: string, model: string | null | undefined): string {
++  return (
++    `Context window for ${provider}/${model ?? "?"} is not configured, discovered or qualified, so it is not ` +
++    `available for capacity-aware routing. Set a context override for this model, or make the server report its ` +
++    `window (Basalt: /v1/models meta.n_ctx).`
++  );
++}
++
++export function outputExceedsCapacityMessage(
++  provider: string,
++  model: string | null | undefined,
++  requested: number,
++  available: number
++): string {
++  return (
++    `Requested output of ${requested} tokens exceeds the ${available} tokens ${provider}/${model ?? "?"} can serve ` +
++    `for this prompt. Lower max_tokens, route to a model with more room, or send ` +
++    `X-OmniRoute-Allow-Output-Clamp: true to accept a reduced limit (reported in X-OmniRoute-Effective-Max-Tokens).`
++  );
++}
+diff --git a/src/shared/constants/headers.ts b/src/shared/constants/headers.ts
+index 43f03671f..82cefb853 100644
+--- a/src/shared/constants/headers.ts
++++ b/src/shared/constants/headers.ts
+@@ -13,6 +13,9 @@ export const OMNIROUTE_RESPONSE_HEADERS = {
+   model: "X-OmniRoute-Model",
+   progress: "X-OmniRoute-Progress",
+   provider: "X-OmniRoute-Provider",
++  requestedMaxTokens: "X-OmniRoute-Requested-Max-Tokens",
++  effectiveMaxTokens: "X-OmniRoute-Effective-Max-Tokens",
++  outputClamped: "X-OmniRoute-Output-Clamped",
+   requestId: "X-OmniRoute-Request-Id",
+   responseCost: "X-OmniRoute-Response-Cost",
+   tokensIn: "X-OmniRoute-Tokens-In",
+diff --git a/src/shared/constants/providers/local.ts b/src/shared/constants/providers/local.ts
+index 0a7ea58f6..289ec2b03 100644
+--- a/src/shared/constants/providers/local.ts
++++ b/src/shared/constants/providers/local.ts
+@@ -73,8 +73,8 @@ export const LOCAL_PROVIDERS = {
+     localDefault: "http://localhost:8000/v1",
+     passthroughModels: true,
+   },
+-  // Inkling 2 Mini (Basalt server). Loopback only; the port is not decided, so
+-  // localDefault is a placeholder that the connection's baseUrl must replace.
++  // Inkling 2 Mini (Basalt server), loopback port 18081 (the NixOS module's default).
++  // Strict capacity policy applies (open-sse/services/capacityPolicy.ts).
+   // The window is NOT declared here: it comes from the engine's own /v1/models
+   // `meta.n_ctx` (modelDiscovery.ts) or an operator context override, so a 1M
+   // native context is never advertised for a deployment that was not started with it.
+@@ -88,8 +88,8 @@ export const LOCAL_PROVIDERS = {
+     textIcon: "IK",
+     website: "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+     authHint:
+-      "API key optional. Set the connection base URL to the Inkling (Basalt) OpenAI-compatible endpoint, for example http://127.0.0.1:<port>/v1. The port is not decided yet; the default below is a placeholder.",
+-    localDefault: "http://127.0.0.1:18080/v1",
++      "API key optional. Set the connection base URL to the Inkling (Basalt) OpenAI-compatible endpoint, for example http://127.0.0.1:18081/v1 (the NixOS module's default port).",
++    localDefault: "http://127.0.0.1:18081/v1",
+     passthroughModels: true,
+   },
+   lemonade: {
+diff --git a/tests/unit/strict-capacity-policy.test.ts b/tests/unit/strict-capacity-policy.test.ts
+new file mode 100644
+index 000000000..ac223ec0e
+--- /dev/null
++++ b/tests/unit/strict-capacity-policy.test.ts
+@@ -0,0 +1,93 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { enforceOutputTokenBudget } from "../../open-sse/handlers/chatCore/outputTokenBudget.ts";
++import {
++  clientAllowsOutputClamp,
++  isStrictCapacityProvider,
++  outputClampHeaders,
++  strictCapacityProviders,
++} from "../../open-sse/services/capacityPolicy.ts";
++
++const STRICT = { strict: true, allowClamp: false };
++const STRICT_CLAMP = { strict: true, allowClamp: true };
++
++test("strict: an explicit max_tokens above the room left is refused, not clamped", () => {
++  // window 163840, input 100000: 63840 left; client asks 100000
++  const r = enforceOutputTokenBudget({ max_tokens: 100_000 }, 100_000, 163_840, 0, null, null, null, STRICT);
++  assert.equal(r.ok, false);
++  if (r.ok) return;
++  assert.equal(r.requestedOutputTokens, 100_000);
++  assert.equal(r.availableOutputTokens, 63_840);
++});
++
++test("legacy (non-strict) behaviour still clamps the same request", () => {
++  const r = enforceOutputTokenBudget({ max_tokens: 100_000 }, 100_000, 163_840);
++  assert.equal(r.ok, true);
++  if (!r.ok) return;
++  assert.equal(r.body.max_tokens, 63_840);
++  assert.equal(r.clamp, undefined);
++});
++
++test("strict with client permission clamps and reports requested and effective", () => {
++  const r = enforceOutputTokenBudget({ max_tokens: 100_000 }, 100_000, 163_840, 0, null, null, 40_960, STRICT_CLAMP);
++  assert.equal(r.ok, true);
++  if (!r.ok) return;
++  assert.equal(r.body.max_tokens, 63_840);
++  assert.deepEqual(r.clamp, { requested: 100_000, effective: 63_840 });
++});
++
++test("strict: a model output cap below the request is also refused without permission", () => {
++  const r = enforceOutputTokenBudget({ max_tokens: 32_768 }, 1_000, 163_840, 0, 16_384, null, null, STRICT);
++  assert.equal(r.ok, false);
++  if (r.ok) return;
++  assert.equal(r.availableOutputTokens, 16_384);
++});
++
++test("strict: a request that fits is untouched", () => {
++  const r = enforceOutputTokenBudget({ max_tokens: 8_192 }, 57_000, 163_840, 0, null, null, 8_192, STRICT);
++  assert.equal(r.ok, true);
++  if (!r.ok) return;
++  assert.equal(r.body.max_tokens, 8_192);
++  assert.deepEqual(r.adjustedFields, []);
++  assert.equal(r.clamp, undefined);
++});
++
++test("strict without an explicit limit keeps the default reserve check", () => {
++  const r = enforceOutputTokenBudget({}, 160_000, 163_840, 0, null, null, 16_384, STRICT);
++  assert.equal(r.ok, false);
++  if (r.ok) return;
++  assert.equal(r.outputReserveTokens, 16_384);
++  assert.equal(r.requestedOutputTokens, undefined);
++});
++
++test("strict without permission: reserve rejection still applies when input + request exceed the window", () => {
++  const r = enforceOutputTokenBudget({ max_tokens: 32_768 }, 140_000, 163_840, 0, null, null, 32_768, STRICT);
++  assert.equal(r.ok, false);
++});
++
++test("policy set: inkling by default, env replaces it, empty env turns it off", () => {
++  assert.equal(isStrictCapacityProvider("inkling", undefined), strictCapacityProviders(undefined).has("inkling"));
++  assert.deepEqual([...strictCapacityProviders(undefined)], ["inkling"]);
++  assert.equal(isStrictCapacityProvider("vllm", "inkling"), false);
++  assert.equal(isStrictCapacityProvider("Inkling", "inkling,vllm"), true);
++  assert.equal(isStrictCapacityProvider("vllm", "inkling,vllm"), true);
++  assert.equal(isStrictCapacityProvider("inkling", ""), false);
++  assert.equal(isStrictCapacityProvider(null), false);
++});
++
++test("clamp permission header: Headers and plain objects, case-insensitive", () => {
++  assert.equal(clientAllowsOutputClamp(new Headers({ "X-OmniRoute-Allow-Output-Clamp": "true" })), true);
++  assert.equal(clientAllowsOutputClamp({ "x-omniroute-allow-output-clamp": "1" }), true);
++  assert.equal(clientAllowsOutputClamp({ "X-OmniRoute-Allow-Output-Clamp": ["yes"] }), true);
++  assert.equal(clientAllowsOutputClamp({ "x-omniroute-allow-output-clamp": "false" }), false);
++  assert.equal(clientAllowsOutputClamp(null), false);
++});
++
++test("clamp headers carry requested, effective and the flag; none without a clamp", () => {
++  assert.deepEqual(outputClampHeaders({ requested: 8192, effective: 4096 }), {
++    "X-OmniRoute-Requested-Max-Tokens": "8192",
++    "X-OmniRoute-Effective-Max-Tokens": "4096",
++    "X-OmniRoute-Output-Clamped": "true",
++  });
++  assert.deepEqual(outputClampHeaders(null), {});
++});
+-- 
+2.56.1
+
+
+From d96e95be4b947332df5004d4c9645638a71ef310 Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sun, 29 Nov 2026 12:50:35 -0800
+Subject: [PATCH 3/3] feat: fallback contract headers (X-OmniRoute-Fallback,
+ -Requested-Model, -Served-Model, -Fallback-Reason)
+
+When a combo leg other than the first serves the request, the response (streaming and non-streaming) now says so:
+X-OmniRoute-Fallback: true, X-OmniRoute-Requested-Model (combo or requested model), X-OmniRoute-Served-Model
+(provider/model) and X-OmniRoute-Fallback-Reason (the previous leg's recorded outcome kind: quality, auth,
+rate_limit, model, provider, timeout, upstream, or skipped). executeTargetGates derives the reason from
+state.comboErrors and threads it with fallbackAttempts through chat.ts into handleChatCore.
+The combo loop only moves to another leg when a leg returned no response, so a partially streamed reply is never
+restarted on another model (read from comboAttemptLoop.ts; unchanged here).
+
+Tests: strict-capacity-policy (11). combo/fallback/chat/header suites: 3252 of 3254 pass; both failures
+(chatcore-sanitization memory extraction, combos-pagination-limit-clamp) fail identically without this change.
+typecheck:core unchanged at 45 errors, none in touched files.
+---
+ open-sse/handlers/chatCore.ts                 | 10 +++++++++
+ open-sse/services/capacityPolicy.ts           | 22 +++++++++++++++++++
+ open-sse/services/combo/executeTargetGates.ts |  6 ++++-
+ open-sse/services/combo/types.ts              |  4 +++-
+ src/shared/constants/headers.ts               |  4 ++++
+ src/sse/handlers/chat.ts                      |  5 +++++
+ tests/unit/strict-capacity-policy.test.ts     | 13 +++++++++++
+ 7 files changed, 62 insertions(+), 2 deletions(-)
+
+diff --git a/open-sse/handlers/chatCore.ts b/open-sse/handlers/chatCore.ts
+index cee87dbf1..42482fdd8 100644
+--- a/open-sse/handlers/chatCore.ts
++++ b/open-sse/handlers/chatCore.ts
+@@ -413,6 +413,7 @@ import {
+ } from "../services/contextManager.ts";
+ import {
+   clientAllowsOutputClamp,
++  fallbackHeaders,
+   isStrictCapacityProvider,
+   outputClampHeaders,
+   outputExceedsCapacityMessage,
+@@ -536,6 +537,7 @@ async function handleChatCoreInner({
+   // the model-bound `body` itself is never touched.
+   videoBridgeLog = undefined,
+   fallbackAttempts = undefined,
++  fallbackReason = null, // why the previous combo leg did not serve (X-OmniRoute-Fallback-Reason)
+   forcedConnectionId = null, // #14116: caller's pinned/requested connection, vs credentials.connectionId below
+   previousResponseResumed = undefined, // rehydrated-continuation flag from chat.ts; noted below, no semantics.
+ }) {
+@@ -5887,6 +5889,10 @@ async function handleChatCoreInner({
+         fallbackAttempts,
+       });
+       Object.assign(responseHeaders, outputClampHeaders(outputClamp));
++      Object.assign(
++        responseHeaders,
++        fallbackHeaders(fallbackAttempts, fallbackReason, comboName || requestedModel, provider, model)
++      );
+       // #6426: align response body `model` with the `X-OmniRoute-Model` header
+       // (both must be the resolved backend model). Some upstreams (notably legacy
+       // /v1/completions text-completion path) return a body `model` field that
+@@ -6167,6 +6173,10 @@ async function handleChatCoreInner({
+     selectedConnectionId: credentials?.connectionId ?? null,
+   });
+   Object.assign(responseHeaders, outputClampHeaders(outputClamp));
++  Object.assign(
++    responseHeaders,
++    fallbackHeaders(fallbackAttempts, fallbackReason, comboName || requestedModel, provider, model)
++  );
+ 
+   // The streaming headers (turn-state included, when present) are committed to
+   // the client from here on — record which connection minted the blob so a
+diff --git a/open-sse/services/capacityPolicy.ts b/open-sse/services/capacityPolicy.ts
+index 0d4dc3f29..8ef1ecc8e 100644
+--- a/open-sse/services/capacityPolicy.ts
++++ b/open-sse/services/capacityPolicy.ts
+@@ -81,3 +81,25 @@ export function outputExceedsCapacityMessage(
+     `X-OmniRoute-Allow-Output-Clamp: true to accept a reduced limit (reported in X-OmniRoute-Effective-Max-Tokens).`
+   );
+ }
++
++/**
++ * Fallback contract headers: set when a combo leg other than the first served the request (an earlier leg failed
++ * or was skipped). The combo loop only falls through before a response is committed to the client, so a partially
++ * streamed reply is never restarted elsewhere; these headers make the substitution visible.
++ */
++export function fallbackHeaders(
++  fallbackAttempts: number | null | undefined,
++  fallbackReason: string | null | undefined,
++  requestedModel: string | null | undefined,
++  provider: string | null | undefined,
++  model: string | null | undefined
++): Record<string, string> {
++  if (!fallbackAttempts || fallbackAttempts < 1) return {};
++  const clean = (v: string) => v.replace(/[^\x20-\x7e]/g, "?");
++  return {
++    [OMNIROUTE_RESPONSE_HEADERS.fallback]: "true",
++    [OMNIROUTE_RESPONSE_HEADERS.requestedModel]: clean(requestedModel || "unknown"),
++    [OMNIROUTE_RESPONSE_HEADERS.servedModel]: clean(provider && model ? `${provider}/${model}` : model || "unknown"),
++    [OMNIROUTE_RESPONSE_HEADERS.fallbackReason]: clean(fallbackReason || "unknown"),
++  };
++}
+diff --git a/open-sse/services/combo/executeTargetGates.ts b/open-sse/services/combo/executeTargetGates.ts
+index 41a7fe2ea..97c9f0b59 100644
+--- a/open-sse/services/combo/executeTargetGates.ts
++++ b/open-sse/services/combo/executeTargetGates.ts
+@@ -222,14 +222,18 @@ export async function evaluateExecuteTargetGates(opts: {
+     Boolean(provider && provider !== "unknown") &&
+     state.transientRateLimitedProviders.has(provider);
+   const abortSignal = state.abortControllers.get(i)?.signal;
++  // The reason the previous leg did not serve (its recorded outcome kind), for X-OmniRoute-Fallback-Reason.
++  const lastComboError = state.comboErrors[state.comboErrors.length - 1];
++  const fallbackReason = i > 0 ? (lastComboError?.kind ?? "skipped") : null;
+   const targetForAttempt = allowRateLimitedConnection
+     ? {
+         ...target,
+         allowRateLimitedConnection: true,
+         modelAbortSignal: abortSignal,
+         fallbackAttempts: i,
++        fallbackReason,
+       }
+-    : { ...target, modelAbortSignal: abortSignal, fallbackAttempts: i };
++    : { ...target, modelAbortSignal: abortSignal, fallbackAttempts: i, fallbackReason };
+ 
+   if (target.connectionId) {
+     const persistedSkip = await resolvePersistedConnectionCooldownSkipReason(
+diff --git a/open-sse/services/combo/types.ts b/open-sse/services/combo/types.ts
+index 09c071550..6c4777d02 100644
+--- a/open-sse/services/combo/types.ts
++++ b/open-sse/services/combo/types.ts
+@@ -66,8 +66,10 @@ export type SingleModelTarget =
+       modelPinned?: boolean;
+       /** Prior combo legs already attempted before this dispatch (#12339). */
+       fallbackAttempts?: number;
++      /** Why the previous leg did not serve the request (ComboOutcomeKind or "skipped"); null on the first leg. */
++      fallbackReason?: string | null;
+     })
+-  | { modelAbortSignal: AbortSignal; fallbackAttempts?: number };
++  | { modelAbortSignal: AbortSignal; fallbackAttempts?: number; fallbackReason?: string | null };
+ 
+ export type HandleSingleModel = (
+   body: Record<string, unknown>,
+diff --git a/src/shared/constants/headers.ts b/src/shared/constants/headers.ts
+index 82cefb853..4cfd14a34 100644
+--- a/src/shared/constants/headers.ts
++++ b/src/shared/constants/headers.ts
+@@ -16,6 +16,10 @@ export const OMNIROUTE_RESPONSE_HEADERS = {
+   requestedMaxTokens: "X-OmniRoute-Requested-Max-Tokens",
+   effectiveMaxTokens: "X-OmniRoute-Effective-Max-Tokens",
+   outputClamped: "X-OmniRoute-Output-Clamped",
++  fallback: "X-OmniRoute-Fallback",
++  requestedModel: "X-OmniRoute-Requested-Model",
++  servedModel: "X-OmniRoute-Served-Model",
++  fallbackReason: "X-OmniRoute-Fallback-Reason",
+   requestId: "X-OmniRoute-Request-Id",
+   responseCost: "X-OmniRoute-Response-Cost",
+   tokensIn: "X-OmniRoute-Tokens-In",
+diff --git a/src/sse/handlers/chat.ts b/src/sse/handlers/chat.ts
+index bc2c7f4ca..8ff101288 100644
+--- a/src/sse/handlers/chat.ts
++++ b/src/sse/handlers/chat.ts
+@@ -1181,6 +1181,7 @@ async function handleChatImplementation(
+           effectiveComboStrategy?: string | null;
+           modelAbortSignal?: AbortSignal | null;
+           fallbackAttempts?: number;
++          fallbackReason?: string | null;
+         }
+       ) =>
+         handleSingleModelChat(
+@@ -1229,6 +1230,7 @@ async function handleChatImplementation(
+             // log id 1784418258231-14961a.
+             modelAbortSignal: target?.modelAbortSignal ?? null,
+             fallbackAttempts: target?.fallbackAttempts,
++            fallbackReason: target?.fallbackReason ?? null,
+             // Requirement 17.3: the admission/lane wait is per-request (the
+             // parent held one admission lease), so every combo target records
+             // the same seed; the per-target gate/rate-limit waits accumulate on
+@@ -1482,6 +1484,7 @@ async function handleSingleModelChat(
+      */
+     modelAbortSignal?: AbortSignal | null;
+     fallbackAttempts?: number;
++    fallbackReason?: string | null;
+     /**
+      * Requirement 17.3: admission/lane hold this request waited through before
+      * dispatch (from the admission context's acquire). Seeded onto the proxy
+@@ -1565,6 +1568,7 @@ async function handleSingleModelChat(
+             // #7360 follow-up — see the primary handleSingleModel closure above.
+             modelAbortSignal: target?.modelAbortSignal ?? null,
+             fallbackAttempts: target?.fallbackAttempts,
++            fallbackReason: target?.fallbackReason ?? null,
+           },
+           resolvedTarget?.effectiveComboStrategy ?? redirectCombo.strategy ?? "priority",
+           false
+@@ -2101,6 +2105,7 @@ async function handleSingleModelChat(
+             videoBridgeLog: runtimeOptions.videoBridgeLog,
+             previousResponseResumed: runtimeOptions.previousResponseResumed,
+             fallbackAttempts: runtimeOptions.fallbackAttempts,
++            fallbackReason: runtimeOptions.fallbackReason ?? null,
+             forcedConnectionId: hasForcedConnection ? forcedConnectionId : null, // #14116
+           },
+           runtimeOptions
+diff --git a/tests/unit/strict-capacity-policy.test.ts b/tests/unit/strict-capacity-policy.test.ts
+index ac223ec0e..633a78366 100644
+--- a/tests/unit/strict-capacity-policy.test.ts
++++ b/tests/unit/strict-capacity-policy.test.ts
+@@ -91,3 +91,16 @@ test("clamp headers carry requested, effective and the flag; none without a clam
+   });
+   assert.deepEqual(outputClampHeaders(null), {});
+ });
++
++test("fallback headers: none on the first leg; requested, served and reason on a later leg", async () => {
++  const { fallbackHeaders } = await import("../../open-sse/services/capacityPolicy.ts");
++  assert.deepEqual(fallbackHeaders(0, null, "local/code", "inkling", "inkling-2-mini"), {});
++  assert.deepEqual(fallbackHeaders(undefined, null, "local/code", "inkling", "inkling-2-mini"), {});
++  assert.deepEqual(fallbackHeaders(1, "provider", "local/code", "vllm", "qwen3.8-27b-nvfp4"), {
++    "X-OmniRoute-Fallback": "true",
++    "X-OmniRoute-Requested-Model": "local/code",
++    "X-OmniRoute-Served-Model": "vllm/qwen3.8-27b-nvfp4",
++    "X-OmniRoute-Fallback-Reason": "provider",
++  });
++  assert.equal(fallbackHeaders(2, null, null, null, "m")["X-OmniRoute-Fallback-Reason"], "unknown");
 +});
 -- 
 2.56.1

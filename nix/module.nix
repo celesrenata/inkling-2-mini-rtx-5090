@@ -36,8 +36,8 @@ in
     };
     port = mkOption {
       type = types.port;
-      default = 0;
-      description = "Listen port. 0 means not chosen; enabling the service requires a real port.";
+      default = 18081;
+      description = "Listen port (default 18081, checked free on esnixi 2026-11-29; 18080 is used by ad-hoc Basalt test servers). 0 is refused.";
     };
     gpuLockFile = mkOption {
       type = types.str;
