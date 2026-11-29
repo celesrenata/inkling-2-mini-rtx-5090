@@ -1,0 +1,20 @@
+# Scrape example. Basalt serves Prometheus text at /metrics?format=prometheus (serve/prometheus.py:170, serve/handler.py:441-460).
+# Scrape ONLY these two targets. Never scrape or proxy /api/monitor, /api/logs or /v1/*: serve/monitor.py keeps prompts,
+# outputs and tool arguments there (monitor.py:94-110, 165-182).
+global:
+  scrape_interval: 15s
+rule_files:
+  - inkling2-alerts.example.yml
+scrape_configs:
+  - job_name: basalt
+    metrics_path: /metrics
+    params: {format: [prometheus]}
+    # bearer_token_file: /run/secrets/basalt_api_key      # when Basalt runs with an API key (handler.py:384-385)
+    static_configs: [{targets: ["inkling-host:8080"]}]
+    metric_relabel_configs:        # defence in depth: keep only the families this repo documents
+      - source_labels: [__name__]
+        regex: "basalt_(requests_.*|prompt_.*|generation_tokens_total|prefix_cache_.*|draft_tokens.*|time_.*|request_duration_.*|decode_.*|prefill_.*|max_context_tokens|model_state|experts.*|conversation_.*|gpu_.*|ram_.*)"
+        action: keep
+  - job_name: inkling2-metrics
+    scrape_interval: 5s
+    static_configs: [{targets: ["inkling-host:9109"]}]
