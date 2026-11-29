@@ -1,0 +1,30 @@
+From f04d9c41eb52e671013bd3f7cfca7c071f93270c Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sun, 29 Nov 2026 12:40:39 -0800
+Subject: [PATCH] serve: chat completions name a context overflow
+ context_length_exceeded
+
+The chat endpoint answered a prompt plus max_tokens beyond the context with a 400 invalid_request_error and no code, so
+a router could not tell it from a malformed body (the Responses endpoint already sets context_length_exceeded). The
+chat error now carries code context_length_exceeded and param messages, as OpenAI does; other 400s are unchanged.
+---
+ serve/handler.py | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/serve/handler.py b/serve/handler.py
+index 2c71b8e..0bd6497 100644
+--- a/serve/handler.py
++++ b/serve/handler.py
+@@ -695,6 +695,9 @@ def make_handler(target: Service | Router):
+             except ValueError as e:
+                 if path == "/v1/responses":
+                     self._json(400, responses_error_body(str(e)))
++                elif str(e).startswith("request exceeds the context window"):   # OpenAI's code, so clients can tell it from a bad body
++                    self._json(400, {"error": {"type": "invalid_request_error", "code": "context_length_exceeded",
++                                               "param": "messages", "message": str(e)}})
+                 else:
+                     self._json(400, {"error": {"type": "invalid_request_error", "message": str(e)}})
+             except ModelBusy as e:
+-- 
+2.56.0
+

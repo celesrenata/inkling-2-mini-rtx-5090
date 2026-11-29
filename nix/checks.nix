@@ -17,8 +17,8 @@ let
     ];
   };
   off = evalWith { };
-  on = evalWith { services.inkling2-rtx = { enable = true; port = 18080; modelPath = "/nonexistent/model.basalt"; }; };
-  bad = evalWith { services.inkling2-rtx = { enable = true; port = 18080; modelPath = "/x"; host = "0.0.0.0"; }; };
+  on = evalWith { services.inkling2-rtx = { enable = true; port = 18081; modelPath = "/nonexistent/model.basalt"; }; };
+  bad = evalWith { services.inkling2-rtx = { enable = true; port = 18081; modelPath = "/x"; host = "0.0.0.0"; }; };
   svc = on.config.systemd.services.inkling2-rtx;
   failed = cfg: lib.filter (a: !a.assertion) cfg.config.assertions;
   evalOk =
