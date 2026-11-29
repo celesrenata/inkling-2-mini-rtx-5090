@@ -1,0 +1,10 @@
+q27:admission_blocked{reason="kv"} 0
+q27:admission_blocked{reason="speed"} 0
+q27:engine_seqs 4
+q27:kv_checkpoint_only_pages 0
+q27:kv_free_pages 9233
+q27:num_requests_running 0
+q27:num_requests_waiting 0
+q27:prefix_cache_checkpoints 0
+q27:prefix_cache_evictions_total 0
+q27:target_seqs 4
