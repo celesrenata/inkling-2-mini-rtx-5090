@@ -103,7 +103,7 @@ Open question: measuring the deployed Qwen needs it serving. The harness can run
 |---|---|---|---|
 | P7-1 | DSpark acceptance study (context, KV format, prompt-attention precision, workload, concurrency); greedy-equivalence check against non-speculative | BLOCKED | P2-1, window |
 | P7-2 | Adaptive depth policy | BLOCKED | P7-1, P3 |
-| P7-3 | Bounded NVFP4-key offline study (affine smoothing, scale/offset in the 8 pad bytes, query-weighted scale, per-row gain, sink compensation, sensitive-head precision) against kivi5 on held-out dumps. Dumps exist (patch 0010). Time-boxed; CUDA only if clearly better | READY (CPU, Mac or host) | none |
+| P7-3 | Bounded NVFP4-key offline study | **CLOSED, negative result** (`docs/ws-d-nvfp4-key-study.md`, `results/2026-11-28-nvfp4-key-study/`). Pre-registered rule applied, CPU only, one real 32K dump with calibration/held-out split by position. Best plain variant has held-out attention-logit KL 4.30x kivi5 (sensitive-visit allocation 3.92x); nothing within 3.8x. No CUDA work authorized. Caveat: held-out is disjoint positions of one prompt, not another sequence, which favors the variants, so the conclusion is robust to it. | none |
 | P7-4 | SM120 instruction verification and fresh profile under concurrent load | BLOCKED | P3-3 |
 
 ### P8 Reliability and promotion
@@ -136,3 +136,4 @@ None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by pa
 | 2026-11-29 | 14639eb+ | WS-E merged (patch index, metrics sidecar, KV-over-PCIe verdict). P0-1 kivi5 exact KLD pulled: INCONCLUSIVE vs 1.10 target, point estimate 1.024. |
 | 2026-11-29 | next | Amendment A1 applied: soak removed, canary stages, GPU-cost checklist, workload-data work package F. |
 | 2026-11-29 | d1dd17a | WS-C merged (OmniRoute/Menagerie surveys, agentic harness skeleton, Nix module fixes). WS-A planner: deployed Qwen is fork main 8489ecb, not 0594e77c. |
+| 2026-11-29 | a7e0a53 | WS-D merged: P7-3 closed, no NVFP4-key variant within 3.8x of kivi5. |
