@@ -327,25 +327,26 @@ class TruncationReportTests(unittest.TestCase):
         self.assertAlmostEqual(t["rate_b_pp"], 15.0)
         self.assertAlmostEqual(t["delta_pp"], 10.0)
         self.assertGreater(t["upper"], report.TRUNC_MARGIN_PP)
-        self.assertEqual((t["gate"], t["proposal"], t["enforced"]), ("FAIL", True, False))
-        self.assertIn("T finish=length rate (PROPOSAL, not in verdict)", report.compare_md(c))
-    def test_t_does_not_change_verdict(self):
+        self.assertEqual((t["gate"], t["proposal"], t["enforced"]), ("FAIL", False, True))
+        self.assertIn("T finish=length rate (in verdict)", report.compare_md(c))
+    def test_t_enforced_changes_verdict(self):
+        """Phase II: T is enforced (docs/quality.md); a demonstrated truncation increase fails the verdict."""
         a = self._res("fp8", [(1, False)] * 40)
         b = self._res("nvfp4", [(1, True)] * 5 + [(1, False)] * 35)
         c = report.compare(a, b)
         self.assertEqual(c["gates"]["T"]["gate"], "FAIL")
         self.assertEqual(c["gates"]["G1"]["gate"], "pass")
-        self.assertNotEqual(c["verdict"], "FAIL")
+        self.assertEqual(c["verdict"], "FAIL")
         same = report.compare(a, self._res("nvfp4", [(1, False)] * 40))
         self.assertEqual(same["gates"]["T"]["gate"], "pass")
-        self.assertEqual(same["verdict"], c["verdict"])
+        self.assertNotEqual(same["verdict"], "FAIL")
     def test_summary_has_rate_per_test(self):
         self.assertIn("finish=length rate per test (items): needle 5/40 (12.5%)",
                       report.summary_md(self._res("fp8", [(1, True)] * 5 + [(1, False)] * 35)))
     def test_margins_unchanged(self):
         self.assertEqual((report.G1_MARGIN_PP, report.G2_MARGIN_PP, report.G3_RECALL_MARGIN_PP, report.G4_MAX_KLD),
                          (5.0, 10.0, 10.0, 0.0100))
-        self.assertEqual((report.TRUNC_MARGIN_PP, report.TRUNC_GATE_ENFORCED), (2.0, False))
+        self.assertEqual((report.TRUNC_MARGIN_PP, report.TRUNC_GATE_ENFORCED), (2.0, True))
 class ToolcallV2HashTests(unittest.TestCase):
     def test_v1_and_v2_prompt_hashes_unchanged(self):
         """Hashes recorded BEFORE variant v3 was added (approximate counter, seed 1234, 32K, n=2)."""

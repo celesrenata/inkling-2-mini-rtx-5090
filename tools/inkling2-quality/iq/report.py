@@ -18,9 +18,13 @@ G4_MAX_KLD = 0.0100
 G4_MIN_TOP1 = 0.95
 G4_DEPTH_GROWTH = 2.0
 G4_CTX_RANGE = (32 * 1024, 256 * 1024)
-# Truncation-rate gate T: a PROPOSAL for the user, reported next to the gates and NOT part of the verdict.
+# Phase II gates T, S, U, A (proposed, the user confirms; docs/quality.md "Pre-registered gates, Phase II additions").
+# They use the three-valued rule of tri_state(): pass, FAIL or INCONCLUSIVE. G1-G4 above are unchanged.
 TRUNC_MARGIN_PP = 2.0
-TRUNC_GATE_ENFORCED = False
+TRUNC_GATE_ENFORCED = True
+SEM_MARGIN_PP = 5.0
+UNINT_MARGIN_PP = 5.0
+ADH_MARGIN_PP = 5.0
 VALID_MIN_ITEMS = 300
 VALID_MIN_FP8_SCORE = 0.70
 SMOKE_TEXT = "SMOKE: no verdict"
@@ -205,6 +209,59 @@ def _gate(ok: bool | None) -> str:
     return "n/a" if ok is None else ("pass" if ok else "FAIL")
 
 
+def tri_state(lower: float, upper: float, margin: float, kind: str) -> str:
+    """Three-valued gate on a one-sided 95% bound pair. kind 'loss' (harm = the score drops): pass if lower >= -margin,
+    FAIL if upper < -margin (the whole interval is beyond the margin), else INCONCLUSIVE. kind 'increase' (harm = the
+    rate rises): pass if upper <= +margin, FAIL if lower > +margin, else INCONCLUSIVE."""
+    if kind == "loss":
+        return "pass" if lower >= -margin else ("FAIL" if upper < -margin else "INCONCLUSIVE")
+    if kind == "increase":
+        return "pass" if upper <= margin else ("FAIL" if lower > margin else "INCONCLUSIVE")
+    raise ValueError(f"unknown tri_state kind {kind!r}")
+def _boot_trip(trip: list) -> dict:
+    r = stats.paired_cluster_bootstrap(trip)
+    r["discordance"] = stats.discordance(trip)
+    r["binomial"] = stats.exact_binomial(r["discordance"]["worse"], r["discordance"]["better"])
+    return r
+def _semantic_ok(it: dict) -> float:
+    return 1.0 if it["score"] == 1.0 and not (it.get("metrics") or {}).get("decoy_arg") else 0.0
+def _gate_s(by_test: dict) -> dict:
+    trip = [(x["cluster"], _semantic_ok(x), _semantic_ok(y)) for x, y in by_test.get("toolcall", [])]
+    if not trip:
+        return {"gate": "n/a"}
+    r = _boot_trip(trip)
+    r["gate"] = tri_state(r["lower"], r["upper"], SEM_MARGIN_PP, "loss")
+    return r
+def _gate_u(by_test: dict) -> dict:
+    ps = by_test.get("codeedit", [])
+    trip = [(x["cluster"], x["metrics"]["unintended"], y["metrics"]["unintended"]) for x, y in ps
+            if "unintended" in (x.get("metrics") or {}) and "unintended" in (y.get("metrics") or {})]
+    if not trip:
+        return {"gate": "n/a"}
+    r = _boot_trip(trip)
+    r["gate"] = tri_state(r["lower"], r["upper"], UNINT_MARGIN_PP, "increase")
+    return r
+def _gate_a(by_test: dict) -> dict:
+    """One reply per (test, cluster); replies that hit finish=length or the stored-answer cap in either run are skipped."""
+    from .adherence import adherent
+    trip = []
+    for t, ps in sorted(by_test.items()):
+        groups = defaultdict(list)
+        for x, y in ps:
+            groups[x["cluster"]].append((x, y))
+        for cl, g in sorted(groups.items()):
+            x, y = g[0]
+            if any(truncated(i) or i.get("answer_truncated") for i in (x, y)):
+                continue
+            va, vb = adherent(t, x, len(g)), adherent(t, y, len(g))
+            if va is None or vb is None:
+                continue
+            trip.append((f"{t}|{cl}", float(va), float(vb)))
+    if not trip:
+        return {"gate": "n/a"}
+    r = _boot_trip(trip)
+    r["gate"] = tri_state(r["lower"], r["upper"], ADH_MARGIN_PP, "loss")
+    return r
 def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
     """a = fp8 reference run, b = nvfp4 run, floor = optional fp8 rerun (noise floor). `kld_fn(ctx, a_entry,
     b_entry)` returns {"mean_kld","top1"} for a context; without it G4 reads b['kld'][ctx]['vs_ref'] if present."""
@@ -244,7 +301,7 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
             r["gate"] = _gate(r["lower"] >= -G2_MARGIN_PP)
             gx2[t] = r
     out["gates_excl_trunc"] = {"G1": gx1, "G2": gx2, "note": "reported, not in verdict"}
-    # Gate T (PROPOSAL): prompt-level paired bootstrap of the finish=length rate difference (b - a).
+    # Gate T: prompt-level paired bootstrap of the finish=length rate difference (b - a).
     recs = defaultdict(lambda: [0.0, 0.0])
     for x, y in pairs:
         rec = recs[x["cluster"]]
@@ -253,10 +310,13 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
     gt = stats.paired_cluster_bootstrap([(k, v[0], v[1]) for k, v in sorted(recs.items())])
     gt["rate_a_pp"] = 100.0 * sum(v[0] for v in recs.values()) / len(recs) if recs else None
     gt["rate_b_pp"] = 100.0 * sum(v[1] for v in recs.values()) / len(recs) if recs else None
-    gt["gate"] = _gate(gt["upper"] <= TRUNC_MARGIN_PP) if recs else "n/a"
-    gt["proposal"] = True
+    gt["gate"] = tri_state(gt["lower"], gt["upper"], TRUNC_MARGIN_PP, "increase") if recs else "n/a"
+    gt["proposal"] = not TRUNC_GATE_ENFORCED
     gt["enforced"] = TRUNC_GATE_ENFORCED
     out["gates"]["T"] = gt
+    out["gates"]["S"] = _gate_s(by_test)
+    out["gates"]["U"] = _gate_u(by_test)
+    out["gates"]["A"] = _gate_a(by_test)
     for t, ps in by_test.items():
         if t not in g2:
             r = _boot(ps)
@@ -321,12 +381,13 @@ def compare(a: dict, b: dict, floor: dict | None = None, kld_fn=None) -> dict:
         out["noise_floor"] = _boot([p for t in MANDATORY_ACC for p in [q for q in fpairs if q[0]["test"] == t]])
     out["validity"] = val
 
-    gates = [g1["gate"]] + [g["gate"] for g in g2.values()] + [g3["gate"], g4["gate"]]
+    new = [out["gates"][k]["gate"] for k in ("S", "U", "A")] + ([gt["gate"]] if TRUNC_GATE_ENFORCED else [])
+    gates = [g1["gate"]] + [g["gate"] for g in g2.values()] + [g3["gate"], g4["gate"]] + new
     if smoke:
         out["verdict"] = SMOKE_TEXT
     elif "FAIL" in gates:
         out["verdict"] = "FAIL"
-    elif not val["ok"]:
+    elif "INCONCLUSIVE" in new or not val["ok"]:
         out["verdict"] = "INCONCLUSIVE"
     else:
         out["verdict"] = "PASS"
@@ -352,9 +413,28 @@ def compare_md(c: dict) -> str:
                      f"discordant {r['discordance']['worse']}/{r['discordance']['better']} (worse/better) {r['gate']}")
     gt = c["gates"].get("T")
     if gt:
-        L.append(f"T finish=length rate (PROPOSAL, not in verdict): prompts n={gt['n_clusters']}, "
-                 f"{gt['rate_a_pp']:.1f}% vs {gt['rate_b_pp']:.1f}%, delta {gt['delta_pp']:+.2f} pp, "
-                 f"upper bound {gt['upper']:+.2f} (need <= +{TRUNC_MARGIN_PP}) {gt['gate']}")
+        if gt["gate"] == "n/a":
+            L.append("T finish=length rate: n/a")
+        else:
+            L.append(f"T finish=length rate ({'in verdict' if gt.get('enforced') else 'PROPOSAL, not in verdict'}): "
+                     f"prompts n={gt['n_clusters']}, {gt['rate_a_pp']:.1f}% vs {gt['rate_b_pp']:.1f}%, "
+                     f"delta {gt['delta_pp']:+.2f} pp, lower {gt['lower']:+.2f}, upper {gt['upper']:+.2f} "
+                     f"(pass if upper <= +{TRUNC_MARGIN_PP}, FAIL if lower > +{TRUNC_MARGIN_PP}) {gt['gate']}")
+    for k, desc, m, rule in (("S", "semantic tool-call validity", SEM_MARGIN_PP, "loss"),
+                             ("U", "unintended modification rate", UNINT_MARGIN_PP, "increase"),
+                             ("A", "instruction adherence", ADH_MARGIN_PP, "loss")):
+        g = c["gates"].get(k)
+        if not g:
+            continue
+        if g["gate"] == "n/a":
+            L.append(f"{k} {desc}: n/a")
+            continue
+        need = (f"pass if lower >= -{m}, FAIL if upper < -{m}" if rule == "loss"
+                else f"pass if upper <= +{m}, FAIL if lower > +{m}")
+        L.append(f"{k} {desc}: n={g['n_items']} clusters {g['n_clusters']}, delta {g['delta_pp']:+.2f} pp, "
+                 f"lower {g['lower']:+.2f}, upper {g['upper']:+.2f} ({need}) {g['gate']}")
+    L.append("tri-state: pass / FAIL / INCONCLUSIVE; a non-significant loss is INCONCLUSIVE, never pass; "
+             "any FAIL fails the verdict, any INCONCLUSIVE among T, S, U, A makes it INCONCLUSIVE")
     g3 = c["gates"]["G3"]
     if "recall" in g3:
         L.append(f"G3 contradiction: recall lower {g3['recall']['lower']:+.2f} (>= -{G3_RECALL_MARGIN_PP}), "
