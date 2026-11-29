@@ -1,0 +1,345 @@
+{
+ "source": "pallets/click 8.5.1",
+ "tasks": [
+  {
+   "id": "click-unpack-args",
+   "family": "parsing",
+   "file": "parser.py",
+   "qualname": "_unpack_args",
+   "setup": "import click.parser\n",
+   "calls": [
+    "click.parser._unpack_args([\"a\", \"b\", \"c\", \"d\"], [1, -1, 1])",
+    "click.parser._unpack_args([\"a\", \"b\", \"c\"], [2, 1])",
+    "click.parser._unpack_args([\"a\", \"b\", \"c\", \"d\", \"e\"], [-1, 2])",
+    "click.parser._unpack_args([\"a\"], [1, 1])",
+    "click.parser._unpack_args([], [-1])",
+    "click.parser._unpack_args([\"x\", \"y\", \"z\"], [1])",
+    "click.parser._unpack_args([\"p\", \"q\", \"r\", \"s\"], [2, -1])"
+   ]
+  },
+  {
+   "id": "click-split-opt",
+   "family": "parsing",
+   "file": "parser.py",
+   "qualname": "_split_opt",
+   "setup": "import click.parser\n",
+   "calls": [
+    "click.parser._split_opt(\"--foo\")",
+    "click.parser._split_opt(\"-f\")",
+    "click.parser._split_opt(\"foo\")",
+    "click.parser._split_opt(\"++x\")",
+    "click.parser._split_opt(\"/w\")",
+    "click.parser._split_opt(\"-\")",
+    "click.parser._split_opt(\"--\")"
+   ]
+  },
+  {
+   "id": "click-short-opt-cluster",
+   "family": "cross_file",
+   "file": "parser.py",
+   "qualname": "_OptionParser._match_short_opt",
+   "setup": "\n@click.command()\n@click.option(\"-a\", is_flag=True)\n@click.option(\"-b\", is_flag=True)\n@click.option(\"-c\", \"cval\")\ndef flags(a, b, cval):\n    click.echo(f\"a={a} b={b} c={cval}\")\n",
+   "calls": [
+    "run(flags, \"-ab\")",
+    "run(flags, \"-abc\", \"v\")",
+    "run(flags, \"-cv\")",
+    "run(flags, \"-ba\", \"-c\", \"w\")",
+    "run(flags, \"-ax\")",
+    "run(flags, \"-c\")",
+    "run(flags, \"-abcxyz\")"
+   ]
+  },
+  {
+   "id": "click-option-values-nargs",
+   "family": "cross_file",
+   "file": "parser.py",
+   "qualname": "_OptionParser._get_value_from_state",
+   "setup": "\n@click.command()\n@click.option(\"--pt\", nargs=2, type=int)\n@click.option(\"--name\")\n@click.option(\"--tag\", multiple=True)\ndef nargs(pt, name, tag):\n    click.echo(f\"pt={pt} name={name} tag={tag}\")\n",
+   "calls": [
+    "run(nargs, \"--pt\", \"1\", \"2\")",
+    "run(nargs, \"--pt\", \"1\")",
+    "run(nargs, \"--name=val\")",
+    "run(nargs, \"--name\")",
+    "run(nargs, \"--tag\", \"a\", \"--tag\", \"b\")",
+    "run(nargs, \"--pt\", \"3\", \"4\", \"--name\", \"n\")",
+    "run(nargs, \"--name\", \"--tag\")"
+   ]
+  },
+  {
+   "id": "click-argument-process",
+   "family": "cross_file",
+   "file": "parser.py",
+   "qualname": "_Argument.process",
+   "setup": "\n@click.command()\n@click.argument(\"src\", nargs=-1)\n@click.argument(\"dst\", nargs=1)\ndef copy(src, dst):\n    click.echo(f\"src={src} dst={dst}\")\n@click.command()\n@click.argument(\"pair\", nargs=2)\n@click.argument(\"rest\", nargs=-1)\ndef pairs(pair, rest):\n    click.echo(f\"pair={pair} rest={rest}\")\n",
+   "calls": [
+    "run(copy, \"a\", \"b\", \"c\")",
+    "run(copy, \"only\")",
+    "run(copy)",
+    "run(pairs, \"x\", \"y\")",
+    "run(pairs, \"x\", \"y\", \"z\", \"w\")",
+    "run(pairs, \"x\")"
+   ]
+  },
+  {
+   "id": "click-option-process",
+   "family": "cross_file",
+   "file": "parser.py",
+   "qualname": "_Option.process",
+   "setup": "\n@click.command()\n@click.option(\"-v\", \"--verbose\", count=True)\n@click.option(\"--x\", multiple=True, type=int)\n@click.option(\"--mode\", flag_value=\"fast\")\ndef counting(verbose, x, mode):\n    click.echo(f\"v={verbose} x={x} mode={mode}\")\n",
+   "calls": [
+    "run(counting, \"-vvv\")",
+    "run(counting, \"-v\", \"--verbose\")",
+    "run(counting, \"--x\", \"1\", \"--x\", \"2\")",
+    "run(counting, \"--mode\")",
+    "run(counting)",
+    "run(counting, \"-vv\", \"--x\", \"5\", \"--mode\")"
+   ]
+  },
+  {
+   "id": "click-interspersed",
+   "family": "parsing",
+   "file": "parser.py",
+   "qualname": "_OptionParser._process_args_for_options",
+   "setup": "\n@click.command(context_settings={\"allow_interspersed_args\": True})\n@click.option(\"--flag\", is_flag=True)\n@click.argument(\"items\", nargs=-1)\ndef inter(flag, items):\n    click.echo(f\"flag={flag} items={items}\")\n@click.command(context_settings={\"allow_interspersed_args\": False})\n@click.option(\"--flag\", is_flag=True)\n@click.argument(\"items\", nargs=-1)\ndef strict(flag, items):\n    click.echo(f\"flag={flag} items={items}\")\n",
+   "calls": [
+    "run(inter, \"a\", \"--flag\", \"b\")",
+    "run(inter, \"--\", \"--flag\")",
+    "run(strict, \"a\", \"--flag\")",
+    "run(strict, \"--flag\", \"a\", \"b\")",
+    "run(inter, \"--flag\", \"--\", \"-x\")",
+    "run(strict, \"--\", \"a\")"
+   ]
+  },
+  {
+   "id": "click-option-decls",
+   "family": "parsing",
+   "file": "core.py",
+   "qualname": "Option._parse_decls",
+   "setup": "def vars_of(o):\n    return (o.name, o.opts, o.secondary_opts)\n",
+   "calls": [
+    "vars_of(click.Option([\"-f\", \"--foo-bar\"]))",
+    "vars_of(click.Option([\"--shout/--no-shout\"]))",
+    "vars_of(click.Option([\"--x\", \"dest\"]))",
+    "vars_of(click.Option([\"-v\"]))",
+    "vars_of(click.Option([\"--debug/-D\"]))",
+    "vars_of(click.Option([\"--a\", \"-b\", \"--long-name\"]))",
+    "click.Option([\"dest\", \"other\"])",
+    "click.Option([\"--on/--off\", \"-o\"]).secondary_opts"
+   ]
+  },
+  {
+   "id": "click-argument-decls",
+   "family": "parsing",
+   "file": "core.py",
+   "qualname": "Argument._parse_decls",
+   "setup": "",
+   "calls": [
+    "click.Argument([\"filename\"]).name",
+    "click.Argument([\"file-name\"]).name",
+    "click.Argument([\"Src\"]).name",
+    "click.Argument([\"a\", \"b\"])",
+    "click.Argument([])",
+    "click.Argument([\"x\"], nargs=2).nargs"
+   ]
+  },
+  {
+   "id": "click-type-cast",
+   "family": "types",
+   "file": "core.py",
+   "qualname": "Parameter.type_cast_value",
+   "setup": "\n@click.command()\n@click.option(\"--p\", nargs=2, type=int)\n@click.option(\"--m\", multiple=True, type=int)\n@click.option(\"--mp\", multiple=True, nargs=2, type=(str, int))\n@click.option(\"--d\", nargs=2, type=float, default=(1.5, 2.5))\ndef typed(p, m, mp, d):\n    click.echo(f\"p={p} m={m} mp={mp} d={d}\")\n",
+   "calls": [
+    "run(typed, \"--p\", \"1\", \"2\")",
+    "run(typed, \"--p\", \"1\", \"x\")",
+    "run(typed, \"--m\", \"1\", \"--m\", \"2\")",
+    "run(typed, \"--m\", \"1\", \"--m\", \"x\")",
+    "run(typed, \"--mp\", \"a\", \"1\", \"--mp\", \"b\", \"2\")",
+    "run(typed)",
+    "run(typed, \"--d\", \"0.5\", \"1\")"
+   ]
+  },
+  {
+   "id": "click-missing-parameter",
+   "family": "errors",
+   "file": "exceptions.py",
+   "qualname": "MissingParameter.format_message",
+   "setup": "\n@click.command()\n@click.option(\"--level\", type=click.Choice([\"low\", \"high\"]), required=True)\ndef need_opt(level):\n    click.echo(level)\n@click.command()\n@click.argument(\"path\")\ndef need_arg(path):\n    click.echo(path)\n@click.command()\n@click.option(\"--item\", multiple=True, required=True)\n@click.option(\"--size\", nargs=2, type=int, required=True)\ndef need_multi(item, size):\n    click.echo(f\"{item} {size}\")\n@click.command()\n@click.argument(\"files\", nargs=-1, required=True)\ndef need_files(files):\n    click.echo(f\"{files}\")\n",
+   "calls": [
+    "run(need_opt)",
+    "run(need_arg)",
+    "run(need_multi, \"--size\", \"1\", \"2\")",
+    "run(need_files)",
+    "click.MissingParameter(param_type=\"parameter\").format_message()",
+    "click.MissingParameter(message=\"custom\", param_hint=\"--x\").format_message()"
+   ]
+  },
+  {
+   "id": "click-value-is-missing",
+   "family": "errors",
+   "file": "core.py",
+   "qualname": "Parameter.value_is_missing",
+   "setup": "\n@click.command()\n@click.option(\"--level\", type=click.Choice([\"low\", \"high\"]), required=True)\ndef need_opt(level):\n    click.echo(level)\n@click.command()\n@click.argument(\"path\")\ndef need_arg(path):\n    click.echo(path)\n@click.command()\n@click.option(\"--item\", multiple=True, required=True)\n@click.option(\"--size\", nargs=2, type=int, required=True)\ndef need_multi(item, size):\n    click.echo(f\"{item} {size}\")\n@click.command()\n@click.argument(\"files\", nargs=-1, required=True)\ndef need_files(files):\n    click.echo(f\"{files}\")\n",
+   "calls": [
+    "run(need_multi, \"--size\", \"1\", \"2\")",
+    "run(need_multi, \"--item\", \"a\")",
+    "run(need_multi, \"--item\", \"a\", \"--size\", \"1\", \"2\")",
+    "run(need_files)",
+    "run(need_files, \"f1\", \"f2\")",
+    "run(need_opt, \"--level\", \"low\")"
+   ]
+  },
+  {
+   "id": "click-envvar",
+   "family": "config",
+   "file": "core.py",
+   "qualname": "Option.value_from_envvar",
+   "setup": "\n@click.command()\n@click.option(\"--n\", envvar=\"APP_N\", type=int, default=1, show_default=True)\n@click.option(\"--word\", envvar=\"APP_WORD\", multiple=True)\n@click.option(\"--pair\", envvar=\"APP_PAIR\", nargs=2, type=int)\ndef env_cmd(n, word, pair):\n    click.echo(f\"n={n} word={word} pair={pair}\")\n@click.command(context_settings={\"auto_envvar_prefix\": \"TOOL\"})\n@click.option(\"--depth\", type=int, default=3)\ndef auto_env(depth):\n    click.echo(f\"depth={depth}\")\n@click.command(context_settings={\"default_map\": {\"n\": 7}})\n@click.option(\"--n\", envvar=\"APP_N\", type=int, default=1)\ndef mapped(n):\n    click.echo(f\"n={n}\")\n",
+   "calls": [
+    "run(env_cmd)",
+    "run(env_cmd, env={\"APP_N\": \"3\"})",
+    "run(env_cmd, env={\"APP_WORD\": \"a b  c\"})",
+    "run(env_cmd, env={\"APP_PAIR\": \"4 5\"})",
+    "run(env_cmd, env={\"APP_PAIR\": \"4\"})",
+    "run(auto_env, env={\"TOOL_DEPTH\": \"9\"})",
+    "run(env_cmd, \"--n\", \"2\", env={\"APP_N\": \"3\"})"
+   ]
+  },
+  {
+   "id": "click-consume-value",
+   "family": "config",
+   "file": "core.py",
+   "qualname": "Option.consume_value",
+   "setup": "\n@click.command()\n@click.option(\"--n\", envvar=\"APP_N\", type=int, default=1, show_default=True)\n@click.option(\"--word\", envvar=\"APP_WORD\", multiple=True)\n@click.option(\"--pair\", envvar=\"APP_PAIR\", nargs=2, type=int)\ndef env_cmd(n, word, pair):\n    click.echo(f\"n={n} word={word} pair={pair}\")\n@click.command(context_settings={\"auto_envvar_prefix\": \"TOOL\"})\n@click.option(\"--depth\", type=int, default=3)\ndef auto_env(depth):\n    click.echo(f\"depth={depth}\")\n@click.command(context_settings={\"default_map\": {\"n\": 7}})\n@click.option(\"--n\", envvar=\"APP_N\", type=int, default=1)\ndef mapped(n):\n    click.echo(f\"n={n}\")\n",
+   "calls": [
+    "run(mapped)",
+    "run(mapped, env={\"APP_N\": \"4\"})",
+    "run(mapped, \"--n\", \"2\", env={\"APP_N\": \"4\"})",
+    "run(env_cmd)",
+    "run(auto_env)",
+    "run(auto_env, \"--depth\", \"1\", env={\"TOOL_DEPTH\": \"9\"})"
+   ]
+  },
+  {
+   "id": "click-resolve-command",
+   "family": "composition",
+   "file": "core.py",
+   "qualname": "Group.resolve_command",
+   "setup": "\n@click.group(context_settings={\"token_normalize_func\": str.lower})\ndef grp():\n    pass\n@grp.command()\ndef sub():\n    click.echo(\"sub ran\")\n@grp.command(name=\"build-all\")\n@click.option(\"--jobs\", type=int, default=1)\ndef build_all(jobs):\n    click.echo(f\"build jobs={jobs}\")\n@click.group(chain=True)\ndef pipe():\n    pass\n@pipe.command()\ndef one():\n    click.echo(\"one\")\n@pipe.command()\ndef two():\n    click.echo(\"two\")\n",
+   "calls": [
+    "run(grp, \"sub\")",
+    "run(grp, \"SUB\")",
+    "run(grp, \"nosuch\")",
+    "run(grp, \"build-all\", \"--jobs\", \"4\")",
+    "run(grp, \"Build-All\")",
+    "run(pipe, \"one\", \"two\")",
+    "run(pipe, \"two\", \"three\")"
+   ]
+  },
+  {
+   "id": "click-get-params",
+   "family": "composition",
+   "file": "core.py",
+   "qualname": "Command.get_params",
+   "setup": "\n@click.group(context_settings={\"token_normalize_func\": str.lower})\ndef grp():\n    pass\n@grp.command()\ndef sub():\n    click.echo(\"sub ran\")\n@grp.command(name=\"build-all\")\n@click.option(\"--jobs\", type=int, default=1)\ndef build_all(jobs):\n    click.echo(f\"build jobs={jobs}\")\n@click.group(chain=True)\ndef pipe():\n    pass\n@pipe.command()\ndef one():\n    click.echo(\"one\")\n@pipe.command()\ndef two():\n    click.echo(\"two\")\n\ndef names(cmd):\n    return [(p.name, p.opts) for p in cmd.get_params(click.Context(cmd))]\n",
+   "calls": [
+    "names(click.Command(\"c\", params=[click.Option([\"--x\"])]))",
+    "names(click.Command(\"c\", params=[click.Option([\"--x\"])], add_help_option=False))",
+    "names(click.Command(\"c\", params=[click.Argument([\"a\"]), click.Option([\"--x\"])], context_settings={\"help_option_names\": [\"-h\", \"--help\"]}))",
+    "run(grp, \"build-all\", \"--help\")",
+    "run(grp, \"--help\")"
+   ]
+  },
+  {
+   "id": "click-format-commands",
+   "family": "composition",
+   "file": "core.py",
+   "qualname": "Group.format_commands",
+   "setup": "\n@click.group(context_settings={\"token_normalize_func\": str.lower})\ndef grp():\n    pass\n@grp.command()\ndef sub():\n    click.echo(\"sub ran\")\n@grp.command(name=\"build-all\")\n@click.option(\"--jobs\", type=int, default=1)\ndef build_all(jobs):\n    click.echo(f\"build jobs={jobs}\")\n@click.group(chain=True)\ndef pipe():\n    pass\n@pipe.command()\ndef one():\n    click.echo(\"one\")\n@pipe.command()\ndef two():\n    click.echo(\"two\")\n\n@click.group()\ndef big():\n    \"\"\"A group with several commands.\"\"\"\n@big.command(help=\"Create a new project from the given template, copying files and resolving variables.\")\ndef create():\n    pass\n@big.command(short_help=\"Remove it.\")\ndef remove():\n    pass\n@big.command(name=\"list-all\", help=\"List.\")\ndef list_all():\n    pass\n@click.group()\ndef hidden():\n    pass\n@hidden.command(hidden=True)\ndef secret():\n    pass\n@hidden.command(help=\"Visible one.\")\ndef shown():\n    pass\n@click.group()\ndef empty():\n    pass\n",
+   "calls": [
+    "run(grp, \"--help\")",
+    "run(pipe, \"--help\")",
+    "run(big, \"--help\")",
+    "run(hidden, \"--help\")",
+    "run(big, \"--help\", env={\"COLUMNS\": \"40\"})"
+   ]
+  },
+  {
+   "id": "click-write-dl",
+   "family": "help",
+   "file": "formatting.py",
+   "qualname": "HelpFormatter.write_dl",
+   "setup": "\ndef dl(width, rows, **kw):\n    f = click.HelpFormatter(width=width)\n    f.write_dl(rows, **kw)\n    return f.getvalue()\n",
+   "calls": [
+    "dl(40, [(\"a\", \"short\"), (\"longer-term\", \"a long help text that wraps around the column\")])",
+    "dl(60, [(\"-f, --force\", \"Overwrite.\"), (\"--very-long-option-name-here\", \"Description that follows\")])",
+    "dl(30, [(\"x\", \"\"), (\"yy\", \"two words\")])",
+    "dl(50, [(\"a\", \"one\"), (\"b\", \"two\")], col_max=4)",
+    "dl(50, [(\"a\", \"one\"), (\"bbb\", \"two\")], col_spacing=5)",
+    "dl(50, [(\"one\", \"two\", \"three\")])"
+   ]
+  },
+  {
+   "id": "click-short-help",
+   "family": "help",
+   "file": "utils.py",
+   "qualname": "_make_default_short_help",
+   "setup": "import click.utils\ndef short(h, n):\n    return click.utils._make_default_short_help(h, n)\n",
+   "calls": [
+    "short(\"This is a long sentence. And another.\", 20)",
+    "short(\"Short.\", 45)",
+    "short(\"First sentence. Second sentence that is long.\", 45)",
+    "short(\"word \" * 20, 30)",
+    "short(\"\\x08Keep this exactly as is.\", 10)",
+    "short(\"a.b.c d\", 3)",
+    "short(\"\", 10)",
+    "short(\"Multi\\nline\\n\\nparagraph two\", 45)"
+   ]
+  },
+  {
+   "id": "click-write-usage",
+   "family": "help",
+   "file": "formatting.py",
+   "qualname": "HelpFormatter.write_usage",
+   "setup": "\ndef usage(width, prog, args, **kw):\n    f = click.HelpFormatter(width=width)\n    f.write_usage(prog, args, **kw)\n    return f.getvalue()\n",
+   "calls": [
+    "usage(80, \"prog\", \"[OPTIONS] FILE\")",
+    "usage(30, \"a-very-long-program-name\", \"[OPTIONS] SRC... DST\")",
+    "usage(40, \"prog\", \"\")",
+    "usage(80, \"prog\", \"ARGS\", prefix=\"Run: \")",
+    "usage(20, \"p\", \"[OPTIONS] ONE TWO THREE FOUR FIVE SIX\")"
+   ]
+  },
+  {
+   "id": "click-join-options",
+   "family": "help",
+   "file": "formatting.py",
+   "qualname": "join_options",
+   "setup": "import click.formatting\n",
+   "calls": [
+    "click.formatting.join_options([\"--foo\", \"-f\"])",
+    "click.formatting.join_options([\"/debug\"])",
+    "click.formatting.join_options([\"--a\", \"--b\", \"-c\"])",
+    "click.formatting.join_options([\"-x\"])",
+    "click.formatting.join_options([])",
+    "click.formatting.join_options([\"--long\", \"/s\", \"-q\"])"
+   ]
+  },
+  {
+   "id": "click-interpret-color",
+   "family": "help",
+   "file": "termui.py",
+   "qualname": "_interpret_color",
+   "setup": "",
+   "calls": [
+    "click.style(\"x\", fg=\"red\")",
+    "click.style(\"x\", fg=\"bright_blue\")",
+    "click.style(\"x\", bg=\"green\")",
+    "click.style(\"x\", fg=196)",
+    "click.style(\"x\", fg=(255, 0, 10))",
+    "click.style(\"x\", bg=(1, 2, 3))",
+    "click.style(\"x\", fg=\"nosuch\")",
+    "click.style(\"x\", bg=17, fg=\"reset\")"
+   ]
+  }
+ ]
+}

@@ -36,6 +36,9 @@ class Corpus:
         self.manifest = m
         self.files = [CorpusFile(**{k: f[k] for k in CorpusFile.__dataclass_fields__}) for f in m["files"]]
         self.files.sort(key=lambda f: (f.repo, f.path))
+        # Repositories marked "default_filler": false (e.g. click, added after the full2/full3 baselines) are used
+        # only when a caller names them, so the default filler, and every existing prompt hash, stays unchanged.
+        self.default_repos = frozenset(r for r, v in m["repos"].items() if v.get("default_filler", True))
         self._text: dict[str, str] = {}
 
     def read(self, f: CorpusFile) -> str:
@@ -55,20 +58,22 @@ class Corpus:
             raise CorpusError("total size differs from manifest or exceeds the cap")
         return len(self.files)
 
-    def ordered(self, rng: random.Random, exclude=(), min_bytes: int = 400) -> list[CorpusFile]:
-        """All usable files in a seeded shuffle of the sorted list (deterministic)."""
+    def ordered(self, rng: random.Random, exclude=(), min_bytes: int = 400, repos=None) -> list[CorpusFile]:
+        """All usable files of `repos` (default: the default-filler repositories) in a seeded shuffle of the sorted
+        list (deterministic)."""
         ex = set(exclude)
-        fl = [f for f in self.files if f.key not in ex and f.bytes >= min_bytes]
+        use = self.default_repos if repos is None else frozenset(repos)
+        fl = [f for f in self.files if f.repo in use and f.key not in ex and f.bytes >= min_bytes]
         rng.shuffle(fl)
         return fl
 
-    def filler(self, counter, tokens: int, rng: random.Random, exclude=()) -> tuple[str, list[str]]:
+    def filler(self, counter, tokens: int, rng: random.Random, exclude=(), repos=None) -> tuple[str, list[str]]:
         """Concatenate files, each under a `# file: path` header, until `tokens` is reached; the last file is cut
         at a line boundary. When the corpus runs out the files are cycled under distinct seeded header paths.
         Returns (text, [header paths used])."""
         parts, used, have, cycle = [], [], 0, 0
         while have < tokens:
-            order = self.ordered(rng, exclude)
+            order = self.ordered(rng, exclude, repos=repos)
             if not order:
                 raise CorpusError("no usable corpus files")
             for f in order:

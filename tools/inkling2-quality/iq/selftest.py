@@ -29,11 +29,16 @@ class CoreTests(unittest.TestCase):
         n = c.verify()
         self.assertGreater(n, 100)
         m = c.manifest
-        self.assertLessEqual(m["total_bytes"], 4 * 1024 * 1024)
+        self.assertLessEqual(m["total_bytes"], m["cap_bytes"])
+        self.assertLessEqual(m["cap_bytes"], 5 * 1024 * 1024)
+        # the default filler (basalt, qwen) keeps the original 4 MiB bound; click is opt-in (default_filler false)
+        default = [r for r, v in m["repos"].items() if v.get("default_filler", True)]
+        self.assertEqual(sorted(default), ["basalt", "qwen"])
+        self.assertLessEqual(sum(f["bytes"] for f in m["files"] if f["repo"] in default), 4 * 1024 * 1024)
         for f in m["files"]:
             for k in ("repo", "rev", "license", "sha256", "bytes", "path"):
                 self.assertTrue(f.get(k), (k, f["path"]))
-            self.assertEqual(f["license"], "MIT")
+            self.assertEqual(f["license"], "BSD-3-Clause" if f["repo"] == "click" else "MIT")
         for r in m["repos"].values():
             self.assertTrue((c.root / r["license_file"]).is_file())
 
@@ -244,7 +249,7 @@ class CoreTests(unittest.TestCase):
 
 GROUPS = {"core": [CoreTests]}
 # later groups register their test modules here; a missing module means the group is not implemented yet
-OPTIONAL_GROUPS = {"t1-4": "iq.tests.selftest_t14", "t5-7": "iq.tests.selftest_t57", "e2e": "iq.selftest_e2e", "fix": "iq.tests.selftest_fix", "kldfull": "iq.tests.selftest_kldfull", "power": "iq.tests.selftest_power", "wsa": "iq.tests.selftest_wsa"}
+OPTIONAL_GROUPS = {"t1-4": "iq.tests.selftest_t14", "t5-7": "iq.tests.selftest_t57", "e2e": "iq.selftest_e2e", "fix": "iq.tests.selftest_fix", "kldfull": "iq.tests.selftest_kldfull", "power": "iq.tests.selftest_power", "wsa": "iq.tests.selftest_wsa", "click": "iq.selftest_click"}
 
 
 def _suite(name: str) -> unittest.TestSuite:

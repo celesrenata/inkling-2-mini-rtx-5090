@@ -1,0 +1,759 @@
+{
+ "source": "pallets/click 8.5.1 cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 (corpus/click, BSD-3-Clause)",
+ "license_of_tests": "MIT (authored for this repository; golden outputs recorded from the unmodified package)",
+ "splits": "iq/splits.bucket(id): 0 development, 1-2 qualification, 3 holdout",
+ "tasks": [
+  {
+   "id": "click-argument-decls",
+   "family": "parsing",
+   "repo": "click",
+   "file": "core.py",
+   "path": "src/click/core.py",
+   "qualname": "Argument._parse_decls",
+   "name": "_parse_decls",
+   "function_sha256": "e4213305cccf4f95a5980bc8e4cb5ffeebbbbf04a70006ed67ff10818c1002bd",
+   "tests_sha256": "20c0f955eafe2dd35aac7b0cfb6a40816e4523c1b2d4ee3a82a3131e9b2c376b",
+   "mutation_sites": 3,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ]
+   ],
+   "split_bucket": 0,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-argument-process",
+   "family": "cross_file",
+   "repo": "click",
+   "file": "parser.py",
+   "path": "src/click/parser.py",
+   "qualname": "_Argument.process",
+   "name": "process",
+   "function_sha256": "fb3eb3157b101f8be4386e1856391b33b6c51406f163cca3f6c9db6bf00649e5",
+   "tests_sha256": "423f44802f7ac830611406c2362960055ba2f26455eb24381d4b8b03dad25f50",
+   "mutation_sites": 7,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "cmp_flip",
+     2
+    ],
+    [
+     "cmp_flip",
+     3
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "swap_operands",
+     0
+    ]
+   ],
+   "split_bucket": 3,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-envvar",
+   "family": "config",
+   "repo": "click",
+   "file": "core.py",
+   "path": "src/click/core.py",
+   "qualname": "Option.value_from_envvar",
+   "name": "value_from_envvar",
+   "function_sha256": "899f1bc96cbbdbce380c91440daab61b9cd1da76e1e4f2727096a2acd3151035",
+   "tests_sha256": "8ea08212e0ed681581c2d8efa0d2340361b82871152ed7f09542a139c1163c9f",
+   "mutation_sites": 8,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "cmp_flip",
+     2
+    ],
+    [
+     "cmp_flip",
+     3
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     2
+    ],
+    [
+     "swap_operands",
+     0
+    ]
+   ],
+   "split_bucket": 2,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-format-commands",
+   "family": "composition",
+   "repo": "click",
+   "file": "core.py",
+   "path": "src/click/core.py",
+   "qualname": "Group.format_commands",
+   "name": "format_commands",
+   "function_sha256": "fb0f689582756223fef3832368c9c54738c496a2e6ed2c60612742213582c434",
+   "tests_sha256": "f7d59a5da4672cc3a2b4f7a4e797072a8c41d9870d3049ff79ad21be2f5034d6",
+   "mutation_sites": 4,
+   "failing_mutants": [
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "swap_operands",
+     0
+    ],
+    [
+     "swap_operands",
+     1
+    ]
+   ],
+   "split_bucket": 2,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-interpret-color",
+   "family": "help",
+   "repo": "click",
+   "file": "termui.py",
+   "path": "src/click/termui.py",
+   "qualname": "_interpret_color",
+   "name": "_interpret_color",
+   "function_sha256": "c6cfe983d43eb0d41b7c6b197718b4edc27c763baccb2f64b286caa5d4e74298",
+   "tests_sha256": "e907ade0306793a8dbe821608b1eae146ab14e22b40f5a639c53364b38ed00bd",
+   "mutation_sites": 11,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     3
+    ],
+    [
+     "off_by_one",
+     4
+    ],
+    [
+     "off_by_one",
+     5
+    ],
+    [
+     "off_by_one",
+     7
+    ],
+    [
+     "swap_operands",
+     0
+    ]
+   ],
+   "split_bucket": 1,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-interspersed",
+   "family": "parsing",
+   "repo": "click",
+   "file": "parser.py",
+   "path": "src/click/parser.py",
+   "qualname": "_OptionParser._process_args_for_options",
+   "name": "_process_args_for_options",
+   "function_sha256": "503edb27a53035a43466e6afc8f581f4ffbb27154fb037aa76a4871ed5a910e8",
+   "tests_sha256": "2ce447a0ec33929abc0ecc0451b4b2a3c95071ccfc5cf51c457a2e82925046b9",
+   "mutation_sites": 8,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     3
+    ],
+    [
+     "swap_operands",
+     0
+    ],
+    [
+     "swap_operands",
+     1
+    ]
+   ],
+   "split_bucket": 0,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-join-options",
+   "family": "help",
+   "repo": "click",
+   "file": "formatting.py",
+   "path": "src/click/formatting.py",
+   "qualname": "join_options",
+   "name": "join_options",
+   "function_sha256": "afcd9060f37ff0fd03cbc290143581fd75788a4845373c07a6cbad64c21077ee",
+   "tests_sha256": "f3be503f012e040ac2b31bca1b502b8a8132f45df0d4325db1b23b94240c9dc9",
+   "mutation_sites": 4,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     2
+    ]
+   ],
+   "split_bucket": 1,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-missing-parameter",
+   "family": "errors",
+   "repo": "click",
+   "file": "exceptions.py",
+   "path": "src/click/exceptions.py",
+   "qualname": "MissingParameter.format_message",
+   "name": "format_message",
+   "function_sha256": "4afebe9ba6e151d6b6e15ce412032c31fda3f06d618bee57f31bd8dc80af22fa",
+   "tests_sha256": "c02c66bfea273b0493dc42196bd722f4b060862c92f3f086e07404bb133230c0",
+   "mutation_sites": 3,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "cmp_flip",
+     2
+    ]
+   ],
+   "split_bucket": 2,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-option-decls",
+   "family": "parsing",
+   "repo": "click",
+   "file": "core.py",
+   "path": "src/click/core.py",
+   "qualname": "Option._parse_decls",
+   "name": "_parse_decls",
+   "function_sha256": "6d538f51c742144adb5ea7d797b6f98fbcd327191192b2a6bad50196c956bb00",
+   "tests_sha256": "41c21cadfa0d76fe972c20d89b0825fb1653d58b8728cca1abcd3a892fab63cf",
+   "mutation_sites": 8,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "off_by_one",
+     2
+    ],
+    [
+     "off_by_one",
+     3
+    ],
+    [
+     "off_by_one",
+     4
+    ],
+    [
+     "swap_operands",
+     0
+    ]
+   ],
+   "split_bucket": 2,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-option-process",
+   "family": "cross_file",
+   "repo": "click",
+   "file": "parser.py",
+   "path": "src/click/parser.py",
+   "qualname": "_Option.process",
+   "name": "process",
+   "function_sha256": "191192cd4133bcc00768c5fbf0edfec38a60e70391e8de9331f908853ec34ef1",
+   "tests_sha256": "e80f2e5b96d4c306b7586da20f1fc321108b3a36466211cfa06105c33169404e",
+   "mutation_sites": 7,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "cmp_flip",
+     2
+    ],
+    [
+     "cmp_flip",
+     3
+    ],
+    [
+     "cmp_flip",
+     4
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ]
+   ],
+   "split_bucket": 1,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-option-values-nargs",
+   "family": "cross_file",
+   "repo": "click",
+   "file": "parser.py",
+   "path": "src/click/parser.py",
+   "qualname": "_OptionParser._get_value_from_state",
+   "name": "_get_value_from_state",
+   "function_sha256": "c357d7b3f9f4b6cec1ee33fa54977e4e29e21a9fd9e3047bd77f05ca278dee36",
+   "tests_sha256": "101f381671120ef4ccdeff730e0c8917f8591784f3f9c8f2d64fce3979f7b3f4",
+   "mutation_sites": 11,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     4
+    ],
+    [
+     "swap_operands",
+     0
+    ]
+   ],
+   "split_bucket": 2,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-short-help",
+   "family": "help",
+   "repo": "click",
+   "file": "utils.py",
+   "path": "src/click/utils.py",
+   "qualname": "_make_default_short_help",
+   "name": "_make_default_short_help",
+   "function_sha256": "44d43df604ca5d5df71090b39d688d0c7fa9faae0489187fc2c8ef443ba617a0",
+   "tests_sha256": "41584c1f87a31d6fbef4104d43272fa802b9b19525c2858c68a612481af14ac7",
+   "mutation_sites": 16,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "cmp_flip",
+     2
+    ],
+    [
+     "cmp_flip",
+     3
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     2
+    ],
+    [
+     "off_by_one",
+     4
+    ],
+    [
+     "off_by_one",
+     5
+    ],
+    [
+     "off_by_one",
+     6
+    ],
+    [
+     "off_by_one",
+     7
+    ],
+    [
+     "swap_operands",
+     0
+    ],
+    [
+     "swap_operands",
+     1
+    ],
+    [
+     "swap_operands",
+     2
+    ]
+   ],
+   "split_bucket": 1,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-short-opt-cluster",
+   "family": "cross_file",
+   "repo": "click",
+   "file": "parser.py",
+   "path": "src/click/parser.py",
+   "qualname": "_OptionParser._match_short_opt",
+   "name": "_match_short_opt",
+   "function_sha256": "3f3a7a27d2c09d20c2292df8d23e12e36d7f9f19a697d63f4f11531174b48c23",
+   "tests_sha256": "c7955fb728e86d58be077abdc694abca7f30462023aae646eb39ad38208efa47",
+   "mutation_sites": 7,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     2
+    ],
+    [
+     "off_by_one",
+     3
+    ],
+    [
+     "swap_operands",
+     0
+    ]
+   ],
+   "split_bucket": 3,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-split-opt",
+   "family": "parsing",
+   "repo": "click",
+   "file": "parser.py",
+   "path": "src/click/parser.py",
+   "qualname": "_split_opt",
+   "name": "_split_opt",
+   "function_sha256": "6e7039f727e60dda07237b040cb995dc5a53dc8e5c8e1ec91ec7214bbb85ca54",
+   "tests_sha256": "fb91b0c4e3eb7c0bcc337de7ee7b85b93d18d6dc4233ccd11d6209be70ef9a90",
+   "mutation_sites": 7,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     2
+    ],
+    [
+     "off_by_one",
+     3
+    ],
+    [
+     "off_by_one",
+     4
+    ],
+    [
+     "off_by_one",
+     5
+    ]
+   ],
+   "split_bucket": 3,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-type-cast",
+   "family": "types",
+   "repo": "click",
+   "file": "core.py",
+   "path": "src/click/core.py",
+   "qualname": "Parameter.type_cast_value",
+   "name": "type_cast_value",
+   "function_sha256": "18d86b8e14ae4d3cc25a15d612bc627404c0f218a472ee638e8ee4ef8c1d6709",
+   "tests_sha256": "1cde7becae8bf5589c35fea1287be27aa11cb5debe89177953064707329df145",
+   "mutation_sites": 7,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "cmp_flip",
+     3
+    ],
+    [
+     "off_by_one",
+     1
+    ]
+   ],
+   "split_bucket": 2,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-unpack-args",
+   "family": "parsing",
+   "repo": "click",
+   "file": "parser.py",
+   "path": "src/click/parser.py",
+   "qualname": "_unpack_args",
+   "name": "_unpack_args",
+   "function_sha256": "62598c80cd49d4f274a99ee2d4d9b33bab3ece7de6bf4514f7e16aea0b0c61b5",
+   "tests_sha256": "d227704b3ac8e8cf3db7cc02a6d84641a7f2280ff652aa91b143ec0bd4dae7ee",
+   "mutation_sites": 10,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "cmp_flip",
+     2
+    ],
+    [
+     "off_by_one",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     3
+    ],
+    [
+     "off_by_one",
+     4
+    ],
+    [
+     "swap_operands",
+     0
+    ],
+    [
+     "swap_operands",
+     1
+    ]
+   ],
+   "split_bucket": 0,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-write-dl",
+   "family": "help",
+   "repo": "click",
+   "file": "formatting.py",
+   "path": "src/click/formatting.py",
+   "qualname": "HelpFormatter.write_dl",
+   "name": "write_dl",
+   "function_sha256": "ef0f5941eeb0f3d2bf0dd8fb8a919e06b66114cee734a95472f7d460adf2d04c",
+   "tests_sha256": "cb128725b09b2038a7aba52cea9e2524681006b9159b9fb6f8c3e35a85502529",
+   "mutation_sites": 17,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "cmp_flip",
+     1
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "off_by_one",
+     2
+    ],
+    [
+     "off_by_one",
+     3
+    ],
+    [
+     "off_by_one",
+     6
+    ],
+    [
+     "off_by_one",
+     7
+    ],
+    [
+     "wrong_default",
+     0
+    ],
+    [
+     "wrong_default",
+     1
+    ],
+    [
+     "swap_operands",
+     0
+    ],
+    [
+     "swap_operands",
+     1
+    ],
+    [
+     "swap_operands",
+     2
+    ],
+    [
+     "swap_operands",
+     3
+    ],
+    [
+     "swap_operands",
+     4
+    ]
+   ],
+   "split_bucket": 3,
+   "license": "BSD-3-Clause"
+  },
+  {
+   "id": "click-write-usage",
+   "family": "help",
+   "repo": "click",
+   "file": "formatting.py",
+   "path": "src/click/formatting.py",
+   "qualname": "HelpFormatter.write_usage",
+   "name": "write_usage",
+   "function_sha256": "8273d20c273b72a3ee35e122eae4a234bbec84b3a56b3a8df08cfdcab4c6c66a",
+   "tests_sha256": "9aa5d2591ecfe12dac948b8e27effec1335a5d1e3baef589e5c7271688f7370a",
+   "mutation_sites": 6,
+   "failing_mutants": [
+    [
+     "cmp_flip",
+     0
+    ],
+    [
+     "off_by_one",
+     1
+    ],
+    [
+     "swap_operands",
+     0
+    ],
+    [
+     "swap_operands",
+     1
+    ]
+   ],
+   "split_bucket": 3,
+   "license": "BSD-3-Clause"
+  }
+ ]
+}

@@ -35,6 +35,9 @@ def load_tasks(variant: str = "v1", task_ids=None) -> list[dict]:
     """Tasks with the original function source (sha256 checked against tasks.json) and the authored test source.
     variant "v2" adds the tasks of tasks2.json (tests in tests2/); "v1" is the 10 tasks of the `full` profile.
     `task_ids` (default None = all) keeps only those ids."""
+    if variant == "click":
+        from .. import codeedit_click
+        return codeedit_click.load_tasks(task_ids)
     spec = [dict(t, tests_dir="tests") for t in json.loads((HERE / "tasks.json").read_text())["tasks"]]
     if variant == "v2":
         spec += [dict(t, tests_dir="tests2") for t in json.loads((HERE / "tasks2.json").read_text())["tasks"]]
@@ -183,6 +186,9 @@ def _choose(task: dict, seed: int, ctx: int, idx: int, ntasks: int, name: str = 
 def build(ctx: int, seed: int, n: int, counter, variant: str = "v1", task_ids=None) -> list:
     """v1: the `full` profile's cases. v2: tasks of tasks.json + tasks2.json; every 4th case (index 3, 7, ...) is a
     multi-edit item (two functions from different tasks, both buggy), the others are single edits."""
+    if variant == "click":   # package-level tasks on the vendored pallets/click (iq/codeedit_click.py)
+        from .. import codeedit_click
+        return codeedit_click.build_cases(ctx, seed, n, counter, task_ids)
     tasks = load_tasks(variant, task_ids)
     if not tasks:
         raise ValueError("no code-edit tasks selected")
@@ -354,6 +360,9 @@ def unintended_modification(case, answer_text: str) -> dict:
     return {"unintended": 1 if total else 0, "extra_changes": total}
 def score_source(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
     """Score the answer text for a case: returns the item dict."""
+    if case.truth.get("variant") == "click":
+        from .. import codeedit_click
+        return codeedit_click.score_answer(case, answer_text, timeout)
     if case.truth.get("multi"):
         return _score_multi(case, answer_text, timeout)
     task = _task_map(case.truth.get("variant", "v1"))[case.truth["task"]]
