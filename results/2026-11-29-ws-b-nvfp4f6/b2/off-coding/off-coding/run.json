@@ -1,0 +1,55 @@
+{
+ "run": "off-coding",
+ "argv": [
+  "/home/celes/il/inkling2-load",
+  "run",
+  "--endpoint",
+  "http://127.0.0.1:18090",
+  "--model",
+  "inkling",
+  "--cells",
+  "8x64Ki",
+  "--mix",
+  "homog:coding",
+  "--turns",
+  "4",
+  "--canary",
+  "--calibrate",
+  "--shared-prefix-chars",
+  "60000",
+  "--seed",
+  "7",
+  "--temperature",
+  "0",
+  "--max-tokens",
+  "1024",
+  "--extra-body",
+  "{\"reasoning_effort\":\"none\"}",
+  "--keep-text",
+  "--gpu",
+  "off",
+  "--out",
+  "/home/celes/inkling-evidence/ws-b/2026-11-29-nvfp4f6/b2/off-coding",
+  "--run-id",
+  "off-coding"
+ ],
+ "endpoint": "http://127.0.0.1:18090",
+ "model": "inkling",
+ "git_rev": null,
+ "host": "esnixi",
+ "python": "3.14.10",
+ "started_unix": 1795980327.9300506,
+ "calibration": {
+  "points": [
+   [
+    2000,
+    691
+   ],
+   [
+    8000,
+    2693
+   ]
+  ]
+ },
+ "chars_per_token": 2.997002997002997
+}

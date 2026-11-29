@@ -1,0 +1,14 @@
+2026-11-29T11:22:42-08:00 start
+2026-11-29T11:22:47-08:00 server cache-on up ()
+on-coding: requests 32 ok 32; foreign 0 missing-own 0; turn>=2 with cached_tokens>0: 24/24
+2026-11-29T11:24:28-08:00 load on-coding exit 0
+on-hetero: requests 32 ok 32; foreign 0 missing-own 0; turn>=2 with cached_tokens>0: 24/24
+2026-11-29T11:25:14-08:00 load on-hetero exit 0
+2026-11-29T11:25:26-08:00 server cache-off up (--prompt-cache 0)
+off-coding: requests 32 ok 32; foreign 0 missing-own 0; turn>=2 with cached_tokens>0: 0/24
+2026-11-29T11:27:33-08:00 load off-coding exit 0
+off-hetero: requests 32 ok 32; foreign 0 missing-own 0; turn>=2 with cached_tokens>0: 0/24
+2026-11-29T11:28:44-08:00 load off-hetero exit 0
+2026-11-29T11:29:54-08:00 exact prompt-cache 6 exit 1: 0 IDENTICAL, 16 DIFFERS
+2026-11-29T11:30:55-08:00 exact prompt-cache 0 exit 0: 16 IDENTICAL, 0 DIFFERS
+2026-11-29T11:30:55-08:00 done

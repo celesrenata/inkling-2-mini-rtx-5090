@@ -1,0 +1,5 @@
+run on-hetero: 1 cells -> /home/celes/inkling-evidence/ws-b/2026-11-29-nvfp4f6/b2/on-hetero/on-hetero
+  8x64Ki    mix=hetero           agents=8   ctx/agent=65536   total positions=524288
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/1] 8x64Ki hetero ...
+    ok 32/32 err 0 cancelled 0  ttft p50/p95 1.6995930345001398/16.161673190648436  agg 66.11346605692991 tok/s  jain 0.8599258506031452

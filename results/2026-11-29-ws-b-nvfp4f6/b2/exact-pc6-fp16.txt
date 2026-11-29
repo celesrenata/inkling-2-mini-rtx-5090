@@ -1,0 +1,5 @@
+1 slots: 512 tokens in 1.25 s = 408.5 tok/s together, 0 experts in RAM; slot 0 conv IDENTICAL
+2 slots: 1024 tokens in 2.53 s = 404.6 tok/s together, 0 experts in RAM; slot 0 conv IDENTICAL, slot 1 struct IDENTICAL
+4 slots: 2048 tokens in 4.03 s = 508.4 tok/s together, 0 experts in RAM; slot 0 conv IDENTICAL, slot 1 struct IDENTICAL, slot 2 prose IDENTICAL, slot 3 conv IDENTICAL
+BATCH IDENTICAL
+fp16 exit=0
