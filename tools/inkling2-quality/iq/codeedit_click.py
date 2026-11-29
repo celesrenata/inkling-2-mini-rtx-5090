@@ -227,6 +227,8 @@ if __name__ == "__main__":
 
 # ------------------------------------------------------------------ harness integration (codeedit variant "click")
 FIT_SHARE = 0.7   # the shown file, its tests and the failure must fit in this share of a case's prompt budget
+LOCATE_EVERY = 2  # every 2nd case (odd index) is a locate case: the buggy function is not named and its file is not
+                  # marked; the model must find it among the click files from the tests and their failure
 
 
 def load_tasks(task_ids=None) -> list:
@@ -244,6 +246,17 @@ def load_tasks(task_ids=None) -> list:
             raise ValueError(f"{t['id']}: tests differ from click_tasks.json")
         out.append(dict(t, func=func, file_src=src, tests=tests))
     return out
+
+
+def _show_locate(task: dict, mutated: str, output: str) -> tuple[str, str, str]:
+    """Locate case: the mutated file looks like every other filler file; the tests are shown on their own."""
+    file_block = f"# file: src/click/{task['file']}\n" + mutated + ("" if mutated.endswith("\n") else "\n") + "\n"
+    tests_block = (f"# ===== {TEST_MODULE}.py =====\n" + task["tests"] + f"\n# ===== end of {TEST_MODULE}.py =====\n")
+    tail = (f"\n\nRunning `python -m unittest {TEST_MODULE}` with this click package fails:\n\n```\n" + output[-3000:]
+            + "\n```\n\nExactly one function or method in the click files above contains a bug that makes these tests "
+            "fail. Find it and reply with that complete corrected function or method in one ```python code block and "
+            "nothing else.")
+    return file_block, tests_block, tail
 
 
 def _show(task: dict, mutated: str, output: str) -> tuple[str, str]:
@@ -280,20 +293,31 @@ def build_cases(ctx: int, seed: int, n: int, counter, task_ids=None) -> list:
         fits = [t for t in tasks if counter.count(t["file_src"] + t["tests"]) + 1200 <= FIT_SHARE * budget]
         if not fits:
             raise ValueError(f"no click task fits a {budget}-token prompt")
-        task = fits[i % len(fits)]
+        task = fits[(i // LOCATE_EVERY) % len(fits)] if LOCATE_EVERY else fits[i % len(fits)]
+        locate = LOCATE_EVERY > 0 and i % LOCATE_EVERY == LOCATE_EVERY - 1
         kind, site, mutated, res = _choose(task, seed, ctx, i)
-        show, tail = _show(task, mutated, res["output"])
-        head = (f"Below is the source of the click package (pallets/click 8.5.1), with the file click/{task['file']} and "
-                f"its test file {TEST_MODULE}.py somewhere inside it.\n\n")
         r = rngmod.rng(seed, "codeedit-click", ctx, i)
-        fixed = counter.count(head + show + tail)
-        text, _ = corpus().filler(counter, max(200, budget - fixed), r, exclude=(f"click/src/click/{task['file']}",),
-                                  repos=("click",))
-        doc, depths = insert_blocks(text, [(r.uniform(0.15, 0.85), show)])
+        if locate:
+            file_block, tests_block, tail = _show_locate(task, mutated, res["output"])
+            head = ("Below is the source of the click package (pallets/click 8.5.1) and a test file "
+                    f"{TEST_MODULE}.py.\n\n")
+            fixed = counter.count(head + file_block + tests_block + tail)
+            text, _ = corpus().filler(counter, max(200, budget - fixed), r,
+                                      exclude=(f"click/src/click/{task['file']}",), repos=("click",))
+            doc, depths = insert_blocks(text, [(r.uniform(0.15, 0.85), file_block)])
+            doc = doc + "\n" + tests_block
+        else:
+            show, tail = _show(task, mutated, res["output"])
+            head = (f"Below is the source of the click package (pallets/click 8.5.1), with the file click/{task['file']} and "
+                    f"its test file {TEST_MODULE}.py somewhere inside it.\n\n")
+            fixed = counter.count(head + show + tail)
+            text, _ = corpus().filler(counter, max(200, budget - fixed), r, exclude=(f"click/src/click/{task['file']}",),
+                                      repos=("click",))
+            doc, depths = insert_blocks(text, [(r.uniform(0.15, 0.85), show)])
         truth = {"task": task["id"], "name": task["name"], "qualname": task["qualname"], "file": task["file"],
-                 "original": task["func"], "kind": kind, "site": site, "variant": "click"}
+                 "original": task["func"], "kind": kind, "site": site, "variant": "click", "locate": locate}
         return [{"role": "user", "content": head + doc + tail}], truth, {
-            "kind": kind, "site": site, "depth": depths[0], "task": task["id"], "family": task["family"],
+            "kind": kind, "site": site, "depth": depths[0], "task": task["id"], "family": task["family"], "locate": locate,
             "mutant_output_sha256": hashlib.sha256(res["output"].encode()).hexdigest()}
 
     return [make_case(ce.NAME, ctx, i, counter, lambda b, i=i: one(i, b), ce.MAX_TOKENS) for i in range(n)]
@@ -316,7 +340,8 @@ def score_answer(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
     t = case.truth
     task = next(x for x in load_tasks([t["task"]]))
     mutated = mutate(task["file_src"], t["qualname"], t["kind"], t["site"])
-    m = {"kind": t["kind"], "block": False, "spliced": False, "timed_out": False, "family": task["family"]}
+    m = {"kind": t["kind"], "block": False, "spliced": False, "timed_out": False, "family": task["family"],
+         "locate": bool(t.get("locate"))}
     ok = 0.0
     block = ce.first_python_block(answer_text)
     func = _reply_function(block, t["name"]) if block is not None else None
