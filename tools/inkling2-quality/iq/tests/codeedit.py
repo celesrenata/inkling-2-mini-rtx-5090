@@ -5,6 +5,7 @@ function in a ```python block. The scorer splices it by function name and runs t
 from __future__ import annotations
 import ast
 import copy
+import difflib
 import hashlib
 import json
 import os
@@ -279,6 +280,73 @@ def splice(module_src: str, name: str, new_func_src: str) -> str | None:
     return "".join(lines[:start]) + seg + "\n" + "".join(lines[old.end_lineno:])
 
 
+def _func(src: str, name: str) -> ast.FunctionDef | None:
+    try:
+        return next((n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == name), None)
+    except (SyntaxError, ValueError):
+        return None
+def _stmts(fn: ast.FunctionDef) -> list[str]:
+    body = list(fn.body)
+    if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant) \
+            and isinstance(body[0].value.value, str):
+        body = body[1:]
+    return [ast.unparse(x) for x in body]
+def _signature(fn: ast.FunctionDef) -> tuple:
+    return (fn.name, ast.dump(fn.args), tuple(ast.dump(d) for d in fn.decorator_list))
+def _edit_changes(name: str, original: str, mutated_module: str, blocks: list[str]) -> tuple[int, bool]:
+    """(extra changes, found) for one edit: the first block that defines `name` is compared with the original."""
+    orig, mut = _func(original, name), _func(mutated_module, name)
+    for b in blocks:
+        new = _func(b, name)
+        if new is None or orig is None or mut is None:
+            continue
+        n = 0
+        if _signature(new) != _signature(orig):
+            n += 1
+        o, m, w = _stmts(orig), _stmts(mut), _stmts(new)
+        site = {i for i in range(len(o)) if i >= len(m) or o[i] != m[i]}
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, o, w, autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            n += sum(1 for i in range(i1, i2) if i not in site) + max(0, (j2 - j1) - (i2 - i1))
+        return n, True
+    return 0, False
+def _extra_names(blocks: list[str], allowed: set) -> int:
+    n = 0
+    for b in blocks:
+        try:
+            body = ast.parse(b).body
+        except (SyntaxError, ValueError):
+            continue
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                n += node.name not in allowed
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                n += len(node.targets) if isinstance(node, ast.Assign) else 1
+    return n
+def unintended_modification(case, answer_text: str) -> dict:
+    """Did a reply change more than the bug? {"unintended": 0/1, "extra_changes": n}. For each spliced function:
+    the signature (name, args with defaults, decorators) differs from truth["original"], or a body statement outside
+    the mutation site differs from the original (ast.unparse, docstrings and comments ignored, matched with
+    difflib.SequenceMatcher; the site is where the original and the mutant differ), or inserted statements; plus
+    every extra top-level def, class or assignment in the blocks. A wrong but minimal edit is 0: that is a score
+    failure, not a modification."""
+    blocks = _BLOCK.findall(answer_text) if case.truth.get("multi") else (
+        [first_python_block(answer_text)] if first_python_block(answer_text) is not None else [])
+    if case.truth.get("multi"):
+        tasks = _task_map("v2")
+        edits = [(e["name"], e["original"], mutate(tasks[e["task"]]["module"], e["kind"], e["site"]))
+                 for e in case.truth["multi"]]
+    else:
+        task = _task_map(case.truth.get("variant", "v1"))[case.truth["task"]]
+        edits = [(case.truth["name"], case.truth["original"],
+                  mutate(task["module"], case.truth["kind"], case.truth["site"]))]
+    total = 0
+    for name, original, mutated in edits:
+        total += _edit_changes(name, original, mutated, blocks)[0]
+    if any(_func(b, e[0]) is not None for b in blocks for e in edits):
+        total += _extra_names(blocks, {e[0] for e in edits})
+    return {"unintended": 1 if total else 0, "extra_changes": total}
 def score_source(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
     """Score the answer text for a case: returns the item dict."""
     if case.truth.get("multi"):
@@ -296,6 +364,7 @@ def score_source(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
             res = run_unittest(merged, task["tests"], timeout)
             m["timed_out"] = res["timed_out"]
             ok = 1.0 if res["passed"] else 0.0
+    m.update(unintended_modification(case, answer_text))
     return {"item_id": case.case_id, "score": ok, "metrics": m}
 
 
@@ -317,6 +386,7 @@ def _score_multi(case, answer_text: str, timeout: float) -> dict:
         m["timed_out"] = m["timed_out"] or res["timed_out"]
         m["fixed"] += bool(res["passed"])
     m["spliced"] = spliced == m["edits"]
+    m.update(unintended_modification(case, answer_text))
     return {"item_id": case.case_id, "score": 1.0 if m["fixed"] == m["edits"] else 0.0, "metrics": m}
 
 
