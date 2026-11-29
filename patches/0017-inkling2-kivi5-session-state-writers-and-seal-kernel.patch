@@ -1,0 +1,705 @@
+From a9d582585e686f24c771df644f2f3cce9c24a976 Mon Sep 17 00:00:00 2001
+From: celes <celes@celes>
+Date: Sat, 28 Nov 2026 19:41:19 -0800
+Subject: [PATCH] inkling2: kivi5 session state, writers and seal kernel,
+ readers not selected yet
+
+--kv kivi5 full visits get a K array (8 x 80 B a position), a V array, a group-metadata elastic array (32 B a position) and a
+zero-filled 512 KiB open ring (VisitCache k_open, k_meta; elastic arrays index i % 3). save_cells/restore_cells/cells_bytes carry
+format 7: the key and value cells of n positions, the metadata of the sealed groups in k_scale, the open rows in v_scale; restore
+validates the exact sizes. SegCaches and the attention arguments carry the ring and the metadata.
+prep.cuh store_kv_kivi_key writes the fp16 key into the ring slot p & 255 (p >= kivi_ring_from) and the prompt staging; values go
+through store_kv_nvfp4 with kivi_writer_code(). ops.cu attn_prepare_kernel and glue.cu prepare_kernel have the kivi branch.
+New kernels/kivi_seal.cu: kivi_seal_kernel, grid (groups, 8 heads, segments), 128 threads = channels, bit-plane bytes by ballot and
+shuffle, half2 metadata; launched after the preparation in attention_window and in the prompt path. launch_attention_decode and
+attention_prompt throw for kivi until the readers exist. kivi_ring_from is an absolute position (kernels.hpp comment fixed).
+The prompt carves the 8 MiB key staging only under kivi5 (counted in shared_bytes) and does not take the wide chunk then.
+New cpu checks in kv_kivi_ref_test (saved-cell size formulas, ring run, elastic cell sums).
+Not run on a GPU.
+---
+ CMakeLists.txt                               |   3 +-
+ include/basalt/models/inkling2/kernels.hpp   |   2 +-
+ include/basalt/models/inkling2/kv_format.hpp |  13 +++
+ src/models/inkling2/caches.hpp               |   2 +
+ src/models/inkling2/kernels/attn.cu          |   6 +-
+ src/models/inkling2/kernels/attn_prompt.cu   |   1 +
+ src/models/inkling2/kernels/glue.cu          |  14 ++-
+ src/models/inkling2/kernels/kivi_seal.cu     | 104 +++++++++++++++++++
+ src/models/inkling2/kernels/kivi_seal.hpp    |   4 +-
+ src/models/inkling2/kernels/ops.cu           |  16 ++-
+ src/models/inkling2/kernels/prep.cuh         |  11 ++
+ src/models/inkling2/kv_kivi_ref_test.cpp     |  25 +++++
+ src/models/inkling2/prompt.cpp               |  28 ++++-
+ src/models/inkling2/session.cpp              |  66 +++++++++---
+ 14 files changed, 266 insertions(+), 29 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/kivi_seal.cu
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5ee7b14b..d39ce4fc 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -265,7 +265,8 @@ set_target_properties(inkling2_experts PROPERTIES CUDA_ARCHITECTURES ${BASALT_CU
+ target_include_directories(inkling2_experts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_link_libraries(inkling2_experts PUBLIC ${_gpu_runtime_target})
+ # NVFP4 KV decode reader generation D (sm_120a: the hardware E2M1 conversion of reader d2 and later)
+-add_library(inkling2_attn_fp4 STATIC src/models/inkling2/kernels/attn_nvfp4_d.cu src/models/inkling2/kernels/attn_k8v4.cu)
++add_library(inkling2_attn_fp4 STATIC src/models/inkling2/kernels/attn_nvfp4_d.cu src/models/inkling2/kernels/attn_k8v4.cu
++  src/models/inkling2/kernels/kivi_seal.cu)
+ set_target_properties(inkling2_attn_fp4 PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
+ target_include_directories(inkling2_attn_fp4 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_link_libraries(inkling2_attn_fp4 PUBLIC ${_gpu_runtime_target})
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index bafe93fd..95d1c992 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -143,7 +143,7 @@ struct AttnPrep {
+     void* k_open = nullptr;            ///< kivi: the open ring, row p in slot p & 255
+     void* k_meta = nullptr;            ///< kivi: the group metadata
+     void* k_stage = nullptr;           ///< kivi, attn_prepare only: the chunk's fp16 keys [rows][kKvHeads][kHeadDim] (null in a decode window)
+-    int kivi_ring_from = 0;            ///< kivi: this call's rows at positions >= pos0 + kivi_ring_from go to the open ring (a decode window 0; a prompt chunk 128 * floor(end / 128) - pos0)
++    int kivi_ring_from = 0;            ///< kivi: this call's rows at positions >= kivi_ring_from (absolute) go to the open ring (a decode window 0; a prompt chunk 128 * floor((pos0 + rows) / 128))
+     float* q = nullptr;                ///< out: the clipped (and scaled) queries [rows][kHeads][kHeadDim]
+     float* r = nullptr;                ///< out: the relative states [rows][kHeads][kRel]
+     float* sink = nullptr;             ///< out: [rows][kHeads]
+diff --git a/include/basalt/models/inkling2/kv_format.hpp b/include/basalt/models/inkling2/kv_format.hpp
+index ab4a4ede..c9a8ab11 100644
+--- a/include/basalt/models/inkling2/kv_format.hpp
++++ b/include/basalt/models/inkling2/kv_format.hpp
+@@ -57,6 +57,19 @@ constexpr bool kivi_reads_sealed(int64_t j, int64_t p) { return j / kKiviGroup <
+ /// Groups a call sealed whose rows are positions pos0 .. pos0 + rows - 1: [pos0 / 128, (pos0 + rows) / 128).
+ constexpr int64_t kivi_seal_first(int64_t pos0) { return pos0 / kKiviGroup; }
+ constexpr int64_t kivi_seal_end(int64_t pos0, int64_t rows) { return (pos0 + rows) / kKiviGroup; }
++/// A saved conversation's cells of one full visit at `n` positions (save_cells / restore_cells, ConversationKv format 7): the key and
++/// value cells of all n positions (the open group's key cells are not sealed yet and carry no meaning), the metadata of the groups
++/// [0, n / 128) in k_scale, and the open rows of positions [128 * (n / 128), n) in v_scale (256 B a head and row).
++constexpr uint64_t kivi_saved_k_bytes(int heads, int64_t n) { return (uint64_t) heads * kKiviKRowBytes * (uint64_t) n; }
++constexpr uint64_t kivi_saved_v_bytes(int heads, int64_t n, int v_row = kKiviVRowBytes) { return (uint64_t) heads * v_row * (uint64_t) n; }
++constexpr uint64_t kivi_saved_meta_bytes(int heads, int64_t n) { return (uint64_t) heads * kKiviMetaGroupBytes * (uint64_t) (n / kKiviGroup); }
++constexpr uint64_t kivi_saved_open_rows(int64_t n) { return (uint64_t) (n - n / kKiviGroup * kKiviGroup); }
++constexpr uint64_t kivi_saved_open_bytes(int heads, int64_t n) { return kivi_saved_open_rows(n) * (uint64_t) heads * 128 * 2; }
++constexpr uint64_t kivi_saved_bytes(int heads, int64_t n, int v_row = kKiviVRowBytes) {
++    return kivi_saved_k_bytes(heads, n) + kivi_saved_v_bytes(heads, n, v_row) + kivi_saved_meta_bytes(heads, n) + kivi_saved_open_bytes(heads, n);
++}
++/// Where the open rows of positions [128 * (n / 128), n) start in the ring: the group's 128 slots are contiguous (the ring is two groups).
++constexpr uint64_t kivi_open_ring_offset(int heads, int64_t n) { return (uint64_t) kivi_open_slot(n / kKiviGroup * kKiviGroup) * heads * 128 * 2; }
+ /// The NVFP4 writer code of --kv kivi5's value rows: BASALT_NVFP4_WRITER's scale rule if the variable is set (any rotation in it
+ /// is ignored, the rows are unrotated: r0), else f6. Read once, as kv_writer_code().
+ inline int kivi_writer_code() {
+diff --git a/src/models/inkling2/caches.hpp b/src/models/inkling2/caches.hpp
+index 88a4fe87..fa240dc9 100644
+--- a/src/models/inkling2/caches.hpp
++++ b/src/models/inkling2/caches.hpp
+@@ -25,6 +25,8 @@ struct VisitCache {
+     float* v_ring = nullptr;
+     float* a_ring = nullptr;             ///< the attention output's, before its convolution [kConvRing][n_embd]
+     float* m_ring = nullptr;             ///< the experts' sum's [kConvRing][n_embd]
++    void* k_open = nullptr;              ///< --kv kivi5, a full visit: the open ring [kKiviOpenRows][kKvHeads][kHeadDim] fp16 (fixed, zero-filled)
++    void* k_meta = nullptr;              ///< --kv kivi5, a full visit: the sealed groups' metadata (an elastic array: byte g * 4096 + head * 512 + channel * 4)
+ };
+ 
+ }  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index 758341e4..f7d9dc00 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -17,6 +17,7 @@
+ #include "attn_mma.cuh"
+ #include "attn_nvfp4_d.hpp"
+ #include "attn_k8v4.hpp"
++#include "kivi_seal.hpp"
+ #include "nvfp4_decode.cuh"
+ #include "prep.cuh"
+ #include "slices.hpp"
+@@ -2276,6 +2277,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
+                                     int shard_count = 0) {
+     if (rows <= 0) return true;
++    if (a.kivi) throw std::invalid_argument("inkling2: the kivi5 decode reader is not implemented yet");
+     cudaStream_t s = (cudaStream_t) stream;
+     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
+     float* part_ml = static_cast<float*>(scratch);
+@@ -2424,12 +2426,14 @@ void attention_decode_int8_test_set_slices(int slices) {
+ void attention_window(const AttnPrep& pa_in, const AttnArgs& a, int rows, int64_t max_keys, void* scratch, void* stream) {
+     if (rows <= 0) return;
+     if (a.k8v4 && a.int8) throw std::invalid_argument("inkling2: k8v4 needs the unfused decode path");
++    if (a.kivi && (a.int8 || a.nvfp4 || a.k8v4)) throw std::invalid_argument("inkling2: kivi5 needs the unfused decode path");
+     AttnPrep pa = pa_in;
+-    pa.writer = kv_writer_code();   // BASALT_NVFP4_WRITER, read once (the fused kernel and decode_prepare both read it)
++    pa.writer = pa.kivi ? kivi_writer_code() : kv_writer_code();   // BASALT_NVFP4_WRITER, read once (the fused kernel and decode_prepare both read it)
+     const int fused_splits = (int) std::max<int64_t>(1, (max_keys + kUnit - 1) / kUnit);
+     if (!a.int8 || rows > kFusedRows || fused_splits > kClusterSplits || a.q8 == nullptr || a.seg.at.n > 0 ||
+         a.seg.at_d != nullptr || mma_decode(a, rows, max_keys)) {
+         decode_prepare(pa, rows, stream);
++        if (pa.kivi) kivi_seal(pa, rows, stream);   // the groups this window completes, before any row reads them
+         attention_decode(a, rows, max_keys, scratch, nullptr, stream);
+         return;
+     }
+diff --git a/src/models/inkling2/kernels/attn_prompt.cu b/src/models/inkling2/kernels/attn_prompt.cu
+index a2f8190f..914fc5a3 100644
+--- a/src/models/inkling2/kernels/attn_prompt.cu
++++ b/src/models/inkling2/kernels/attn_prompt.cu
+@@ -659,6 +659,7 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+ 
+ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* stream) {
+     if (rows <= 0) return;
++    if (a.kivi) throw std::invalid_argument("inkling2: the kivi5 prompt reader is not implemented yet");
+     const dim3 grid((unsigned) ((rows + kPos - 1) / kPos), kKvHeads);
+     cudaStream_t s = (cudaStream_t) stream;
+     static bool sized[kOptInDevices] = {};
+diff --git a/src/models/inkling2/kernels/glue.cu b/src/models/inkling2/kernels/glue.cu
+index c7ce2edb..6a5616e2 100644
+--- a/src/models/inkling2/kernels/glue.cu
++++ b/src/models/inkling2/kernels/glue.cu
+@@ -741,9 +741,17 @@ __global__ void __launch_bounds__(128) prepare_kernel(AttnPrep a) {
+         void* cache = w ? (b ? sc.v : a.v_cache) : (b ? sc.k : a.k_cache);
+         float val[4], raw[4], f, scale[2] = {};
+         prep::kv_row(a, r, p, g, w, lane, wt, val, raw, f, ring, b ? at.row0[k] : 0, scale);
+-        const size_t row_bytes = (size_t) (w ? kv_v_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4) : kv_k_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4));
++        const size_t row_bytes = (size_t) (w ? kv_v_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4, a.kivi) : kv_k_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4, a.kivi));
+         void* row = static_cast<uint8_t*>(cache) + ((size_t) (p % a.cap) * kKvHeads + g) * row_bytes;
+-        if (a.k8v4) {
++        if (a.kivi) {   // keys: fp16 into the conversation's open ring (the seal kernel writes the 5-bit cells); values: the NVFP4 row
++            if (w == 0) {
++                void* open = b ? sc.k_open : a.k_open;
++                __half* ring_row = p >= a.kivi_ring_from ? static_cast<__half*>(open) + ((size_t) (p & (kKiviOpenRows - 1)) * kKvHeads + g) * kHeadDim : nullptr;
++                prep::store_kv_kivi_key(ring_row, nullptr, val, f, lane);
++            } else {
++                prep::store_kv_nvfp4(row, val, f, false, lane, a.writer);
++            }
++        } else if (a.k8v4) {
+             prep::store_kv_row(row, w == 0, val, f, lane, a.writer);
+         } else if (a.nvfp4) {
+             prep::store_kv_nvfp4(row, val, f, w == 0, lane, a.writer);
+@@ -890,7 +898,7 @@ void decode_prepare(const AttnPrep& a, int rows, void* stream) {
+     if (rows <= 0) return;
+     check_rows(rows, "decode_prepare");
+     AttnPrep pw = a;
+-    pw.writer = kv_writer_code();   // BASALT_NVFP4_WRITER, read once
++    pw.writer = a.kivi ? kivi_writer_code() : kv_writer_code();   // BASALT_NVFP4_WRITER, read once (kivi: its scale rule, unrotated)
+     bk::launch_pdl(prepare_kernel, dim3((unsigned) rows, kKvHeads), dim3(128), 0, (cudaStream_t) stream, pw);
+     check("decode_prepare");
+ }
+diff --git a/src/models/inkling2/kernels/kivi_seal.cu b/src/models/inkling2/kernels/kivi_seal.cu
+new file mode 100644
+index 00000000..59937ddd
+--- /dev/null
++++ b/src/models/inkling2/kernels/kivi_seal.cu
+@@ -0,0 +1,104 @@
++// src/models/inkling2/kernels/kivi_seal.cu - seals --kv kivi5's key groups (kivi_seal.hpp; the math is kv_kivi_ref.hpp kivi_quantize_group
++// and kivi_pack_row, bit for bit).
++//
++// Block (group, kv head, segment), 128 threads, thread = channel. Pass 1 takes the channel's min and max over the 128 open rows, the
++// scale and offset follow (fp16 floor of the min, which is the min: the rows are fp16; fp16 ceiling of (max - lo) / 31, at least 2^-24),
++// pass 2 the codes. A row's 80 bytes are built across the lanes: the low nibbles of channel pairs by a shuffle (the even lane writes the
++// byte), the 5th bits by a ballot (lane = channel, the warp's 32 bits are 4 bytes of the bit planes).
++#include "kivi_seal.hpp"
++
++#include "basalt/models/inkling2/kv_format.hpp"
++
++#include <cuda_fp16.h>
++#include <cuda_runtime.h>
++
++#include <algorithm>
++#include <stdexcept>
++#include <string>
++
++namespace basalt::models::inkling2 {
++namespace {
++namespace bk = basalt::kernels;
++constexpr int kSealThreads = kHeadDim;   // one thread a channel
++constexpr int kKiviLevels = 31;          // the 5-bit codes 0..31 (kiviref::kLevels)
++static_assert(kSealThreads == 128 && kKiviGroup == 128, "the seal kernel's block is one group's channels");
++// the smallest fp16 >= a (a >= 0), at least 2^-24: kiviref::fp16_ceil_pos_bits
++__device__ __forceinline__ __half ceil_pos_half(float a) {
++    __half h = __float2half_rn(a);
++    if (__half2float(h) < a) h = __ushort_as_half((unsigned short) (__half_as_ushort(h) + 1u));
++    return __half2float(h) < 0x1p-24f ? __ushort_as_half((unsigned short) 1u) : h;
++}
++__global__ void __launch_bounds__(kSealThreads) kivi_seal_kernel(AttnPrep a, int rows) {
++    const bk::WindowSegs& at = seg_table(a.seg);
++    const int seg = blockIdx.z, head = blockIdx.y, c = threadIdx.x;
++    int row0 = 0, row_end = rows;
++    if (at.n > 0) {
++        if (seg >= at.n) return;
++        row0 = at.row0[seg];
++        row_end = at.row0[seg + 1];
++    }
++    if (row_end <= row0) return;
++    const int64_t pos0 = a.pos[row0];
++    // the groups [pos0 / 128, (pos0 + rows) / 128) (kv_format.hpp kivi_seal_first / kivi_seal_end; those are host functions)
++    const int64_t group = pos0 / kKiviGroup + blockIdx.x;
++    if (group >= (pos0 + (row_end - row0)) / kKiviGroup) return;
++    const SegCaches& sc = a.seg.c[seg];
++    const bool b = at.n > 0;
++    uint8_t* const k_cache = static_cast<uint8_t*>(b ? sc.k : a.k_cache);
++    const __half* const ring = static_cast<const __half*>(b ? sc.k_open : a.k_open);
++    uint8_t* const meta = static_cast<uint8_t*>(b ? sc.k_meta : a.k_meta);
++    const __half* const stage = static_cast<const __half*>(a.k_stage);
++    const int64_t j0 = group * kKiviGroup;
++    // the open row of position j: the ring below this call's first row, else the chunk's staging (a prompt) or the ring (a decode window)
++    const auto open_at = [&](int t) -> __half {
++        const int64_t j = j0 + t;
++        if (j >= pos0 && stage != nullptr) return stage[((size_t) (row0 + (j - pos0)) * kKvHeads + head) * kHeadDim + c];
++        return ring[((size_t) (j & (kKiviOpenRows - 1)) * kKvHeads + head) * kHeadDim + c];
++    };
++    // lo, hi in fp32 like the reference (std::min / std::max keep the first of equal values, a +0 / -0 tie)
++    float lo = __half2float(open_at(0)), hi = lo;
++    for (int t = 1; t < kKiviGroup; ++t) {
++        const float x = __half2float(open_at(t));
++        if (x < lo) lo = x;
++        if (hi < x) hi = x;
++    }
++    const __half lo_h = __float2half_rn(lo);   // exact: lo is an fp16 value, so its floor is itself
++    const float range = __fsub_rn(hi, lo);
++    const __half s_h = ceil_pos_half(__fdiv_rn(range, (float) kKiviLevels));
++    const float s = __half2float(s_h);
++    {
++        __half2 m = __halves2half2(s_h, lo_h);   // half2 {scale, offset}: the scale in the low 16 bits
++        *reinterpret_cast<__half2*>(meta + (size_t) group * (kKvHeads * kKiviMetaGroupBytes) + (size_t) head * kKiviMetaGroupBytes + (size_t) c * 4) = m;
++    }
++    const int lane = c & 31, warp = c >> 5;
++    for (int t = 0; t < kKiviGroup; ++t) {
++        const float x = __half2float(open_at(t));
++        const float r = rintf(__fdiv_rn(__fsub_rn(x, lo), s));
++        const int code = min(max(__float2int_rn(r), 0), kKiviLevels);
++        const int next = __shfl_down_sync(0xffffffffu, code, 1);
++        const uint32_t high = __ballot_sync(0xffffffffu, (code >> 4) & 1);
++        uint8_t* const row = k_cache + ((size_t) ((j0 + t) % a.cap) * kKvHeads + head) * kKiviKRowBytes;
++        if ((lane & 1) == 0) row[c >> 1] = (uint8_t) ((code & 15) | ((next & 15) << 4));
++        if (lane == 0) *reinterpret_cast<uint32_t*>(row + kHeadDim / 2 + warp * 4) = high;
++    }
++}
++}  // namespace
++void kivi_seal(const AttnPrep& a, int rows, void* stream) {
++    if (rows <= 0) return;
++    if (!a.kivi || a.k_cache == nullptr || a.k_open == nullptr || a.k_meta == nullptr)
++        throw std::invalid_argument("inkling2: kivi_seal needs the kivi caches");
++    // the groups one segment seals: at most ceil(its rows / 128) (floor((p + m) / 128) - floor(p / 128))
++    int nseg = 1, max_seg_rows = rows;
++    if (a.seg.at.n > 0) {
++        nseg = a.seg.at.n;
++        max_seg_rows = 1;
++        for (int k = 0; k < nseg; ++k) max_seg_rows = std::max(max_seg_rows, a.seg.at.row0[k + 1] - a.seg.at.row0[k]);
++    } else if (a.seg.at_d != nullptr) {
++        nseg = a.seg.n_segs > 0 ? a.seg.n_segs : std::min(rows, (int) bk::kWindowSegsMax);
++        max_seg_rows = a.seg.max_seg_rows > 0 ? a.seg.max_seg_rows : std::min(rows, kDecodeRows);
++    }
++    const dim3 grid((unsigned) ((max_seg_rows + kKiviGroup - 1) / kKiviGroup), kKvHeads, (unsigned) nseg);
++    kivi_seal_kernel<<<grid, kSealThreads, 0, (cudaStream_t) stream>>>(a, rows);
++    if (const cudaError_t e = cudaGetLastError(); e != cudaSuccess) throw std::runtime_error(std::string("inkling2: kivi_seal: ") + cudaGetErrorString(e));
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/kivi_seal.hpp b/src/models/inkling2/kernels/kivi_seal.hpp
+index 5edc31a1..e8c25c9d 100644
+--- a/src/models/inkling2/kernels/kivi_seal.hpp
++++ b/src/models/inkling2/kernels/kivi_seal.hpp
+@@ -1,5 +1,5 @@
+-// src/models/inkling2/kernels/kivi_seal.hpp - the kernel that seals --kv kivi5's key groups (declared here, defined with the
+-// session and writer patch: until then nothing calls it and --kv kivi5 is not selectable).
++// src/models/inkling2/kernels/kivi_seal.hpp - the kernel that seals --kv kivi5's key groups (kivi_seal.cu). attention_window and the
++// prompt path launch it right after the preparation; --kv kivi5 is not selectable yet.
+ #pragma once
+ #include "basalt/models/inkling2/kernels.hpp"
+ namespace basalt::models::inkling2 {
+diff --git a/src/models/inkling2/kernels/ops.cu b/src/models/inkling2/kernels/ops.cu
+index b8cec704..d31f3fa3 100644
+--- a/src/models/inkling2/kernels/ops.cu
++++ b/src/models/inkling2/kernels/ops.cu
+@@ -301,7 +301,7 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+         const float f = which == 0 ? fminf(a.qk_clip / (sqrtf(ss) + 1e-6f), 1.f) : rsqrtf(ss / (float) kHeadDim + a.eps);
+         float scale[2] = {};
+         const int64_t cell = p % a.cap;
+-        const size_t row_bytes = (size_t) (which ? kv_v_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4) : kv_k_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4));
++        const size_t row_bytes = (size_t) (which ? kv_v_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4, a.kivi) : kv_k_row_bytes(a.fp8, a.int8, a.nvfp4, a.k8v4, a.kivi));
+         void* cache = which ? a.v_cache : a.k_cache;
+         if (uint16_t* dump = which ? a.dump_v : a.dump_k) {   // BASALT_KV_DUMP: the value the writer receives, before any rotation
+             uint16_t* dst = dump + ((size_t) r * kKvHeads + w) * kHeadDim + lane * 4;
+@@ -309,7 +309,17 @@ __global__ void __launch_bounds__(kThreads) attn_prepare_kernel(AttnPrep a) {
+ #pragma unroll
+             for (int u = 0; u < 4; ++u) dst[u] = __half_as_ushort(__float2half_rn(__fmul_rn(dv[u], f)));
+         }
+-        if (a.k8v4) {
++        if (a.kivi) {   // keys: fp16 into the open ring (and the chunk's staging); the seal kernel writes the 5-bit cells. Values: the NVFP4 row
++            float val[4] = {val0, val1, val2, val3};
++            if (which == 0) {
++                __half* ring_row = p >= a.kivi_ring_from ? static_cast<__half*>(a.k_open) + ((size_t) (p & (kKiviOpenRows - 1)) * kKvHeads + w) * kHeadDim : nullptr;
++                __half* stage_row = a.k_stage != nullptr ? static_cast<__half*>(a.k_stage) + ((size_t) r * kKvHeads + w) * kHeadDim : nullptr;
++                prep::store_kv_kivi_key(ring_row, stage_row, val, f, lane);
++            } else {
++                void* row = static_cast<uint8_t*>(cache) + ((size_t) cell * kKvHeads + w) * row_bytes;
++                prep::store_kv_nvfp4(row, val, f, false, lane, a.writer);
++            }
++        } else if (a.k8v4) {
+             float val[4] = {val0, val1, val2, val3};
+             void* row = static_cast<uint8_t*>(cache) + ((size_t) cell * kKvHeads + w) * row_bytes;
+             prep::store_kv_row(row, which == 0, val, f, lane, a.writer);
+@@ -776,7 +786,7 @@ void attn_prepare(const AttnPrep& a, int rows, void* stream) {
+     if (rows <= 0) return;
+     cudaStream_t s = (cudaStream_t) stream;
+     AttnPrep pw = a;
+-    pw.writer = kv_writer_code();   // BASALT_NVFP4_WRITER, read once
++    pw.writer = a.kivi ? kivi_writer_code() : kv_writer_code();   // BASALT_NVFP4_WRITER, read once (kivi: its scale rule, unrotated)
+     attn_prepare_kernel<<<rows, kThreads, 0, s>>>(pw);
+     check("attn_prepare");
+     ring_store(a.yk, (int) a.ldk, 0, kKvHeads * kHeadDim, a.pos, rows, a.k_ring, s);
+diff --git a/src/models/inkling2/kernels/prep.cuh b/src/models/inkling2/kernels/prep.cuh
+index 762c3043..85614b76 100644
+--- a/src/models/inkling2/kernels/prep.cuh
++++ b/src/models/inkling2/kernels/prep.cuh
+@@ -268,6 +268,17 @@ __device__ __forceinline__ void store_kv_row(void* row, bool is_key, const float
+     if (is_key) store_kv_k8v4_key(row, val, f, lane);
+     else store_kv_nvfp4(row, val, f, false, lane, writer);
+ }
++// --kv kivi5 keys: the fp16 of val * f (the value --kv fp16 would cache), four channels a lane, into the open ring row and/or the
++// prompt chunk's staging row (null: not written). The sealed 5-bit cells are written by the seal kernel (kivi_seal.cu), not here.
++__device__ __forceinline__ void store_kv_kivi_key(__half* ring_row, __half* stage_row, const float (&val)[4], float f, int lane) {
++    const __half2 h0 = __floats2half2_rn(__fmul_rn(val[0], f), __fmul_rn(val[1], f));
++    const __half2 h1 = __floats2half2_rn(__fmul_rn(val[2], f), __fmul_rn(val[3], f));
++    uint2 u;
++    u.x = *reinterpret_cast<const uint32_t*>(&h0);
++    u.y = *reinterpret_cast<const uint32_t*>(&h1);
++    if (ring_row != nullptr) *reinterpret_cast<uint2*>(ring_row + lane * 4) = u;
++    if (stage_row != nullptr) *reinterpret_cast<uint2*>(stage_row + lane * 4) = u;
++}
+ // Warps 2 and 3 of head g for row r at position p: the clipped (and scaled) queries of heads 3g..3g+2 into q3
+ // [3][kHeadDim], warp 3 also their relative states into r3 [3][kRel] and their sinks into s3 [3]. Every projection value a
+ // warp takes is loaded before its first sum, so the warp waits for one memory trip, not one a head.
+diff --git a/src/models/inkling2/kv_kivi_ref_test.cpp b/src/models/inkling2/kv_kivi_ref_test.cpp
+index b620baef..273966fa 100644
+--- a/src/models/inkling2/kv_kivi_ref_test.cpp
++++ b/src/models/inkling2/kv_kivi_ref_test.cpp
+@@ -270,6 +270,30 @@ void test_writer_code() {
+     expect(kv_writer_scale(kivi_writer_code()) == kKvScaleLegacy && kv_writer_rot(kivi_writer_code()) == kKvRotR0, "legacy scale, r0");
+     kv_writer_set_test_override(-1);
+ }
++// the host side of the session state: the elastic arrays' cells, the saved cells and the open ring's run (session.cpp save_cells, restore_cells, cells_bytes)
++void test_session_state() {
++    constexpr uint64_t kK = kKvHeads * kKiviKRowBytes, kV = kKvHeads * kKiviVRowBytes;   // the key and value cells a position: 640 B each
++    static_assert(kK == 640 && kV == 640 && kKiviMetaCellBytes(kKvHeads) == 32, "the three elastic cells of a kivi5 full visit: 640 + 640 + 32 B");
++    static_assert(kK + kV + kKiviMetaCellBytes(kKvHeads) == kKiviCellBytes(kKvHeads), "the elastic cells add up to the visit's cell bytes");
++    for (const int64_t n : {0L, 1L, 127L, 128L, 129L, 255L, 256L, 1000L, 4096L, 262143L}) {
++        const uint64_t groups = (uint64_t) (n / kKiviGroup), open_rows = (uint64_t) (n % kKiviGroup);
++        expect(kivi_saved_k_bytes(kKvHeads, n) == (uint64_t) n * kK && kivi_saved_v_bytes(kKvHeads, n) == (uint64_t) n * kV, "saved key and value runs", (long) n);
++        expect(kivi_saved_meta_bytes(kKvHeads, n) == groups * 4096, "saved metadata: 4096 B a sealed group", (long) n);
++        // the metadata array backs n positions * 32 B, which covers the saved groups (and the open one's, once its last row is written)
++        expect(kivi_saved_meta_bytes(kKvHeads, n) <= (uint64_t) n * kKiviMetaCellBytes(kKvHeads), "backed metadata covers the saved groups", (long) n);
++        expect(kivi_saved_open_rows(n) == open_rows && kivi_saved_open_bytes(kKvHeads, n) == open_rows * 2048, "saved open rows: 2048 B a row", (long) n);
++        expect(kivi_saved_bytes(kKvHeads, n) == (uint64_t) n * (kK + kV) + groups * 4096 + open_rows * 2048, "saved bytes of a visit", (long) n);
++        // the open run [128 * (n / 128), n) is contiguous in the ring: its slots start at the group's slot and stay inside 256
++        const uint64_t first_slot = kivi_open_ring_offset(kKvHeads, n) / 2048;
++        expect(kivi_open_ring_offset(kKvHeads, n) % 2048 == 0 && first_slot + open_rows <= (uint64_t) kKiviOpenRows, "the open run lies inside the ring", (long) n);
++        for (uint64_t i = 0; i < open_rows; ++i) expect(first_slot + i == (uint64_t) kivi_open_slot((int64_t) (groups * kKiviGroup + i)), "slot of an open row", (long) n, (long) i);
++    }
++    // a full run of groups: the saved bytes equal the elastic cells (K, V, metadata) of n positions
++    for (const int64_t n : {128L, 1280L, 131072L})
++        expect(kivi_saved_bytes(kKvHeads, n) == (uint64_t) n * kKiviCellBytes(kKvHeads), "no open rows: the saved bytes are the cell bytes", (long) n);
++    // the per-card figures of the sizing helpers: 8 visits' cells over all positions plus 8 open rings
++    expect(8 * kivi_visit_bytes(kKvHeads, 1000) == kKiviPositionBytes(kKvHeads, 8) * 1000 + 8 * kKiviOpenBytes, "8 visits at 1000 positions");
++}
+ }  // namespace
+ int main() {
+     test_half_helpers();
+@@ -281,6 +305,7 @@ int main() {
+     test_rule();
+     test_attention_ref();
+     test_writer_code();
++    test_session_state();
+     if (failures != 0) {
+         std::fprintf(stderr, "kv_kivi_ref_test: %d failures\n", failures);
+         return 1;
+diff --git a/src/models/inkling2/prompt.cpp b/src/models/inkling2/prompt.cpp
+index 5c2b9117..8947baa3 100644
+--- a/src/models/inkling2/prompt.cpp
++++ b/src/models/inkling2/prompt.cpp
+@@ -22,6 +22,7 @@
+ #include "basalt/prefill/q8_gemm.hpp"
+ #include "basalt/prefill/moe_mmq.hpp"
+ #include "models/inkling2/dspark.hpp"
++#include "models/inkling2/kernels/kivi_seal.hpp"
+ #include "models/inkling2/walk.hpp"
+ #include "models/inkling2/wide_chunk.hpp"
+ 
+@@ -78,10 +79,11 @@ struct Bufs {
+     int32_t *ids = nullptr, *bounds = nullptr, *tok = nullptr, *dst = nullptr, *exp = nullptr;
+     void* sort_scr = nullptr;
+     void *k_stage = nullptr, *v_stage = nullptr;
++    void* kivi_stage = nullptr;   // --kv kivi5: the chunk's fp16 keys [chunk][kKvHeads][kHeadDim] (only carved under kivi5)
+     int32_t *pos = nullptr, *tokd = nullptr, *ident = nullptr, *dbounds = nullptr;
+ };
+ 
+-void carve(Carve& c, Bufs& b, const Geometry& g, int chunk) {
++void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool kivi = false) {
+     const size_t E = (size_t) g.n_embd, R = (size_t) chunk, P = R * (size_t) g.n_used;
+     for (float*& p : b.role) p = c.take<float>(R * E);
+     b.resid = c.take<float>(R * E);
+@@ -130,6 +132,7 @@ void carve(Carve& c, Bufs& b, const Geometry& g, int chunk) {
+     const size_t stage = (size_t) kKvHeads * R * row_bytes;   // staging must fit the widest cache format
+     b.k_stage = c.take<uint8_t>(stage);
+     b.v_stage = c.take<uint8_t>(stage);
++    if (kivi) b.kivi_stage = c.take<uint8_t>((size_t) chunk * kKvHeads * kHeadDim * 2);   // counted in shared_bytes (kKiviStageBytes at kPromptChunk rows), not in prompt_bytes
+     b.pos = c.take<int32_t>(R);
+     b.tokd = c.take<int32_t>(R);
+     b.ident = c.take<int32_t>(P);
+@@ -265,14 +268,14 @@ public:
+ 
+     // A long read's wider chunk: on the first card alone, with the card's copies to make room from.
+     bool wide_possible() const {
+-        return m_.copies() && m_.cards() == 1 && m_.peer_device() < 0 && core::vmm::supported();
++        return m_.copies() && m_.cards() == 1 && m_.peer_device() < 0 && core::vmm::supported() && !m_.cache_kivi();   // kivi5's staging is counted at kPromptChunk rows
+     }
+ 
+     // The current card's buffers carved over its arena at chunk_ rows, and their fixed contents.
+     void carve_lane() {
+         Carve c;
+         c.base = static_cast<uint8_t*>(lane().mem);
+-        carve(c, b(), g_, chunk_);
++        carve(c, b(), g_, chunk_, m_.cache_kivi());
+         mmq::iota(b().ident, (int64_t) chunk_ * g_.n_used, strm());
+         // the sorted entries past the ones a chunk fills (pairs another card computes are left out) read as row 0 of expert 0
+         const size_t pair_bytes = (size_t) chunk_ * g_.n_used * 4;
+@@ -374,7 +377,7 @@ public:
+     // The current card's chunk buffers and products.
+     bool init_lane(std::string& err) {
+         Carve c;
+-        carve(c, b(), g_, chunk_);
++        carve(c, b(), g_, chunk_, m_.cache_kivi());
+         if (cur_ == 0 && wide_possible()) {
+             // the arena in a range of the wide chunk's size, backed as far as the chunk of kPromptChunk rows needs; a long
+             // read backs the rest while it runs
+@@ -705,10 +708,11 @@ private:
+                      q8::Epilogue::Store, strm());
+         }
+         // convolutions, clips and the keys: a sliding-window visit stages the chunk's own, a full visit writes its cells
+-        const bool fp8 = m_.cache_fp8() || ((m_.cache_nvfp4() || m_.cache_k8v4()) && c.ring);
++        const bool fp8 = m_.cache_fp8() || ((m_.cache_nvfp4() || m_.cache_k8v4() || m_.cache_kivi()) && c.ring);
+         const bool int8 = m_.cache_int8();
+         const bool nvfp4 = m_.cache_nvfp4() && !c.ring;
+         const bool k8v4 = m_.cache_k8v4() && !c.ring;
++        const bool kivi = m_.cache_kivi() && !c.ring;
+         AttnPrep ap;
+         ap.yq = b().yq;
+         ap.yk = one ? b().yq + kProjQ : b().yk;
+@@ -734,6 +738,14 @@ private:
+         ap.int8 = int8;
+         ap.nvfp4 = nvfp4;
+         ap.k8v4 = k8v4;
++        // kivi5: the chunk's fp16 keys go to the staging, and the rows of the group the chunk leaves open (positions >= 128 * floor(end / 128))
++        // to the ring; the seal reads positions below pos0 from the ring and the rest from the staging
++        const int kivi_ring_from = (int) ((pos0 + rows) / kKiviGroup * kKiviGroup);
++        ap.kivi = kivi;
++        ap.k_open = c.k_open;
++        ap.k_meta = c.k_meta;
++        ap.k_stage = kivi ? b().kivi_stage : nullptr;
++        ap.kivi_ring_from = kivi_ring_from;
+         ap.q = b().q;
+         ap.r = b().r;
+         ap.sink = b().sink;
+@@ -742,6 +754,7 @@ private:
+         int dump_ord = full && dump_.enabled() ? dump_ordinal(s.visit) : -1;
+         if (dump_ord >= 0 && !dump_.attach(ap, rows, pos0)) dump_ord = -1;
+         attn_prepare(ap, rows, strm());
++        if (kivi) kivi_seal(ap, rows, strm());   // the groups this chunk completes, before the attention reads them
+         if (dump_ord >= 0) dump_.collect(strm(), dump_ord, rows, pos0, w.rel_table, dump_meta_);
+         AttnPromptArgs aa;
+         aa.q = b().q;
+@@ -759,6 +772,11 @@ private:
+         aa.int8 = int8;
+         aa.nvfp4 = nvfp4;
+         aa.k8v4 = k8v4;
++        aa.kivi = kivi;
++        aa.k_open = c.k_open;
++        aa.k_meta = c.k_meta;
++        aa.k_stage = ap.k_stage;
++        aa.kivi_ring_from = kivi_ring_from;
+         aa.window = c.ring ? g_.window : 0;
+         aa.scale = 1.0f / std::sqrt((float) kHeadDim);
+         attention_prompt(aa, rows, b().attn, strm());
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index 00689ae7..8e237c2a 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -344,6 +344,7 @@ public:
+                 const bool ring = g_.swa[(size_t) v.layer];
+                 const int64_t cap = visit_cells(ring, (int64_t) g_.window, ctx);
+                 if (ring) need[c] += 2 * align256((size_t) kKvHeads * (size_t) cap * visit_row_bytes(ring));
++                if (!ring && m_.cache_kivi()) need[c] += align256((size_t) kKiviOpenBytes);   // the open ring of a full visit
+                 need[c] += 2 * align256((size_t) kConvRing * kKvHeads * kHeadDim * 4);
+                 need[c] += 2 * align256((size_t) kConvRing * (size_t) E * 4);
+             }
+@@ -381,13 +382,17 @@ public:
+             c.cap = visit_cells(c.ring, (int64_t) g_.window, ctx);
+             const size_t bytes = (size_t) kKvHeads * (size_t) c.cap * visit_row_bytes(c.ring);
+             if (!c.ring) {   // the range of the whole context reserved, backed from the card's KV pool as the conversation grows
+-                for (int j = 0; j < 2; ++j) {   // keys then values: under --kv k8v4 their rows differ in size
++                for (int j = 0; j < elastic_per_visit(); ++j) {   // keys, values, (kivi5: the group metadata): under --kv k8v4 and kivi5 their rows differ in size
+                     auto a = std::make_unique<core::ElasticArray>();
+-                    if (ok && !a->open((size_t) kKvHeads * (size_t) c.cap * (j ? v_row_bytes() : row_bytes()), err, 1)) ok = false;
+-                    (j ? c.v : c.k) = a->data();
++                    if (ok && !a->open((size_t) c.cap * elastic_cell_bytes((size_t) j), err, 1)) ok = false;
++                    (j == 0 ? c.k : j == 1 ? c.v : c.k_meta) = a->data();
+                     elastic_.push_back(std::move(a));
+                     elastic_card_.push_back(slot_card_[(size_t) v.slot]);
+                 }
++                if (m_.cache_kivi()) {   // the open ring: fixed, not elastic; zero so a never-written slot reads as 0 (the seal reads only written rows)
++                    c.k_open = alloc((size_t) kKiviOpenBytes, ok);
++                    if (ok) cudaMemset(c.k_open, 0, (size_t) kKiviOpenBytes);
++                }
+             } else {
+                 c.k = alloc(bytes, ok);
+                 c.v = alloc(bytes, ok);
+@@ -861,20 +866,25 @@ public:
+     // under --kv nvfp4 and k8v4 the window rings stay FP8 and the full visits' cells are NVFP4 (k8v4: E4M3 keys, NVFP4 values)
+     // visit_row_bytes is a key row, which is also the value row but for a full visit under k8v4 (v_row_bytes)
+     size_t visit_row_bytes(bool ring) const {
+-        const bool small = m_.cache_nvfp4() || m_.cache_k8v4();
+-        return (size_t) kv_k_row_bytes(m_.cache_fp8() || (small && ring), m_.cache_int8(), m_.cache_nvfp4() && !ring, m_.cache_k8v4() && !ring);
++        const bool small = m_.cache_nvfp4() || m_.cache_k8v4() || m_.cache_kivi();
++        return (size_t) kv_k_row_bytes(m_.cache_fp8() || (small && ring), m_.cache_int8(), m_.cache_nvfp4() && !ring, m_.cache_k8v4() && !ring, m_.cache_kivi() && !ring);
+     }
+     size_t row_bytes() const { return visit_row_bytes(false); }
+     size_t v_row_bytes() const {
+-        return (size_t) kv_v_row_bytes(m_.cache_fp8(), m_.cache_int8(), m_.cache_nvfp4(), m_.cache_k8v4());
++        return (size_t) kv_v_row_bytes(m_.cache_fp8(), m_.cache_int8(), m_.cache_nvfp4(), m_.cache_k8v4(), m_.cache_kivi());
+     }
+     static model::Result stale() {
+         return {model::Status::Error, "inkling2: a failed read left the conversation's state unknown: start it over or restore a checkpoint"};
+     }
+-    // A full visit's key and value cells (all heads of one position); elastic array i is a key array when i is even, a value array when odd.
++    // A full visit's key and value cells (all heads of one position); elastic array i is a key array when i % 2 is 0, a value array when
++    // 1 (kivi5: i % 3 is 0 key, 1 value, 2 the group metadata, 32 B a position: 4096 B a group of 128 positions).
+     uint64_t k_cell_bytes() const { return (uint64_t) kKvHeads * row_bytes(); }
+     uint64_t v_cell_bytes() const { return (uint64_t) kKvHeads * v_row_bytes(); }
+-    uint64_t elastic_cell_bytes(size_t i) const { return i % 2 ? v_cell_bytes() : k_cell_bytes(); }
++    int elastic_per_visit() const { return m_.cache_kivi() ? 3 : 2; }
++    uint64_t elastic_cell_bytes(size_t i) const {
++        const size_t k = i % (size_t) elastic_per_visit();
++        return k == 0 ? k_cell_bytes() : k == 1 ? v_cell_bytes() : kKiviMetaCellBytes(kKvHeads);
++    }
+ 
+     static model::Result wedged() { return {model::Status::Error, "inkling2: the model is wedged; restart the engine"}; }
+ 
+@@ -1220,16 +1230,23 @@ public:
+         return {};
+     }
+ 
+-    int cell_format() const { return m_.cache_k8v4() ? 6 : m_.cache_nvfp4() ? 5 : m_.cache_int8() ? 4 : m_.cache_fp8() ? 1 : 3; }   // 3: fp16, 1: E4M3, 4: scaled INT8, 5: NVFP4, 6: K8V4 (E4M3 keys, NVFP4 values)
++    int cell_format() const { return m_.cache_kivi() ? 7 : m_.cache_k8v4() ? 6 : m_.cache_nvfp4() ? 5 : m_.cache_int8() ? 4 : m_.cache_fp8() ? 1 : 3; }   // 3: fp16, 1: E4M3, 4: scaled INT8, 5: NVFP4, 6: K8V4 (E4M3 keys, NVFP4 values), 7: KIVI5 (kv_format.hpp kivi_saved_*)
+ 
+     size_t cells_bytes(int64_t positions) const override {
+         size_t n = 0;
+         for (const VisitCache& c : vc_)
+-            if (!c.ring) n += (size_t) positions * (k_cell_bytes() + v_cell_bytes());
++            if (!c.ring) n += m_.cache_kivi() ? (size_t) kivi_saved_bytes(kKvHeads, positions) : (size_t) positions * (k_cell_bytes() + v_cell_bytes());
+         return n + dspark_.cells_bytes(positions);   // DSPARK HOOK
+     }
+ 
+     // A full-attention visit's cache is cell-major ([cell][head][dim]): its first `positions` cells are one run.
++    // --kv kivi5 (ConversationKv format 7), per full visit at n positions: k and v the key and value cells of all n positions (the keys
++    // of the open group are not sealed and mean nothing), k_scale the metadata of the groups [0, n / 128), v_scale the open fp16 rows of
++    // the positions [128 * (n / 128), n), which sit in the ring's slots p & 255, one contiguous run. Restoring them re-fills those slots.
++    // What the mechanism did before: the cells by position as above, the window rings and convolution rings by running_state, a rollback
++    // is "the positions are overwritten". kivi5 needs no ring region in running_state: a checkpoint at `pos` keeps the ring rows of
++    // [128 * (pos / 128), pos) intact while the session is at most kWindowRows rows past it, as the 256 slots keep those rows apart from
++    // the rows of the next group (kv_format.hpp).
+     model::Result save_cells(std::vector<core::ConversationKv>& kv, int64_t positions) override {
+         if (stale_) return stale();
+         if (m_.wedged()) return wedged();
+@@ -1237,6 +1254,9 @@ public:
+         cudaStreamSynchronize(stream_);
+         kv.clear();
+         const size_t run_k = (size_t) positions * k_cell_bytes(), run_v = (size_t) positions * v_cell_bytes();
++        const bool kivi = m_.cache_kivi();
++        const size_t run_meta = (size_t) kivi_saved_meta_bytes(kKvHeads, positions), run_open = (size_t) kivi_saved_open_bytes(kKvHeads, positions),
++                     open_at = (size_t) kivi_open_ring_offset(kKvHeads, positions);
+         for (const VisitCache& c : vc_) {
+             if (c.ring) continue;
+             core::ConversationKv k;
+@@ -1253,6 +1273,12 @@ public:
+                 });
+             };
+             if (!down(c.k, k.k) || !down(c.v, k.v)) return {model::Status::Error, "inkling2: reading a cache back failed"};
++            if (kivi) {
++                k.k_scale.resize_for_overwrite(run_meta);
++                k.v_scale.resize_for_overwrite(run_open);
++                if (!down(c.k_meta, k.k_scale) || !down(static_cast<const uint8_t*>(c.k_open) + open_at, k.v_scale))
++                    return {model::Status::Error, "inkling2: reading a cache back failed"};
++            }
+             kv.push_back(std::move(k));
+         }
+         if (!dspark_.save_cells(kv, positions, stream_)) return {model::Status::Error, "inkling2: reading the drafter's cache back failed"};   // DSPARK HOOK
+@@ -1265,18 +1291,25 @@ public:
+         if (std::string e; !ensure_positions(positions, e)) return grow_failed(e);
+         cudaStreamSynchronize(stream_);
+         const size_t run_k = (size_t) positions * k_cell_bytes(), run_v = (size_t) positions * v_cell_bytes();
++        const bool kivi = m_.cache_kivi();
++        const size_t run_meta = (size_t) kivi_saved_meta_bytes(kKvHeads, positions), run_open = (size_t) kivi_saved_open_bytes(kKvHeads, positions),
++                     open_at = (size_t) kivi_open_ring_offset(kKvHeads, positions);
+         size_t i = 0;
+         for (const VisitCache& c : vc_) {
+             if (c.ring) continue;
+             if (i >= kv.size() || kv[i].format != cell_format() || kv[i].cells != positions || kv[i].heads != kKvHeads ||
+                 kv[i].k.size() < run_k || kv[i].v.size() < run_v)
+                 return {model::Status::Error, "inkling2: a parked conversation has other caches"};
++            if (kivi && (kv[i].k.size() != run_k || kv[i].v.size() != run_v || kv[i].k_scale.size() != run_meta || kv[i].v_scale.size() != run_open))
++                return {model::Status::Error, "inkling2: a parked conversation has other caches"};
+             const auto up = [&](void* dev, const core::ConversationBuffer& from, size_t run) {
+                 return from.visit(0, run, [&](const uint8_t* p, size_t n, size_t at) {
+                     return basalt::core::device_copy((uint8_t*) dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
+                 });
+             };
+             if (!up(c.k, kv[i].k, run_k) || !up(c.v, kv[i].v, run_v)) return {model::Status::Error, "inkling2: writing a cache back failed"};
++            if (kivi && (!up(c.k_meta, kv[i].k_scale, run_meta) || !up(static_cast<uint8_t*>(c.k_open) + open_at, kv[i].v_scale, run_open)))
++                return {model::Status::Error, "inkling2: writing a cache back failed"};
+             ++i;
+         }
+         if (dspark_.on() && !dspark_.restore_cells(kv, i, positions, stream_))   // DSPARK HOOK
+@@ -1410,7 +1443,7 @@ private:
+         mn.queries = w.attn_query;
+         mn.eps = g_.rms_eps;
+         mn.kv_pos = view_ ? nullptr : x.pos_d_;   // the attention's older cells into L2 while this mix and the projections run
+-        mn.kv_k = view_ || (m_.cache_k8v4() && !c.ring) ? nullptr : c.k;   // (one conversation's window only; null for k8v4 full visits, whose key and value cells differ: no read-ahead)
++        mn.kv_k = view_ || ((m_.cache_k8v4() || m_.cache_kivi()) && !c.ring) ? nullptr : c.k;   // (one conversation's window only; null for k8v4 full visits, whose key and value cells differ: no read-ahead)
+         mn.kv_v = c.v;
+         mn.kv_cap = c.cap;
+         mn.kv_window = c.ring ? g_.window : 0;
+@@ -1504,13 +1537,17 @@ private:
+         ap.k_cache = c.k;
+         ap.v_cache = c.v;
+         ap.cap = c.cap;
+-        const bool use_fp8 = m_.cache_fp8() || ((m_.cache_nvfp4() || m_.cache_k8v4()) && c.ring);
++        const bool use_fp8 = m_.cache_fp8() || ((m_.cache_nvfp4() || m_.cache_k8v4() || m_.cache_kivi()) && c.ring);
+         const bool use_nvfp4 = m_.cache_nvfp4() && !c.ring;
+         const bool use_k8v4 = m_.cache_k8v4() && !c.ring;
++        const bool use_kivi = m_.cache_kivi() && !c.ring;
+         ap.fp8 = use_fp8;
+         ap.int8 = m_.cache_int8();
+         ap.nvfp4 = use_nvfp4;
+         ap.k8v4 = use_k8v4;
++        ap.kivi = use_kivi;
++        ap.k_open = c.k_open;   // kivi5: the open ring and the group metadata; a decode window writes every row to the ring (kivi_ring_from 0), no staging
++        ap.k_meta = c.k_meta;
+         ap.q = x.q_;
+         ap.r = x.r_;
+         ap.sink = x.sink_;
+@@ -1528,6 +1565,9 @@ private:
+         aa.int8 = m_.cache_int8();
+         aa.nvfp4 = use_nvfp4;
+         aa.k8v4 = use_k8v4;
++        aa.kivi = use_kivi;
++        aa.k_open = c.k_open;
++        aa.k_meta = c.k_meta;
+         aa.window = c.ring ? g_.window : 0;
+         aa.scale = 1.0f / std::sqrt((float) kHeadDim);
+         aa.gate = ap.yq + kOffGate;
+@@ -1676,7 +1716,7 @@ private:
+         for (int i = 0; i < view_->n; ++i) {
+             s.max_seg_rows = std::max(s.max_seg_rows, view_->w.segs[(size_t) i].rows);
+             const VisitCache& c = static_cast<const Session*>(view_->ss[i])->vc_[(size_t) slot];
+-            s.c[i] = {c.k, c.v, c.k_ring, c.v_ring, c.a_ring, c.m_ring};
++            s.c[i] = {c.k, c.v, c.k_ring, c.v_ring, c.a_ring, c.m_ring, c.k_open, c.k_meta};
+         }
+         return s;
+     }
+-- 
+2.56.1
+
