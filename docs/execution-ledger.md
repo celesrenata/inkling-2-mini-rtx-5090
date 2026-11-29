@@ -60,7 +60,7 @@ Open question: measuring the deployed Qwen needs it serving. The harness can run
 ### P3 Concurrent inference
 | WP | Task | Status | Depends |
 |---|---|---|---|
-| P3-1 | Read Basalt's `serve/`, scheduler, `session.cpp`, KV pool, expert dispatch, speculative code at the pin; tabulate what exists for: multiple sequences, continuous batching, mixed prefill/decode, per-session spec state, prefix cache, cancellation, parking, fairness, admission, dynamic KV, per-request context guarantees | READY (CPU; Basalt tree on the host or the pinned source) | none |
+| P3-1 | Basalt capability survey at pin `6035661e` (source read from a local clone, no GPU). **Finding: batching already exists.** `--batch N` / `--slots N` (2..64) runs N requests as separate sessions through one weight pass (`docs/design/batching.md`; `src/program/serve/batch_round.cpp`; Inkling adapter `max_slots = kWindowSegsMax`, 128 rows). Also present: per-session DSpark context and per-slot draft scheduling (`batch_confident_shares`, max-min fair shares), prefix/conversation cache (`--prompt-cache-every`, `--conversation-cache-dir`, RAM+disk tiers), model parking (`serve/parking.py`), `--slotcache`, `--slot-full-context`, request `cancelled/disconnect` end states, `--vram-elastic`, `--expert-profile(-save)` and `--expert-cache*`, and a Prometheus module (`serve/prometheus.py`: requests running/waiting, TTFT, TPOT, prefix-cache hits, draft accepted/total, experts spilled, GPU power/temp/util). Design doc expects 4 slots x 1 row to touch more distinct experts than 1 slot x 4 rows (8 of 128 experts: 8, 15.5, 29, 51 distinct at 1, 2, 4, 8 rows, an arithmetic estimate). **Not yet established:** whether our KV patches (nvfp4 readers 0003-0009, k8v4 0013-0015, kivi5 0016-0022) are correct with several sessions (segment tables). Patches 0015 and 0019 test batch invariance of rows, not yet multi-session isolation on a device; kivi5 per-session open rings and seal are position-derived (`docs/kv-kivi.md` 3.), which is promising but unmeasured. | READY (CPU read done; GPU confirmation BLOCKED on a window) | none | Next GPU test: `tools/batch_identity.py ENGINE --model FILE --slots 1,2,4,8` per KV format, then cross-session contamination test. Replaces the earlier plan to build batching: the work is qualification, then gaps (admission, KV sizing per slot, fairness metrics). |
 | P3-2 | Load generator for the matrix (1,2,4,8,16,32 agents; contexts per the mission table), metrics list as in the mission, homogeneous and heterogeneous mixes | READY (CPU) | P3-1 shapes the API |
 | P3-3 | Measure on GPU | BLOCKED | P2-1, window |
 | P3-4 | MoE expert-reuse profiling across sessions and verification rows; adaptive batching hypothesis | BLOCKED | P3-3 baseline |
@@ -109,10 +109,11 @@ Fault-injection, cancellation, disconnect, eviction, park/restore, restart and c
 ## 3. Change log
 | Date | Commit | Entry |
 |---|---|---|
-| 2026-11-29 | (this commit) | Ledger created. Harness gains `--endpoint`, `--tokenize-url`, `--served-model` and remote tokenizer sizing; `stub_openai.py` added for plumbing checks. |
+| 2026-11-29 | 94f1d6a | Ledger created. Harness gains `--endpoint`, `--tokenize-url`, `--served-model` and remote tokenizer sizing; `stub_openai.py` added for plumbing checks. |
 
 ## 4. Rejected and closed (from earlier work, carried forward)
 Decode glue fusion (patches-fuse), expert-tile tuning (patches-expert), W4A4 decode experts, L2 persisting, 2:4 sparsity, 2-bit experts. Reopen only with a materially different hypothesis.
 
 ## 5. Unresolved defects
 None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by patch 0022 and its parity passes.
+| 2026-11-29 | next | P3-1 survey: Basalt at the pin already batches Inkling (up to 64 slots) with prefix cache, parking and Prometheus. Reframed P3 as qualification of our KV patches under multiple sessions. |
