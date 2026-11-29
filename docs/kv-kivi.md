@@ -101,3 +101,21 @@ Registers and local memory (source: `cuobjdump --dump-resource-usage` on the bui
 - Model quality: wikitext KLD, exact KLD, the quality profile. The offline KL of the format is a proxy (section 1 of `kv-format-sweep.md`).
 - No `kivi5i4` sealed-key recheck apart from the shared kivi5 checks; no `k5v4` rollback or graph check (no group state; its MODE-2 K decode is not in the graph check).
 - Host memory of the parity fixture (about 1.2 GB at depth 131072) and its CPU reference time (tens of seconds) are estimates.
+
+## First GPU result, 2026-11-29 (`results/2026-11-29-kivi5/`)
+Build `basalt-kivi-tests` (`/nix/store/chkzlhf2...`), official pack.
+
+**Parity: FAIL in one case.** `inkling2_kv_nvfp4_parity --kivi --extended`: value and writer rows, seal (groups differing from host 0), decode parity at every depth and T=1..8, rollback across a group boundary, save/restore, resume-earlier and graph replay all pass. Prompt attention for a chunk starting mid-group fails: `pos0=127 rows=160 max_abs/max_ref=0.242` (kivi5) and 0.235 (kivi5i4), gate 4e-3, with `seal_bytes_differ=0`. k5v4 passes everything. Because parity failed, the `--bench` mode did not run (no kernel timing), and the exact-KLD matrix and full2 were skipped. A fix is in progress (workflow kivi5-prompt-parity-fix).
+
+The measurements below ran anyway. Their prompts start at position 0, so they may not hit the failing case; treat them as provisional until the fix lands and they are repeated.
+
+| | fp8 | kivi5 (K g128b5a, V f6) | kivi5i4 (V int4) | k5v4 |
+|---|---:|---:|---:|---:|
+| positions at `--max-context 1048576` | 524,288 (10,248 MiB) | 704,512 (9,816 MiB) | 728,056 (9,806 MiB) | 688,120 (9,744 MiB) |
+| wikitext KLD mean | 0.00431 | **0.00485** | 0.00512 | 0.00514 |
+| wikitext top-1 | 97.05% | 96.92% | 97.06% | 96.96% |
+| verify ms/window 32K / 131K / 262K (random prompt) | 9.42 / 9.37 / 13.72 | **8.70 / 8.41 / 11.54** | | |
+| fixtures conv / struct / prose tok/s | | 304 / 728 / 274 | | |
+| prefill 16K / 64K / 128K tok/s | | 20,532 / 15,913 / 10,772 | | |
+
+For reference, k8v4 was 0.00505 wikitext KLD at 616,038 positions and NVFP4 0.00665 at 747,110. kivi5 has the lowest wikitext KLD of any compressed format so far, at 34% more positions than fp8, and its decode window is 16% faster than fp8 at 262K. The pools are about 4% smaller than the 10,248 MiB of the other formats (open buffers and group metadata are counted outside the pool); not yet explained in detail.
