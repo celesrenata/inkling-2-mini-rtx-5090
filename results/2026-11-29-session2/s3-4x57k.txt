@@ -1,0 +1,5 @@
+run 4x57k: 1 cells -> /home/celes/inkling-evidence/session2/2026-11-29/s3-4x57k/4x57k
+  4x96Ki    mix=homog:coding     agents=4   ctx/agent=98304   total positions=393216
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/1] 4x96Ki homog:coding ...
+    ok 8/8 err 0 cancelled 0  ttft p50/p95 10.656712557502033/14.169524721652852  agg 106.83534666544837 tok/s  jain 0.9751734124298345
