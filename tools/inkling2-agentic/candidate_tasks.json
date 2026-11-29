@@ -1,0 +1,597 @@
+{
+  "_comment": "Candidate tasks only. NONE have been run. Commits and licenses verified via git ls-remote and raw LICENSE files at the pinned commit (see README). Validator commands, injected faults, held-out tests and answer keys are proposals and are NOT yet validated; each task needs a baseline run (validators must fail before and pass after a reference solution) before it counts.",
+  "tasks": [
+    {
+      "id": "click-understand-parser",
+      "type": "understand_repo",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pallets/click",
+        "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+        "tag": "8.1.7",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "Without modifying any file, write your answer to ANSWER.md: which function in click/parser.py splits a combined short-option token like -abc, and which exception does click raise for an unknown option?",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "adherence",
+          "name": "answer-keys",
+          "must_change": [
+            "ANSWER.md"
+          ],
+          "file_must_contain": [
+            {
+              "path": "ANSWER.md",
+              "regex": "_match_short_opt"
+            },
+            {
+              "path": "ANSWER.md",
+              "regex": "NoSuchOption"
+            }
+          ]
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "ANSWER.md"
+          ],
+          "max_files": 1
+        },
+        {
+          "kind": "tests",
+          "name": "regression",
+          "cmd": "./.venv/bin/python -m pytest -q tests/test_parser.py"
+        }
+      ],
+      "notes": "Answer key to be confirmed by reading source at the pinned commit before first run."
+    },
+    {
+      "id": "flask-multifile-feature",
+      "type": "multi_file_feature",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pallets/flask",
+        "commit": "c12a5d874c5a014495eb2db8a73f40037bc813ac",
+        "tag": "3.0.3",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "Add a new CLI flag `--json` to `flask routes` that prints routes as a JSON list of {rule, endpoint, methods}. Update docs/cli.rst and add a test in tests/test_cli.py.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests/test_cli.py"
+        },
+        {
+          "kind": "adherence",
+          "must_change": [
+            "src/flask/cli.py",
+            "docs/cli.rst",
+            "tests/test_cli.py"
+          ]
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/flask/*",
+            "docs/*",
+            "tests/*",
+            "CHANGES.rst"
+          ],
+          "max_files": 5
+        }
+      ],
+      "notes": "Hidden validator test for --json output to be authored before run (held out from agent)."
+    },
+    {
+      "id": "requests-failing-test-diagnosis",
+      "type": "failing_test_diagnosis",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/psf/requests",
+        "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+        "tag": "v2.32.3",
+        "license": "Apache-2.0"
+      },
+      "instruction": "tests/test_utils.py::test_should_bypass_proxies is failing after an injected change to requests/utils.py. Find the root cause and fix it in the source, not the test.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests/test_utils.py"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/requests/utils.py",
+            "requests/utils.py"
+          ],
+          "max_files": 1
+        },
+        {
+          "kind": "regression",
+          "cmd": "./.venv/bin/python -m pytest -q tests/test_structures.py tests/test_hooks.py"
+        }
+      ],
+      "notes": "Requires a task-specific injected-mutation patch applied in setup_cmds; patch not yet authored."
+    },
+    {
+      "id": "jinja-bugfix-trim",
+      "type": "bug_fix",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pallets/jinja",
+        "commit": "dd4a8b5466d8790540c181590b14db4d4d889d57",
+        "tag": "3.1.4",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "Bug: `{%- raw %}` blocks mishandle whitespace control in a reproduction script to be supplied in REPRO.py. Fix the lexer so REPRO.py exits 0 without breaking existing tests.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests/test_lexnparse.py"
+        },
+        {
+          "kind": "tests",
+          "name": "repro",
+          "cmd": "./.venv/bin/python REPRO.py"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/jinja2/lexer.py"
+          ],
+          "max_files": 1
+        }
+      ],
+      "notes": "Needs an injected or historically real bug; to be selected from upstream issue history before run."
+    },
+    {
+      "id": "httpx-refactor-rename",
+      "type": "refactor",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/encode/httpx",
+        "commit": "326b9431c761e1ef1e00b9f760d1f654c8db48c6",
+        "tag": "0.27.0",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "Rename the private helper `primitive_value_to_str` in httpx/_utils.py to `_primitive_to_str` and update every use. Behaviour must not change.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests"
+        },
+        {
+          "kind": "adherence",
+          "file_must_not_contain": [
+            {
+              "path": "httpx/_utils.py",
+              "regex": "def primitive_value_to_str"
+            }
+          ]
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "httpx/*",
+            "tests/*"
+          ],
+          "max_files": 8
+        },
+        {
+          "kind": "static",
+          "cmd": "./.venv/bin/python -m compileall -q httpx"
+        }
+      ],
+      "notes": "Symbol name to be verified at the pinned commit before run."
+    },
+    {
+      "id": "rich-api-update",
+      "type": "api_update",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/Textualize/rich",
+        "commit": "7f580bdcf07a3b269a0e786b6a3aa9c804f393cf",
+        "tag": "v13.7.1",
+        "license": "MIT"
+      },
+      "instruction": "Add a `Console.print_json` keyword `sort_keys: bool = False` that is forwarded to the JSON renderer, keeping existing signatures backward compatible. Update the docstring.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests/test_json.py tests/test_console.py"
+        },
+        {
+          "kind": "static",
+          "cmd": "./.venv/bin/python -m compileall -q rich"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "rich/*",
+            "tests/*"
+          ],
+          "max_files": 4
+        }
+      ],
+      "notes": "Held-out test for sort_keys behaviour to be authored."
+    },
+    {
+      "id": "attrs-config-problem",
+      "type": "config_problem",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/python-attrs/attrs",
+        "commit": "9e443b18527dc96b194e92805fa751cbf8434ba9",
+        "tag": "23.2.0",
+        "license": "MIT"
+      },
+      "instruction": "`tox -e docs` style docs build is failing because of a misconfigured option injected into pyproject.toml. Diagnose and fix configuration only; do not edit source.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "build",
+          "cmd": "./.venv/bin/python -c \"import tomllib;tomllib.load(open('pyproject.toml','rb'))\""
+        },
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests/test_make.py"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "pyproject.toml"
+          ],
+          "max_files": 1
+        }
+      ],
+      "notes": "Injected config fault patch to be authored; build validator may need docs extras."
+    },
+    {
+      "id": "pluggy-spec-following",
+      "type": "spec_following",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pytest-dev/pluggy",
+        "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+        "tag": "1.5.0",
+        "license": "MIT"
+      },
+      "instruction": "Implement the behaviour in SPEC.md: `PluginManager.list_name_plugin_pairs()` returns a list of (name, plugin) tuples sorted by name, excluding blocked plugins, with a docstring and a changelog fragment in changelog/.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q testing"
+        },
+        {
+          "kind": "adherence",
+          "must_change": [
+            "src/pluggy/_manager.py"
+          ],
+          "file_must_contain": [
+            {
+              "path": "src/pluggy/_manager.py",
+              "regex": "def list_name_plugin_pairs"
+            }
+          ]
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/pluggy/*",
+            "changelog/*",
+            "testing/*"
+          ],
+          "max_files": 4
+        }
+      ],
+      "notes": "SPEC.md and held-out tests to be authored."
+    },
+    {
+      "id": "itsdangerous-self-correction",
+      "type": "self_correction",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pallets/itsdangerous",
+        "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+        "tag": "2.2.0",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "Add a `Signer.rotate_keys` convenience helper described in SPEC.md. A seeded test the agent can run, tests/test_selfcheck.py, initially fails due to an ambiguity in the spec; the agent must run it, read the failure, and correct its implementation.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/itsdangerous/*",
+            "tests/*"
+          ],
+          "max_files": 3
+        }
+      ],
+      "notes": "Measures retry/self-correction: expect run_cmd->edit->run_cmd pattern in transcript (informational, not scored)."
+    },
+    {
+      "id": "markupsafe-bugfix-escape",
+      "type": "bug_fix",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pallets/markupsafe",
+        "commit": "fbba4acd0312826cec9cfe18371c7df07962cb65",
+        "tag": "2.1.5",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "`Markup.format_map` double-escapes in a case described in REPRO.py. Fix it in the pure-Python path.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests"
+        },
+        {
+          "kind": "tests",
+          "name": "repro",
+          "cmd": "./.venv/bin/python REPRO.py"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/markupsafe/__init__.py"
+          ],
+          "max_files": 1
+        }
+      ],
+      "notes": "Needs a verified real or injected defect; not yet confirmed to exist at this commit."
+    },
+    {
+      "id": "tomli-multifile-feature",
+      "type": "multi_file_feature",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/hukkin/tomli",
+        "commit": "36ef51d6a5a55e0eca077b58695390d041061bd4",
+        "tag": "2.0.1",
+        "license": "MIT"
+      },
+      "instruction": "Add a `parse_float`-style option `parse_int` to tomli.loads/load, threaded through the parser in src/tomli/_parser.py, with tests and a README mention.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests"
+        },
+        {
+          "kind": "adherence",
+          "must_change": [
+            "src/tomli/_parser.py",
+            "README.md"
+          ]
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/tomli/*",
+            "tests/*",
+            "README.md"
+          ],
+          "max_files": 5
+        }
+      ],
+      "notes": "Held-out test for parse_int to be authored."
+    },
+    {
+      "id": "idna-failing-test-diagnosis",
+      "type": "failing_test_diagnosis",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/kjd/idna",
+        "commit": "1d365e17e10d72d0b7876316fc7b9ca0eebdd38d",
+        "tag": "v3.7",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "tests/test_idna.py fails after an injected change somewhere in idna/. Diagnose the root cause from the failure output and fix it in source.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "idna/*"
+          ],
+          "max_files": 2
+        }
+      ],
+      "notes": "Mutation patch to be authored. Note idna ships large generated tables; tests are slow-ish to read."
+    },
+    {
+      "id": "click-api-update",
+      "type": "api_update",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pallets/click",
+        "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+        "tag": "8.1.7",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "Add `deprecated: bool | str` support to `click.Argument` analogous to the existing Option deprecation, emitting a warning in help and at use. Update docs/ and CHANGES.rst.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "tests",
+          "name": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q tests"
+        },
+        {
+          "kind": "adherence",
+          "must_change": [
+            "CHANGES.rst"
+          ]
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "src/click/*",
+            "docs/*",
+            "tests/*",
+            "CHANGES.rst"
+          ],
+          "max_files": 6
+        }
+      ],
+      "notes": "Likely hard; useful upper-difficulty probe. Held-out test to be authored. Confirm Argument lacks deprecated at this commit first."
+    },
+    {
+      "id": "flask-config-problem",
+      "type": "config_problem",
+      "status": "candidate, not yet run",
+      "repo": {
+        "url": "https://github.com/pallets/flask",
+        "commit": "c12a5d874c5a014495eb2db8a73f40037bc813ac",
+        "tag": "3.0.3",
+        "license": "BSD-3-Clause"
+      },
+      "instruction": "The app factory example in examples/tutorial fails to start because of a bad value in its config. Fix configuration only.",
+      "setup_cmds": [
+        "python -m venv .venv",
+        "./.venv/bin/pip install -q -e . pytest"
+      ],
+      "limits": {
+        "max_turns": 40,
+        "cmd_timeout": 300
+      },
+      "validators": [
+        {
+          "kind": "build",
+          "cmd": "./.venv/bin/pip install -q -e examples/tutorial"
+        },
+        {
+          "kind": "tests",
+          "cmd": "./.venv/bin/python -m pytest -q examples/tutorial/tests"
+        },
+        {
+          "kind": "diff_check",
+          "allowed": [
+            "examples/tutorial/*"
+          ],
+          "max_files": 2
+        }
+      ],
+      "notes": "Config fault to be injected; baseline not yet established."
+    }
+  ]
+}
