@@ -22,8 +22,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="comma list, e.g. 32K,64K (default per profile)")
     r.add_argument("--tests", type=_csv, default=None, help="comma list of: " + ",".join(profiles.ALL_TESTS))
     r.add_argument("--out", required=True)
-    r.add_argument("--engine-bin", required=True)
-    r.add_argument("--model", required=True, help="the .basalt pack")
+    r.add_argument("--engine-bin", default=None, help="Basalt binary (not needed with --endpoint)")
+    r.add_argument("--model", default=None, help="the .basalt pack (not needed with --endpoint)")
+    r.add_argument("--endpoint", default=None, help="attach to an already running OpenAI-style server at this base "
+                   "URL instead of starting Basalt (e.g. the deployed Qwen). KLD is unavailable in this mode.")
+    r.add_argument("--tokenize-url", default=None, help="base URL whose POST /tokenize {prompt} returns {count, tokens}; "
+                   "the endpoint's own tokenizer sizes the prompts. Defaults to --endpoint.")
+    r.add_argument("--served-model", default=None, help="'model' field sent with --endpoint requests")
     r.add_argument("--profile", choices=tuple(profiles.PROFILES), default="smoke")
     r.add_argument("--seed", type=int, default=1234)
     r.add_argument("--basalt-root", default=None, help="Basalt tree (default dirname(dirname(--engine-bin)))")

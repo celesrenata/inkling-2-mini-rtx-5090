@@ -55,6 +55,25 @@ class TokenCounter:
         return cls(ST.Tokenizer(tokens, merges, types, pre=pre))
 
     @classmethod
+    def remote(cls, base_url: str) -> "TokenCounter":
+        """Counts with a server's own tokenizer: POST {base_url}/tokenize {"prompt": text} -> {"tokens": [...]}."""
+        import urllib.request
+        base = base_url.rstrip("/")
+
+        class _Remote:
+            def encode(self, text: str) -> list[int]:
+                req = urllib.request.Request(base + "/tokenize", data=json.dumps({"prompt": text}).encode(),
+                                             headers={"Content-Type": "application/json"}, method="POST")
+                try:
+                    with urllib.request.urlopen(req, timeout=300) as r:
+                        return json.loads(r.read().decode("utf-8"))["tokens"]
+                except Exception as e:
+                    raise TokenizerUnavailable(f"remote tokenizer {base}/tokenize failed: {e!r}")
+        c = cls(_Remote(), "remote:" + base)
+        c.remote_url = base
+        return c
+
+    @classmethod
     def create(cls, basalt_root: str | None, model: str | None, allow_approx: bool = True) -> "TokenCounter":
         if basalt_root and model:
             try:

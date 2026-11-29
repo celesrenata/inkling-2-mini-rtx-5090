@@ -11,7 +11,7 @@ import time
 
 from . import profiles, report, runinfo
 from .engine import EngineError, EngineScorer
-from .server import ServerProcess
+from .server import ChatClient, ServerProcess
 from .tests import REGISTRY, kld
 from .tokens import TokenCounter
 
@@ -62,6 +62,8 @@ def resolve(a, overrides: dict | None = None) -> dict:
 
 def make_counter(a):
     """Exact tokenizer when --basalt-root (or the engine's tree) and a real pack exist; otherwise approximate."""
+    if getattr(a, "endpoint", None):
+        return TokenCounter.remote(a.tokenize_url or a.endpoint)
     root = a.basalt_root or (os.path.dirname(os.path.dirname(os.path.abspath(a.engine_bin))))
     if os.path.isdir(root) and os.path.isfile(a.model):
         return TokenCounter.create(root, a.model)
@@ -106,7 +108,8 @@ def plan_text(rs: dict, a, table: dict, est: float, counter) -> str:
 
 
 def _run_info(a, rs, table, counter, argv, no_gpu_query=False) -> dict:
-    info = runinfo.collect(argv=argv, engine_bin=a.engine_bin, model=a.model, kv=a.kv, context=rs["contexts"],
+    ep = getattr(a, "endpoint", None)
+    info = runinfo.collect(argv=argv, engine_bin=a.engine_bin, model=(f"endpoint:{ep}" if ep else a.model), kv=a.kv, context=rs["contexts"],
                            max_context=rs["max_context"], seed=a.seed, engine_args=a.engine_arg,
                            basalt_root=a.basalt_root, python=a.python, profile=rs["profile"], prompt_hashes=table,
                            token_info=counter.info(), gpu=not (a.dry_run or no_gpu_query))
@@ -145,7 +148,8 @@ def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> N
             if rs["budget_seconds"] and time.time() - t0 > rs["budget_seconds"]:
                 raise BudgetExceeded(f"budget of {rs['budget_seconds']:.0f} s used before {case.case_id}")
             tools = case.meta.get("tools") if test == "toolcall" else None
-            r = client.chat(case.messages, seed=a.seed, max_tokens=case.max_tokens, effort=a.effort, tools=tools)
+            r = client.chat(case.messages, seed=a.seed, max_tokens=case.max_tokens, effort=a.effort, tools=tools,
+                            model=getattr(client, "served_model", None))
             if r["capacity_refused"]:
                 report.add_refused(res, test=test, ctx=ctx, item_id=case.case_id, prompt_hash=case.prompt_hash,
                                    note=str(r["error"])[:200])
@@ -170,6 +174,8 @@ def _score_kld(rs, a, counter, res: dict, out: str, t0: float) -> None:
     todo = [c for c in ctxs if (res["kld"].get(str(c)) or {}).get("status") not in ("ok", "capacity_refused")]
     if not todo:
         return
+    if getattr(a, "endpoint", None):
+        raise RunError("test 7 (kld) needs a raw Basalt engine; it is unavailable with --endpoint")
     if getattr(counter, "_tok", None) is None:
         raise RunError("test 7 (kld) needs the exact tokenizer: pass --basalt-root and --model (a real pack) "
                        "with `regex` installed, or leave kld out with --tests")
@@ -241,6 +247,10 @@ def run(a, *, client=None, counter=None, overrides: dict | None = None, argv: li
     try:
         chat_cases = {t: v for t, v in cases.items()}
         if chat_cases and any(c.prompt_hash not in report.done_hashes(res) for v in chat_cases.values() for _, c in v):
+            if client is None and getattr(a, "endpoint", None):
+                client = ChatClient(a.endpoint)
+                client.served_model = a.served_model
+                client.wait_ready(120.0)
             if client is None:
                 server = ServerProcess(py=a.python, engine_bin=a.engine_bin, model=a.model, port=a.port,
                                        max_context=rs["max_context"], kv=a.kv, engine_args=a.engine_arg,
