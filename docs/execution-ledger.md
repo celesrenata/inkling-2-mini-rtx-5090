@@ -10,7 +10,7 @@ Authoritative tracker. Statuses: DONE, RUNNING, READY (can start now), BLOCKED (
 | Host `esnixi` (`ssh celes@192.168.133.3`): `qwen27b.service` inactive (agreed window), GPU lease file `/run/arcane-gpu/5090.lock`, 20.4 GiB VRAM in use by the campaign. | `systemctl is-active`, `nvidia-smi` on 2026-11-28 23:22 PST |
 | Running: `inkling2-quality kld-matrix run` (pid 706296, started 23:00), kivi5 build `/nix/store/70ss1vdl...-basalt-inkling2-kivi-tests-0.5.7`, pairs `fp16:fp8, fp16:kivi5, fp8:kivi5, fp16:fp16b`, depths 32K..256K, seeds 1,2,3, out `~/inkling-evidence/kivi5bb/kld-truth`. At 23:22 depths 32768 and 65536 had finished streams, 131072 in progress. | `ps`, `ls kld-truth` |
 | Queued after it (per the brief, section 11): kivi5 full2, then full3 for fp8, kivi5, k8v4, NVFP4 f6, fp8 rerun, FP8-vs-f16 prompt attention (about 10 h). Not independently confirmed from a driver script yet. | brief only |
-| Deployed Qwen: `qwen27b.service`, python server `frontend/server.py` on 127.0.0.1:8010, `KV_DTYPE=nvfp4`, `SPEC=dflash2`, `MAX_SEQS=4`, `MAX_TOKENS=262144`, `MAX_TOKENS_FIT=1`, `WEIGHTS=gdnfp4`, `Q27_DRAFT_QUANT=fp4`, `STATE_HOST_CACHE=32`, `VISION=host`, served name `qwen3.8-27b-nvfp4`, runs as user `vllm` through `gpu_launch.py` (blocking flock on the lease). Runtime files `qwen27b-runtime-files-0.1.0+date=2026-11-26_8489ecb`. | `systemctl cat qwen27b.service` |
+| Deployed Qwen (WS-A finding: the service runs fork main `8489ecb`, 37/37 store files byte-match the host checkout, not `0594e77c`): `qwen27b.service`, python server `frontend/server.py` on 127.0.0.1:8010, `KV_DTYPE=nvfp4`, `SPEC=dflash2`, `MAX_SEQS=4`, `MAX_TOKENS=262144`, `MAX_TOKENS_FIT=1`, `WEIGHTS=gdnfp4`, `Q27_DRAFT_QUANT=fp4`, `STATE_HOST_CACHE=32`, `VISION=host`, served name `qwen3.8-27b-nvfp4`, runs as user `vllm` through `gpu_launch.py` (blocking flock on the lease). Runtime files `qwen27b-runtime-files-0.1.0+date=2026-11-26_8489ecb`. | `systemctl cat qwen27b.service` |
 | Qwen server API has `/v1/chat/completions` (seed, tools, `max_tokens`, `usage`, `timings`), `/tokenize`, `/metrics`, `/health`; thinking is on by default (`enable_thinking`). The local qwen3-27b-5090 checkout is a different branch (`fcf43ee`, `pr/nixos-flake-celes`) than the deployed `0594e77c`; the deployed revision's code has not been read yet. | `frontend/server.py` |
 | Build constraints: CUDA flake builds only on the host; the Mac (aarch64, no GPU) can run CPU-side harness code, doc work and `selftest` (139 tests pass, 20 skipped). | `inkling2-quality selftest` |
 
@@ -86,16 +86,16 @@ Open question: measuring the deployed Qwen needs it serving. The harness can run
 ### P5 Menagerie agentic evaluation
 | WP | Task | Status | Depends |
 |---|---|---|---|
-| P5-1 | Read Menagerie's workflow, orchestration, tool schema, retry behavior | READY (clone `celesrenata/menagerie`) | none |
-| P5-2 | Harness with disposable worktrees/containers, deterministic validators, repositories chosen for diversity; token/tool/retry/energy accounting | READY (CPU) | P5-1 |
+| P5-1 | Menagerie survey | **DONE** (`docs/ws-c-integration.md` Part 2; static read of clone HEAD 6a022be) | none |
+| P5-2 | Agentic harness | **SKELETON DONE** (`tools/inkling2-agentic`, selftest passes, docker sandbox default, candidate task bundle loads via `--task`). 12+ candidate tasks proposed, none run. | P5-1 |
 | P5-3 | Run Qwen vs Inkling, single and concurrent | BLOCKED | P1, P2, P3 |
 
 ### P6 Integration
 | WP | Task | Status | Depends |
 |---|---|---|---|
-| P6-1 | OmniRoute: read provider/model config, routing, capability and context metadata, cancellation, errors, fallback | READY | none |
+| P6-1 | OmniRoute survey | **DONE** (`docs/ws-c-integration.md` Part 1, 17 gaps with file:line; draft `inkling` provider patch on a local OmniRoute branch `inkling-provider-profile`, 57 targeted tests pass, full suite/lint/typecheck/live not run, not pushed). High gaps: unknown window resolves to 128000, silent `max_tokens` clamp, fallback carries no reason/precision signal. Open decisions for the user: unknown-window rejection, output-clamp signal, fallback contract and header, port. | none |
 | P6-2 | Routing policy and accurate capability advertising; no silent downgrade | BLOCKED | P6-1, P3 admission API |
-| P6-3 | `services.inkling2-rtx`: readiness/health, structured logs, graceful stop, restart policy, lease handling, state dir; apply `docs/nix-flakes-refactored-integration.patch` only to a staged copy of host config, never to production directly | READY (review), apply BLOCKED on a deploy window | none |
+| P6-3 | `services.inkling2-rtx` | **review done, module fixes committed** (c567569: readiness, restart, graceful stop, state dir, start limits). Not built or applied on the host. Apply only to a staged copy of host config in a deploy window. | none |
 | P6-4 | Metrics endpoint and Grafana dashboards | **DONE as design + sidecar** (`tools/inkling2-metrics`, Grafana JSON, Prometheus examples; selftest passes on the Mac). Basalt patches still needed for admission rejections, truncation, tool-call failures, KV fragmentation. Not validated against a live Basalt or GPU. | P3-1 | |
 
 ### P7 Speculative and hardware work
@@ -135,3 +135,4 @@ None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by pa
 | 2026-11-29 | next | P3-1 survey: Basalt at the pin already batches Inkling (up to 64 slots) with prefix cache, parking and Prometheus. Reframed P3 as qualification of our KV patches under multiple sessions. |
 | 2026-11-29 | 14639eb+ | WS-E merged (patch index, metrics sidecar, KV-over-PCIe verdict). P0-1 kivi5 exact KLD pulled: INCONCLUSIVE vs 1.10 target, point estimate 1.024. |
 | 2026-11-29 | next | Amendment A1 applied: soak removed, canary stages, GPU-cost checklist, workload-data work package F. |
+| 2026-11-29 | d1dd17a | WS-C merged (OmniRoute/Menagerie surveys, agentic harness skeleton, Nix module fixes). WS-A planner: deployed Qwen is fork main 8489ecb, not 0594e77c. |
