@@ -7,6 +7,7 @@ let
   cfg = config.services.inkling2-rtx;
   inherit (lib) mkOption mkEnableOption mkIf types;
   loopback = [ "127.0.0.1" "::1" ];
+  healthUrl = "http://${if cfg.host == "::1" then "[::1]" else cfg.host}:${toString cfg.port}/health";
   launcher =
     if cfg.gpuLaunch != null
     # host convention: gpu_launch.py takes the lease from ARCANE_GPU_LOCK, then execs the command
@@ -50,6 +51,11 @@ in
     };
     user = mkOption { type = types.str; default = "vllm"; description = "Existing account to run as."; };
     group = mkOption { type = types.str; default = "vllm"; description = "Existing group to run as."; };
+    readyTimeoutSec = mkOption {
+      type = types.ints.positive;
+      default = 600;
+      description = "Start timeout and /health wait in seconds (covers the lease wait and the model load).";
+    };
     extraArgs = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -65,6 +71,8 @@ in
     systemd.services.inkling2-rtx = {
       description = "Inkling 2 Mini on RTX 5090 (Basalt)";
       wantedBy = [ ];
+      startLimitIntervalSec = 600;
+      startLimitBurst = 5;
       requires = [ "arcane-gpu-lock.service" ];
       after = [ "arcane-gpu-lock.service" "network.target" ];
       environment.ARCANE_GPU_LOCK = cfg.gpuLockFile;
@@ -74,7 +82,20 @@ in
         ExecStart = ''
           ${launcher} ${cfg.package}/bin/inkling2-api --model ${cfg.modelPath} --host ${cfg.host} --port ${toString cfg.port} ${lib.escapeShellArgs cfg.extraArgs}
         '';
-        Restart = "no";
+        # readiness: the unit is active only once Basalt's /health answers (curl fails after readyTimeoutSec)
+        ExecStartPost = "${pkgs.curl}/bin/curl --silent --fail --output /dev/null --retry 1000 --retry-delay 2 --retry-connrefused --retry-max-time ${toString cfg.readyTimeoutSec} ${healthUrl}";
+        TimeoutStartSec = cfg.readyTimeoutSec;
+        # graceful shutdown: SIGTERM first, SIGKILL only after the grace period
+        KillSignal = "SIGTERM";
+        TimeoutStopSec = 60;
+        # restart after a crash only; a clean stop stays stopped. Each restart re-takes the lease.
+        Restart = "on-failure";
+        RestartSec = 10;
+        # logs go to the journal under a fixed identifier
+        SyslogIdentifier = "inkling2-rtx";
+        StateDirectory = "inkling2-rtx";
+        ReadWritePaths = [ (builtins.dirOf cfg.gpuLockFile) ];
+        PrivateTmp = true;
         IPAddressAllow = "localhost";
         IPAddressDeny = "any";
         NoNewPrivileges = true;
