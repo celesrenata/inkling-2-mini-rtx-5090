@@ -31,9 +31,10 @@ _SWAP_CMP = (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.In, ast.NotIn)
 
 
 # ------------------------------------------------------------------ tasks
-def load_tasks(variant: str = "v1") -> list[dict]:
+def load_tasks(variant: str = "v1", task_ids=None) -> list[dict]:
     """Tasks with the original function source (sha256 checked against tasks.json) and the authored test source.
-    variant "v2" adds the tasks of tasks2.json (tests in tests2/); "v1" is the 10 tasks of the `full` profile."""
+    variant "v2" adds the tasks of tasks2.json (tests in tests2/); "v1" is the 10 tasks of the `full` profile.
+    `task_ids` (default None = all) keeps only those ids."""
     spec = [dict(t, tests_dir="tests") for t in json.loads((HERE / "tasks.json").read_text())["tasks"]]
     if variant == "v2":
         spec += [dict(t, tests_dir="tests2") for t in json.loads((HERE / "tasks2.json").read_text())["tasks"]]
@@ -43,6 +44,8 @@ def load_tasks(variant: str = "v1") -> list[dict]:
     files = {f.key: f for f in c.files}
     out = []
     for t in sorted(spec, key=lambda x: x["id"]):
+        if task_ids is not None and t["id"] not in task_ids:
+            continue
         src = c.read(files[f"{t['repo']}/{t['path']}"])
         node = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == t["name"])
         seg = ast.get_source_segment(src, node)
@@ -177,10 +180,12 @@ def _choose(task: dict, seed: int, ctx: int, idx: int, ntasks: int, name: str = 
 
 
 # ------------------------------------------------------------------ builder
-def build(ctx: int, seed: int, n: int, counter, variant: str = "v1") -> list:
+def build(ctx: int, seed: int, n: int, counter, variant: str = "v1", task_ids=None) -> list:
     """v1: the `full` profile's cases. v2: tasks of tasks.json + tasks2.json; every 4th case (index 3, 7, ...) is a
     multi-edit item (two functions from different tasks, both buggy), the others are single edits."""
-    tasks = load_tasks(variant)
+    tasks = load_tasks(variant, task_ids)
+    if not tasks:
+        raise ValueError("no code-edit tasks selected")
     if variant == "v1":
         return [make_case(NAME, ctx, i, counter, lambda b, i=i: _one(tasks, ctx, seed, i, counter, b), MAX_TOKENS)
                 for i in range(n)]

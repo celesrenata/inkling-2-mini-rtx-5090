@@ -9,7 +9,7 @@ import os
 import sys
 import time
 
-from . import profiles, report, runinfo
+from . import profiles, report, runinfo, splits
 from .engine import EngineError, EngineScorer
 from .server import ChatClient, ServerProcess
 from .tests import REGISTRY, kld
@@ -79,6 +79,9 @@ def _chat_cases(rs: dict, a, counter) -> dict:
         if t == "kld":
             continue
         opts = profiles.BUILD_OPTS.get(rs["profile"], {}).get(t)
+        split = getattr(a, "split", None)
+        if t == "codeedit" and split and splits.task_ids(split) is not None:
+            opts = dict(opts or {}, task_ids=splits.task_ids(split, (opts or {}).get("variant", "v2")))
         cap = profiles.MAX_TOKENS_OVERRIDE.get(rs["profile"], {}).get(t)
         out[t] = [(ctx, _capped(c, cap)) for ctx, n in sorted(row.items())
                   for c in build_cases(t, ctx, a.seed, n, counter, opts)]
@@ -120,6 +123,10 @@ def _run_info(a, rs, table, counter, argv, no_gpu_query=False) -> dict:
         info["build_opts"] = profiles.BUILD_OPTS[rs["profile"]]
         info["max_tokens_override"] = profiles.MAX_TOKENS_OVERRIDE.get(rs["profile"], {})
         extra = json.dumps([info["build_opts"], info["max_tokens_override"]], sort_keys=True)
+    split, label = getattr(a, "split", None), getattr(a, "label", None)
+    if split or label:  # recorded (and part of the signature) only when set, so older signatures are unchanged
+        info["split"], info["label"] = split, label
+        extra += json.dumps([split, label])
     info["signature"] = hashlib.sha256(
         (runinfo.signature(info) + json.dumps(info["plan"], sort_keys=True) + extra).encode()).hexdigest()
     return info
@@ -214,10 +221,15 @@ def _score_kld(rs, a, counter, res: dict, out: str, t0: float) -> None:
 def run(a, *, client=None, counter=None, overrides: dict | None = None, argv: list[str] | None = None) -> int:
     """`client` and `counter` are injection points for the selftest; a real run leaves them None."""
     try:
+        split = getattr(a, "split", None)
+        if split:
+            splits.check_seed(split, a.seed)
+            if split == "holdout" and not getattr(a, "label", None):
+                raise RunError("--split holdout needs --label (the holdout runs once per label)")
         rs = resolve(a, overrides)
         counter = counter or make_counter(a)
         cases = _chat_cases(rs, a, counter)
-    except (RunError, KeyError, AssertionError) as e:
+    except (RunError, KeyError, AssertionError, splits.SplitError) as e:
         print(f"run: {e!r}", file=sys.stderr)
         return 2
     table = prompt_hash_table(cases, rs, a, counter)
@@ -240,6 +252,13 @@ def run(a, *, client=None, counter=None, overrides: dict | None = None, argv: li
             return 2
         print(f"resuming: {len(report.done_hashes(res))} prompts already done")
     else:
+        if getattr(a, "split", None) == "holdout":  # before any request; a resumed run is the same registered run
+            try:
+                splits.register_holdout(getattr(a, "holdout_ledger", None) or splits.DEFAULT_LEDGER, a.label,
+                                        info["signature"])
+            except splits.SplitError as e:
+                print(f"run: {e}", file=sys.stderr)
+                return 2
         res = report.new_results(info)
     os.makedirs(a.out, exist_ok=True)
     t0 = time.time()
