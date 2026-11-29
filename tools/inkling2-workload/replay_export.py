@@ -104,7 +104,7 @@ def sanitize(j, key, cpt, t0):
     ts = sm.get("timestamp")
     return {"id": hmac.new(key, str(sm.get("id")).encode(), hashlib.sha256).hexdigest()[:12],
             "ts": ts, "messages": msgs, "tools": tools, "params": params,
-            "recorded": {"input_tokens": tk.get("in"), "output_tokens": tk.get("out"),
+            "recorded": {"input_tokens": tk.get("in"), "output_tokens": tk.get("out"), "cache_read": tk.get("cacheRead"),
                          "duration_ms": sm.get("duration"), "status": sm.get("status")}}
 
 
@@ -113,6 +113,7 @@ def main(argv=None):
     ap.add_argument("--artifact-tar", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--since", default="0000-00-00")
+    ap.add_argument("--until", default="9999-99-99", help="last day folder included (YYYY-MM-DD)")
     ap.add_argument("--model-regex", default="qwen")
     ap.add_argument("--chars-per-token", type=float, default=3.5)
     ap.add_argument("--limit", type=int, default=0)
@@ -123,12 +124,12 @@ def main(argv=None):
     pat = re.compile(a.model_regex, re.I)
     fo = sys.stdin.buffer if a.artifact_tar == "-" else open(a.artifact_tar, "rb")
     recs = []
-    with tarfile.open(fileobj=fo, mode="r|") as tf:
+    with tarfile.open(fileobj=fo, mode="r|*") as tf:
         for m in tf:
             if not m.isfile() or not m.name.endswith(".json"):
                 continue
             day = m.name.lstrip("./").split("/")[0]
-            if day < a.since[:10]:
+            if day < a.since[:10] or day > a.until[:10]:
                 continue
             try:
                 j = json.loads(tf.extractfile(m).read())
