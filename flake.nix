@@ -45,7 +45,7 @@
     in
     {
       # decode-fuse block (nix/fuse.nix): basalt-fuse, basalt-fuse-tests (whole series), basalt-fuse-0201, -0202, -0203 (+ -tests: the series up to that patch); BASALT_INK_FUSE mask 1, 2, 4
-      packages.${system} = (import ./nix/k8v4.nix { inherit lib mk patchPick; }) // (import ./nix/fuse.nix { inherit lib mk patchSet; patchesDir = ./patches-fuse; }) // {
+      packages.${system} = (import ./nix/k8v4.nix { inherit lib mk patchPick; }) // (import ./nix/kivi.nix { inherit lib mk patchPick; }) // (import ./nix/fuse.nix { inherit lib mk patchSet; patchesDir = ./patches-fuse; }) // {
         default = inkling2;
         inherit inkling2 wrappers;
         basalt = basaltPkg;
