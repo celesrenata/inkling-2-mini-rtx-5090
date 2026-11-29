@@ -1,0 +1,34 @@
+From c99712906695a2e6f1c3b9b2ebf9f6c37ef452de Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sun, 29 Nov 2026 12:08:09 -0800
+Subject: [PATCH] inkling2: checkpoints save the whole window rings under
+ nvfp4, k8v4 and kivi
+
+running_state saved each sliding-window ring as kKvHeads x cells x row_bytes(), and row_bytes() is a full visit's row
+(visit_row_bytes(false): 80 B under nvfp4). The rings stay E4M3 (128 B rows) under nvfp4, k8v4, kivi5, kivi5i4 and k5v4,
+so a checkpoint kept only the first part of each ring and a mounted checkpoint read the rest as whatever the session
+had written after it (DC-1: cached-prefix reuse gave other greedy tokens than a cold read under nvfp4, never under fp8 or
+fp16, whose ring and full rows are the same size). running_bytes() already sized the buffers with kv_bytes_of (the ring
+row), so only the two regions change. Upstream is not affected: there row_bytes() is one size for every visit.
+---
+ src/models/inkling2/session.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index c321cbe..b80cfaa 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -1205,8 +1205,8 @@ public:
+             std::vector<core::DeviceRegion>& to = slot_card_[i] ? st.peer_regions : st.regions;
+             if (c.ring) {   // the cells the positions up to pos + kWindowRows sit in: the ring's first ones until it wraps
+                 const size_t cells = (size_t) std::min<int64_t>(c.cap, pos + kWindowRows);
+-                to.push_back({c.k, (size_t) kKvHeads * cells * row_bytes()});
+-                to.push_back({c.v, (size_t) kKvHeads * cells * row_bytes()});
++                to.push_back({c.k, (size_t) kKvHeads * cells * visit_row_bytes(true)});   // a ring row (E4M3 under nvfp4, k8v4 and kivi), not a full visit's row
++                to.push_back({c.v, (size_t) kKvHeads * cells * visit_row_bytes(true)});
+             }
+             to.push_back({c.k_ring, kv_ring});
+             to.push_back({c.v_ring, kv_ring});
+-- 
+2.56.0
+
