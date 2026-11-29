@@ -1,0 +1,187 @@
+{
+ "requests": {
+  "total": 8,
+  "ok": 8,
+  "errors": 0,
+  "cancelled": 0,
+  "cancel_phase": {},
+  "error_kinds": {},
+  "finish_reasons": {
+   "length": 6,
+   "stop": 2
+  }
+ },
+ "ttft_s": {
+  "n": 8,
+  "mean": 9.772763287749513,
+  "p50": 10.656712557502033,
+  "p95": 14.169524721652852,
+  "p99": 14.170992795534548,
+  "max": 14.171359814004973
+ },
+ "queue_s": {
+  "n": 8,
+  "mean": 0.012673056874518807,
+  "p50": 0.011584822997974698,
+  "p95": 0.02232865520381893,
+  "p99": 0.0241334142449341,
+  "max": 0.024584604005212896
+ },
+ "itl_ms": {
+  "n": 3602,
+  "mean": 15.50168447195926,
+  "p50": 0.1307854981860146,
+  "p95": 19.325233999552434,
+  "p99": 21.52242340991502,
+  "max": 7112.983058999816
+ },
+ "tpot_ms": {
+  "n": 8,
+  "mean": 14.935997608327936,
+  "p50": 12.47463522700862,
+  "p95": 27.18203369089903,
+  "p99": 27.334509404325917,
+  "max": 27.372628332682638
+ },
+ "completion_s": {
+  "n": 8,
+  "mean": 16.755355942624192,
+  "p50": 16.52019834499879,
+  "p95": 25.486163673000558,
+  "p99": 27.61552002100114,
+  "max": 28.147859108001285
+ },
+ "tokens": {
+  "prompt": 472316,
+  "cached": 0,
+  "completion": 3654
+ },
+ "wall_s": 34.202163554000435,
+ "aggregate_completion_tok_s": 106.83534666544837,
+ "per_agent": {
+  "0": {
+   "kind": "coding",
+   "requests": 2,
+   "ok": 2,
+   "completion_tokens": 803,
+   "tok_s_over_wall": 23.47804689993296,
+   "decode_tok_s": 68.73936884302479,
+   "prefill_tok_s_by_ttft": 6215.030693516311,
+   "ttft_s_p50": 10.657675262998964
+  },
+  "1": {
+   "kind": "coding",
+   "requests": 2,
+   "ok": 2,
+   "completion_tokens": 1024,
+   "tok_s_over_wall": 29.939626432791222,
+   "decode_tok_s": 81.59944029338311,
+   "prefill_tok_s_by_ttft": 6208.953211223803,
+   "ttft_s_p50": 10.662005653499364
+  },
+  "2": {
+   "kind": "coding",
+   "requests": 2,
+   "ok": 2,
+   "completion_tokens": 803,
+   "tok_s_over_wall": 23.47804689993296,
+   "decode_tok_s": 52.498840474145915,
+   "prefill_tok_s_by_ttft": 10242.632618602129,
+   "ttft_s_p50": 8.891458426500321
+  },
+  "3": {
+   "kind": "coding",
+   "requests": 2,
+   "ok": 2,
+   "completion_tokens": 1024,
+   "tok_s_over_wall": 29.939626432791222,
+   "decode_tok_s": 62.21860584576823,
+   "prefill_tok_s_by_ttft": 10284.869391829794,
+   "ttft_s_p50": 8.8799138079994
+  }
+ },
+ "fairness": {
+  "n_agents": 4,
+  "jain_tok_s_over_wall": 0.9855788848962284,
+  "jain_decode_tok_s": 0.9751734124298345,
+  "jain_prefill_tok_s": 0.9429680440281305,
+  "note": "jain_tok_s_over_wall mixes workload sizes in a heterogeneous mix; jain_decode_tok_s and jain_prefill_tok_s compare service rates and are the fairness figures to read there"
+ },
+ "cell": {
+  "name": "4x96Ki",
+  "agents": 4,
+  "ctx_per_agent": 98304,
+  "total_ctx_positions": 393216,
+  "mix": "homog:coding",
+  "kinds": [
+   "coding",
+   "coding",
+   "coding",
+   "coding"
+  ],
+  "started_unix": 1795991810.8363893
+ },
+ "prompt_size": {
+  "mean_actual_tokens": 59039.5,
+  "mean_estimated_tokens": 59025.125,
+  "max_actual_tokens": 59075,
+  "chars_per_token_used": 2.997002997002997
+ },
+ "server_metrics": {
+  "requests_running_max": null,
+  "requests_waiting_max": null,
+  "draft_tokens_offered": null,
+  "draft_tokens_accepted": null,
+  "draft_acceptance": null,
+  "prefix_cache_hit_tokens": null,
+  "prefix_cache_query_tokens": null,
+  "prefix_cache_hit_rate": null,
+  "server_ttft_mean_s": null,
+  "server_tpot_mean_s": null,
+  "gpu_memory_used_bytes_max": null,
+  "gpu_power_watts_max": null
+ },
+ "gpu": null,
+ "gpu_sampler": "off",
+ "queue_s_source": [
+  "first_event"
+ ],
+ "notes": [
+  "queue_s is submit to the first SSE event; Basalt sends a role chunk before a request has a slot, so against Basalt use --return-progress (queue_s then ends at the first prompt_progress chunk) and read basalt_requests_waiting from the metrics"
+ ],
+ "config": {
+  "name": "4x96Ki",
+  "agents": 4,
+  "ctx": 98304,
+  "mix": "homog:coding",
+  "base": "http://127.0.0.1:18090",
+  "model": "inkling",
+  "turns": 2,
+  "duration": 0.0,
+  "think_ms": 0.0,
+  "stagger_ms": 0.0,
+  "cpt": 2.997002997002997,
+  "seed": 1,
+  "max_tokens": 512,
+  "fill": 0.6,
+  "fill_scale": 1.0,
+  "temperature": 0.0,
+  "canary": false,
+  "cancel_frac": 0.0,
+  "cancel_phase": "mixed",
+  "cancel_prefill_ms": 500,
+  "cancel_decode_chunks": 16,
+  "shared_prefix_chars": 0,
+  "session_header": "x-session-id",
+  "read_timeout": 3600.0,
+  "metrics_interval": 1.0,
+  "scrape_metrics": true,
+  "gpu": "off",
+  "gpu_interval": 2.0,
+  "gpu_index": null,
+  "keep_chunk_ts": true,
+  "extra_body": {},
+  "return_progress": false,
+  "keep_text": false
+ }
+}
