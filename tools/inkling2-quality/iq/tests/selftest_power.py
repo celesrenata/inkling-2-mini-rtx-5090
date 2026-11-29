@@ -346,5 +346,145 @@ class TruncationReportTests(unittest.TestCase):
         self.assertEqual((report.G1_MARGIN_PP, report.G2_MARGIN_PP, report.G3_RECALL_MARGIN_PP, report.G4_MAX_KLD),
                          (5.0, 10.0, 10.0, 0.0100))
         self.assertEqual((report.TRUNC_MARGIN_PP, report.TRUNC_GATE_ENFORCED), (2.0, False))
+class ToolcallV2HashTests(unittest.TestCase):
+    def test_v1_and_v2_prompt_hashes_unchanged(self):
+        """Hashes recorded BEFORE variant v3 was added (approximate counter, seed 1234, 32K, n=2)."""
+        with open(os.path.join(HERE, "fixtures_toolcall_v2_hashes.json")) as f:
+            want = json.load(f)
+        for v in ("v1", "v2"):
+            got = [c.prompt_hash for c in toolcall.build(32 * K, 1234, 2, COUNTER, variant=v)]
+            self.assertEqual(got, want[v], v)
+class ToolcallV3Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = toolcall.build(32 * K, 1234, 12, COUNTER, variant="v3")
+    @staticmethod
+    def _resp(case, **over):
+        args = dict(case.truth["args"], **over)
+        return {"content": None, "finish_reason": "tool_calls", "tool_calls": [{
+            "id": "c", "type": "function", "function": {"name": case.truth["tool"], "arguments": json.dumps(args)}}]}
+    def test_twelve_scenarios_oracle_both_scorers(self):
+        self.assertEqual([c.truth["tool"] for c in self.cases], list(toolcall.SCENARIOS_V3))
+        self.assertGreaterEqual(len(toolcall.SCENARIOS_V3) - len(toolcall.SCENARIOS_V2), 6)
+        for c in self.cases:
+            self.assertLessEqual(abs(c.actual_tokens - 32 * K), 0.02 * 32 * K)
+            self.assertEqual(c.meta["variant"], "v3")
+            for scorer in (None, "strict", "norm"):
+                it = toolcall.score(c, toolcall.oracle(c), scorer=scorer)["items"][0]
+                self.assertEqual(it["score"], 1.0, (c.case_id, scorer))
+                self.assertTrue(it["metrics"]["tool_ok"] and not it["metrics"]["decoy_arg"])
+                self.assertTrue(all(it["metrics"][f"arg_{k}"] for k in c.truth["args"]))
+            self.assertGreaterEqual(len(c.truth["args"]), 2)
+    def test_tools_list_has_twelve_distinct_schemas(self):
+        names = [t["function"]["name"] for t in self.cases[0].meta["tools"]]
+        self.assertEqual(len(set(names)), len(names))
+        self.assertGreaterEqual(len(names), 12)
+        self.assertEqual(set(names), set(toolcall.SCENARIOS_V3))
+        for t in toolcall.TOOLS3[6:]:
+            props = t["function"]["parameters"]["properties"]
+            self.assertGreaterEqual(len(props), 2)
+            self.assertTrue(any("enum" in p or p["type"] in ("boolean", "integer") for p in props.values()))
+        self.assertEqual(toolcall.TOOLS3[:6], toolcall.TOOLS)  # v2's schemas are a prefix
+    def test_decoy_value_scores_zero_and_enum_violation(self):
+        for c in self.cases:
+            k = next(k for k, v in c.truth["decoys"].items() if v)
+            it = toolcall.score(c, self._resp(c, **{k: c.truth["decoys"][k][0]}))["items"][0]
+            self.assertEqual(it["score"], 0.0, c.case_id)
+            self.assertTrue(it["metrics"]["decoy_arg"], c.case_id)
+        dep = next(c for c in self.cases if c.truth["tool"] == "deploy_service")
+        self.assertEqual(toolcall.score(dep, self._resp(dep, environment="qa"))["items"][0]["metrics"]["schema_ok"], False)
+        self.assertEqual(toolcall.score(dep, self._resp(dep, replicas=str(dep.truth["args"]["replicas"])))["items"][0]["score"], 0.0)
+        flag = next(c for c in self.cases if c.truth["tool"] == "set_feature_flag")
+        self.assertEqual(toolcall.score(flag, self._resp(flag, enabled=not flag.truth["args"]["enabled"]))["items"][0]["score"], 0.0)
+    def test_note_nouns_match_the_ask(self):
+        for c in self.cases:
+            text = "\n".join(m["content"] for m in c.messages if m["role"] == "tool")
+            asked = c.meta["asked_project"]
+            notes = [ln for ln in text.splitlines() if ln.startswith("# ") and f"project {asked} " in ln + " "
+                     or ln.startswith("# ") and f"the {asked} " in ln]
+            self.assertGreaterEqual(len(notes), 2, c.case_id)
+        ticket = next(c for c in self.cases if c.truth["tool"] == "create_ticket")
+        text = "\n".join(m["content"] for m in ticket.messages if m["role"] == "tool")
+        self.assertNotIn("incidents for project", text)
+        self.assertIn("tickets for project", text)
+    def test_deterministic_and_v2_scorer_untouched(self):
+        again = toolcall.build(32 * K, 1234, 12, COUNTER, variant="v3")
+        self.assertEqual([c.prompt_hash for c in self.cases], [c.prompt_hash for c in again])
+        v2 = toolcall.build(32 * K, 1234, 1, COUNTER, variant="v2")[0]
+        self.assertNotIn("scorer", toolcall.score(v2, toolcall.oracle(v2))["items"][0]["metrics"])
+        self.assertEqual(toolcall.score(self.cases[0], toolcall.oracle(self.cases[0]))["items"][0]["metrics"]["scorer"], "norm")
+    def test_project_names_vary_beyond_v2(self):
+        self.assertGreaterEqual(len(toolcall.PROJECTS3), 30)
+        self.assertTrue(set(toolcall.PROJECTS) <= set(toolcall.PROJECTS3))
+        self.assertGreaterEqual(len({c.meta["asked_project"] for c in self.cases}), 8)
+    def test_128k_case_within_two_percent(self):
+        c = toolcall.build(128 * K, 1234, 1, COUNTER, variant="v3")[0]
+        self.assertLessEqual(abs(c.actual_tokens - 128 * K), 0.02 * 128 * K)
+        self.assertEqual(toolcall.score(c, toolcall.oracle(c))["items"][0]["score"], 1.0)
+class Full3ProfileTests(unittest.TestCase):
+    def test_full_and_full2_unchanged(self):
+        """Literal values captured from the code BEFORE full3 was added."""
+        full = {"needle": {32768: 6, 65536: 6, 131072: 4, 262144: 3},
+                "crossfile": {32768: 40, 65536: 40, 131072: 40}, "contradiction": {32768: 24, 65536: 24, 131072: 24},
+                "retention": {32768: 16}, "toolcall": {32768: 30, 131072: 30}, "codeedit": {32768: 16, 131072: 8},
+                "kld": {32768: 1, 65536: 1, 131072: 1, 262144: 1}}
+        self.assertEqual(profiles.plan_items("full"), full)
+        self.assertEqual(profiles.plan_items("full2"), dict(full, codeedit={32768: 20, 131072: 10}))
+        self.assertAlmostEqual(profiles.estimate_seconds(profiles.plan_items("full"), "full"), 2076.7849172576834, 6)
+        self.assertAlmostEqual(profiles.estimate_seconds(profiles.plan_items("full2"), "full2"), 2179.9895508274235, 6)
+        self.assertEqual(profiles.BUILD_OPTS["full2"], {"needle": {"needles_per_prompt": 3}, "toolcall": {"variant": "v2"},
+                                                        "codeedit": {"variant": "v2"}})
+        self.assertNotIn("full", profiles.BUILD_OPTS)
+        self.assertEqual(profiles.MAX_TOKENS_OVERRIDE["full2"], {"needle": 12288, "crossfile": 12288})
+        self.assertEqual(profiles.max_context_headroom("full2"), 13312)
+        self.assertEqual(profiles.answer_tokens("full2", "toolcall"), 150)
+    def test_full3_plan(self):
+        plan = profiles.plan_items("full3")
+        full2 = profiles.plan_items("full2")
+        self.assertEqual({t: row for t, row in plan.items() if t != "toolcall"},
+                         {t: row for t, row in full2.items() if t != "toolcall"})
+        self.assertEqual(plan["toolcall"], {32 * K: 125, 128 * K: 20, 256 * K: 5})
+        self.assertEqual(profiles.PROFILES["full3"]["prompts"]["toolcall"], 150)
+        self.assertEqual(profiles.BUILD_OPTS["full3"], dict(profiles.BUILD_OPTS["full2"], toolcall={"variant": "v3"}))
+        self.assertEqual(profiles.MAX_TOKENS_OVERRIDE["full3"], {"needle": 12288, "crossfile": 12288, "toolcall": 12288})
+        est = profiles.estimate_seconds(plan, "full3")
+        self.assertLessEqual(est, 3000)
+        self.assertLessEqual(est, power.TARGET_SECONDS)
+        # calibrated against the measured full2 wall times (mean 2,587 s): about 50 min per format, ESTIMATE
+        self.assertLessEqual(est * profiles.MEASURED_OVER_ESTIMATE, 3100)
+    def test_resolve_and_cli(self):
+        a = e2e.parse(["--kv", "fp8", "--profile", "full3", "--out", tempfile.gettempdir(), "--engine-bin",
+                       "/nonexistent", "--model", "m", "--seed", "7"])
+        rs = runner.resolve(a)
+        self.assertEqual(rs["max_context"], 256 * K + 13312)
+        self.assertEqual(rs["max_context"], 275456)
+        self.assertEqual(rs["contexts"], [32 * K, 64 * K, 128 * K, 256 * K])
+        self.assertEqual(sum(rs["plan"]["toolcall"].values()), 150)
+    def test_dryrun_text_estimate_lines(self):
+        for prof, tc in (("full2", 311), ("full3", None)):
+            plan = profiles.plan_items(prof)
+            sec = sum(n * (c / profiles.PREFILL_TOK_S + profiles.answer_tokens(prof, "toolcall") / profiles.DECODE_TOK_S
+                           + profiles.OVERHEAD_S) for c, n in plan["toolcall"].items())
+            if tc:
+                self.assertEqual(round(sec), tc)
+class ToolcallPowerTests(unittest.TestCase):
+    def test_deterministic_and_monotone_in_n(self):
+        recs = {"needle": [(3, 0, 0, False, False)] * 19, "crossfile": [(1, 0, 0, False, False)] * 120}
+        a = power.toolcall_power_cell(recs, 0.12, 60, 0.0, 300, power.SIM_SEED)
+        b = power.toolcall_power_cell(recs, 0.12, 60, 0.0, 300, power.SIM_SEED)
+        self.assertEqual(a, b)
+        big = power.toolcall_power_cell(recs, 0.12, 250, 0.0, 300, power.SIM_SEED)
+        self.assertGreaterEqual(big["G2_pass"], a["G2_pass"])
+        loss = power.toolcall_power_cell(recs, 0.12, 250, 10.0, 300, power.SIM_SEED)
+        self.assertLess(loss["G2_pass"], 0.3)
+    def test_bound_is_deterministic(self):
+        rows = [(1, 0.0)] * 50 + [(1, -1.0)] * 5 + [(1, 1.0)] * 5
+        self.assertEqual(power.bound(rows), power.bound(rows))
+        self.assertAlmostEqual(power.bound(rows)[0], 0.0)
+    def test_observed_rescored_d(self):
+        d = power.toolcall_d(power.toolcall_observed())
+        self.assertEqual((d["fp8 vs k8v4"]["worse"], d["fp8 vs k8v4"]["better"]), (6, 1))
+        self.assertEqual((d["prefill f16 vs fp8"]["worse"], d["prefill f16 vs fp8"]["better"]), (7, 4))
+        self.assertEqual(d["fp8 vs fp8-rerun"]["d"], 0.0)
 CLASSES = [FixtureTests, PowerTests, NeedleKTests, ToolcallV2Tests, CodeeditV2Tests, Full2ProfileTests,
-           TruncationReportTests]
+           TruncationReportTests, ToolcallV2HashTests, ToolcallV3Tests, Full3ProfileTests, ToolcallPowerTests]

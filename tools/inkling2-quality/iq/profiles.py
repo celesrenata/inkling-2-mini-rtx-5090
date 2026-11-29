@@ -73,6 +73,29 @@ MAX_CONTEXT_HEADROOM_BY_PROFILE = {"full2": 13312}
 # input only; used by estimate_seconds when profile == "full2")
 ANSWER_TOKENS_BY_TEST = {"needle": 3100, "crossfile": 1100, "contradiction": 600, "retention": 430, "toolcall": 150,
                          "codeedit": 1150}
+# ---- profile full3 = full2 with the expanded toolcall (variant v3: twelve tool schemas, 36 project names, 125 items at
+# 32K + 20 at 128K + 5 at 256K = 150 clusters; the counts follow from the calibration written in
+# docs/quality.md, "full3"). `full` and `full2` above are unchanged.
+PROFILES["full3"] = {"contexts": [32 * K, 64 * K, 128 * K, 256 * K], "budget_seconds": None,
+                     "prompts": dict(PROFILES["full2"]["prompts"], toolcall=150)}
+ITEMS["full3"] = dict(ITEMS["full2"], toolcall={32 * K: 125, 128 * K: 20, 256 * K: 5})
+BUILD_OPTS["full3"] = {"needle": {"needles_per_prompt": 3}, "toolcall": {"variant": "v3"},
+                       "codeedit": {"variant": "v2"}}
+MAX_TOKENS_OVERRIDE["full3"] = dict(MAX_TOKENS_OVERRIDE["full2"], toolcall=12288)  # 3 full2 toolcall replies hit 6,144
+MAX_CONTEXT_HEADROOM_BY_PROFILE["full3"] = 13312
+# per-profile overrides of ANSWER_TOKENS_BY_TEST (estimate input only). toolcall: the largest per-format mean over the
+# 60 items of the five full2 runs (k8v4 1,038, f6 1,033; 32K means 601-822, 128K means 576-1,403), rounded up.
+ANSWER_TOKENS_BY_PROFILE = {"full3": {"toolcall": 1050}}
+ESTIMATE_PROFILES = ("full2", "full3")  # profiles whose estimate uses the per-test completion-token table
+# measured wall seconds of the five full2 runs (mean 2,587 s) over the estimate of the full2 plan with the full3
+# toolcall rule (1,050 tokens: 2,299 s): the estimate runs about 12.5% low
+MEASURED_OVER_ESTIMATE = 1.125
+
+
+def answer_tokens(profile: str, test: str) -> int:
+    return ANSWER_TOKENS_BY_PROFILE.get(profile, {}).get(test, ANSWER_TOKENS_BY_TEST[test])
+
+
 RUN_ORDER = ("needle", "crossfile", "contradiction", "retention", "toolcall", "codeedit", "kld")
 SMOKE_KLD_ROWS = 1024
 SMOKE_BUDGET_SECONDS = 900
@@ -102,8 +125,8 @@ def estimate_seconds(plan: dict, profile: str = "smoke") -> float:
         starts += 1
     for t in chat:
         for c, n in plan[t].items():
-            if profile == "full2":
-                total += n * (c / PREFILL_TOK_S + ANSWER_TOKENS_BY_TEST[t] / DECODE_TOK_S + OVERHEAD_S)
+            if profile in ESTIMATE_PROFILES:
+                total += n * (c / PREFILL_TOK_S + answer_tokens(profile, t) / DECODE_TOK_S + OVERHEAD_S)
             else:
                 total += n * request_seconds(c)
     if "kld" in plan:

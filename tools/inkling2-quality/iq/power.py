@@ -3,6 +3,7 @@
     python3 -m iq.power table
     python3 -m iq.power design --out DIR
     python3 -m iq.power dryrun --profile full2      (completed with the full2 profile)
+    python3 -m iq.power toolcall-power              (SIMULATION of the toolcall gates, v2 against v3)
 
 Model: the unit is the prompt (cluster). Observed per-prompt records (items, worse, better, truncated on either
 side) of three comparisons against the same fp8 run are resampled with replacement. The true effect is forced to
@@ -579,6 +580,138 @@ def report_md(data: dict, res: dict, budget: float) -> str:
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- toolcall power (SIMULATION)
+TOOLCALL_DIR = "2026-11-28-quality-toolcall"
+TOOLCALL_PAIRS = (("fp8 vs k8v4", "rescored/fp8", "rescored/k8v4"),
+                  ("fp8 vs nvfp4-f6", "rescored/fp8", "rescored/nvfp4-f6"),
+                  ("prefill f16 vs fp8", "rescored/pre-f16", "rescored/pre-fp8"),
+                  ("fp8 vs fp8-rerun", "rescored/fp8", "rescored/fp8-rerun"))
+TOOLCALL_NS = (60, 100, 150, 200, 250)
+TOOLCALL_LOSSES_PP = (0.0, 5.0, 10.0)
+TOOLCALL_SIMS = 4000
+
+
+def toolcall_observed(root: str = RESULTS) -> dict:
+    """{label: {"tests": {test: [(m, worse, better, trunc_a, trunc_b)]}}} from the RESCORED toolcall comparisons
+    (a = first run, b = second run), one record per prompt (cluster)."""
+    out = {}
+    for label, ra, rb in TOOLCALL_PAIRS:
+        a = report.load_results(os.path.join(root, TOOLCALL_DIR, ra))
+        b = report.load_results(os.path.join(root, TOOLCALL_DIR, rb))
+        pairs, _ = report.paired_items(a, b)
+        by = defaultdict(list)
+        for x, y in pairs:
+            if x["test"] in TESTS:
+                by[(x["test"], x["cluster"])].append((x, y))
+        tests = defaultdict(list)
+        for (t, _cl), ps in sorted(by.items()):
+            d = stats.discordance([(0, x["score"], y["score"]) for x, y in ps])
+            tests[t].append((len(ps), d["worse"], d["better"], any(report.truncated(x) for x, _ in ps),
+                             any(report.truncated(y) for _, y in ps)))
+        out[label] = dict(tests)
+    return out
+
+
+def toolcall_d(obs: dict) -> dict:
+    """Per comparison: n, worse, better and d = (worse + better) / n of the toolcall prompts."""
+    res = {}
+    for label, tests in obs.items():
+        recs = tests["toolcall"]
+        w, b = sum(r[1] for r in recs), sum(r[2] for r in recs)
+        res[label] = {"n": len(recs), "worse": w, "better": b, "d": (w + b) / len(recs)}
+    return res
+
+
+def _toolcall_clusters(n: int, d: float, loss_pp: float, rnd: random.Random) -> list:
+    """n single-item clusters. P(discordant) = d; P(worse) - P(better) = loss_pp / 100 (d is raised to the loss when
+    the loss is larger than d); at loss 0 each discordant event is worse or better with p = 0.5."""
+    loss = loss_pp / 100.0
+    de = max(d, loss)
+    p_worse = 0.5 + loss / (2 * de) if de else 0.5
+    out = []
+    for _ in range(n):
+        if rnd.random() < de:
+            w = rnd.random() < p_worse
+            out.append((1, int(w), int(not w), False, False))
+        else:
+            out.append((1, 0, 0, False, False))
+    return out
+
+
+def toolcall_power_cell(others: dict, d: float, n: int, loss_pp: float, sims: int, seed: int) -> dict:
+    """P(G2 toolcall passes), P(G1 passes), same with the other four tests resampled from `others`
+    ({test: [rec]}, the observed prompts of that comparison with every discordant event sign-flipped at p=0.5)."""
+    rnd = random.Random(seed)
+    g1 = g2 = 0
+    for _ in range(sims):
+        sim = {t: [draw(src[rnd.randrange(len(src))], t, 3, "A", rnd, None) for _ in range(len(src))]
+               for t, src in others.items()}
+        sim["toolcall"] = _toolcall_clusters(n, d, loss_pp, rnd)
+        f = gate_flags(sim)
+        g1 += f["G1"]
+        g2 += f["G2"]["toolcall"]
+    return {"G1_pass": g1 / sims, "G2_pass": g2 / sims}
+
+
+def toolcall_power(obs: dict | None = None, sims: int = TOOLCALL_SIMS, ns=TOOLCALL_NS,
+                   losses=TOOLCALL_LOSSES_PP) -> dict:
+    """{label: {"d": {...}, "cells": {(n, loss_pp): cell}}}; deterministic (SIM_SEED)."""
+    obs = obs or toolcall_observed()
+    dd = toolcall_d(obs)
+    res = {}
+    for li, (label, tests) in enumerate(obs.items()):
+        others = {t: v for t, v in tests.items() if t != "toolcall"}
+        cells = {}
+        for ni, n in enumerate(ns):
+            for ei, loss in enumerate(losses):
+                cells[(n, loss)] = toolcall_power_cell(others, dd[label]["d"], n, loss, sims,
+                                                       SIM_SEED + 100 * li + 10 * ni + ei)
+        res[label] = {"d": dd[label], "cells": cells}
+    return res
+
+
+def toolcall_power_md(res: dict, chosen_n: int, sims: int) -> str:
+    ds = [v["d"]["d"] for v in res.values() if v["d"]["d"] > 0]
+    L = ["# Toolcall power: v2 (60 prompts) against v3 (SIMULATION)", "",
+         "SIMULATION built from the observed results of the RESCORED full2 toolcall comparisons "
+         "(results/2026-11-28-quality-toolcall/rescored, produced by FEAT-002). Nothing here ran on a GPU and no new "
+         "model run was made. Regenerate with `python3 -m iq.power toolcall-power`.", "",
+         "Model: each toolcall item is its own cluster. A discordant pair occurs with probability d (observed "
+         "(worse + better) / 60 of the comparison). At true effect 0 each discordant event is worse or better with "
+         "p = 0.5. At a true loss of L pp, P(worse) - P(better) = L. The other four accuracy tests keep their full2 "
+         f"prompts: the observed prompt records of the same comparison are resampled with replacement (discordant "
+         f"events sign-flipped at p = 0.5, so no true effect). Gates as in iq/report.py (G1 lower bound >= -5 pp over "
+         f"the pooled items, G2 toolcall lower bound >= -10 pp), analytic cluster-robust bound ({sims} simulated "
+         f"datasets per cell, seed {SIM_SEED}). Chosen v3 n = {chosen_n}.", "",
+         "## Observed discordance of the toolcall items (rescored)", "",
+         "| comparison | items | worse | better | d = (worse + better) / n |", "|---|---|---|---|---|"]
+    for label, v in res.items():
+        d = v["d"]
+        L.append(f"| {label} | {d['n']} | {d['worse']} | {d['better']} | {d['d']:.3f} |")
+    L += ["", f"d ranges from {min(ds):.3f} to {max(ds):.3f} over the three real comparisons (the fp8 rerun has d = 0: "
+          "the two runs gave identical replies). The d values come from 6 runs over the SAME 60 prompts, so each is "
+          "itself uncertain: with 60 prompts, 6 to 11 discordant items are a Poisson-sized sample and the true d of "
+          f"v3 (new schemas, {chosen_n} prompts, 256K items) may be higher or lower. Read the power as a range, not a "
+          "point.", ""]
+    ns = sorted({k[0] for v in res.values() for k in v["cells"]})
+    losses = sorted({k[1] for v in res.values() for k in v["cells"]})
+    for loss in losses:
+        title = {0.0: "true effect 0: P(gate passes) (higher is better)",
+                 }.get(loss, f"true toolcall loss {loss:g} pp: P(flagged FAIL) = 1 - P(gate passes)")
+        L += [f"## {title}", "", "| comparison | d | " + " | ".join(f"n={n} G2" for n in ns) + " | "
+              + " | ".join(f"n={n} G1" for n in ns) + " |", "|---|---|" + "---|" * (2 * len(ns))]
+        for label, v in res.items():
+            g2 = [v["cells"][(n, loss)]["G2_pass"] for n in ns]
+            g1 = [v["cells"][(n, loss)]["G1_pass"] for n in ns]
+            f = (lambda x: f"{x:.2f}") if loss == 0.0 else (lambda x: f"{1 - x:.2f}")
+            L.append(f"| {label} | {v['d']['d']:.3f} | " + " | ".join(f(x) for x in g2) + " | "
+                     + " | ".join(f(x) for x in g1) + " |")
+        L.append("")
+    L += ["Columns: G2 = the toolcall gate (lower bound >= -10 pp); G1 = the composite over needle, crossfile, "
+          "contradiction, toolcall and codeedit with the toolcall count given. n=60 is the full2 toolcall."]
+    return "\n".join(L)
+
+
 # ---------------------------------------------------------------- dry run
 def dryrun_text(profile: str, seed: int = 1234) -> str:
     """Resolve and build the plan of `profile` like `run` does (approximate token counter, nothing started), then
@@ -614,19 +747,28 @@ def dryrun_text(profile: str, seed: int = 1234) -> str:
     for t, row in plan.items():
         if t == "kld":
             continue
-        sec = sum(n * (c / profiles.PREFILL_TOK_S + (profiles.ANSWER_TOKENS_BY_TEST[t] if profile == "full2"
+        sec = sum(n * (c / profiles.PREFILL_TOK_S + (profiles.answer_tokens(profile, t) if profile in profiles.ESTIMATE_PROFILES
                                                      else profiles.ANSWER_TOKENS) / profiles.DECODE_TOK_S
                        + profiles.OVERHEAD_S) for c, n in row.items())
         L.append(f"  {t:<14} {sec:7.0f} s")
     L.append(f"  total          {est:7.0f} s = {est / 60:.0f} min (target <= {TARGET_SECONDS:.0f} s: "
              + ("within target)" if est <= TARGET_SECONDS else "ABOVE target)"))
+    if profile in profiles.ANSWER_TOKENS_BY_PROFILE:
+        cal = est * profiles.MEASURED_OVER_ESTIMATE
+        L.append(f"  calibrated     {cal:7.0f} s = {cal / 60:.0f} min (ESTIMATE x {profiles.MEASURED_OVER_ESTIMATE}, the "
+                 "measured/estimated ratio of the five full2 runs: 2,587 s measured mean over 2,299 s estimated with "
+                 f"the same toolcall token rule; per KV format, target about 3,000 s: "
+                 + ("within target)" if cal <= 3000 else f"{100 * (cal / 3000 - 1):.0f}% above the 3,000 s target)"))
     try:
         data = load_records()
     except (OSError, KeyError, ValueError):
         data = None
-    if data and profile == "full2":
+    if data and profile in profiles.ESTIMATE_PROFILES:
         design = {"k": k, "scales": {}, "items": {t: dict(plan[t]) for t in TESTS}}
-        cost = cost_seconds(design, data["tokens"], trunc_rates(data), True)
+        toks = data["tokens"]
+        if profile in profiles.ANSWER_TOKENS_BY_PROFILE:  # toolcall tokens of the old runs belong to v1, not v3
+            toks = {f: dict(v, **profiles.ANSWER_TOKENS_BY_PROFILE[profile]) for f, v in toks.items()}
+        cost = cost_seconds(design, toks, trunc_rates(data), True)
         L += ["", "estimated seconds per KV format from each format's measured mean completion tokens per test "
               "(results/2026-11-27-quality-full, 2026-11-28-quality-q3, 2026-11-28-k8v4), including the worst-case "
               "add-on for replies that now run to the raised cap, retention and kld:"]
@@ -639,7 +781,7 @@ def dryrun_text(profile: str, seed: int = 1234) -> str:
           "CAVEAT: all figures are estimates. Prefill and decode speeds at 64K to 256K are unmeasured; decode was "
           "173 tok/s at 131K in an earlier run, which would raise the time of the long-context items, and a reply "
           "that runs to the 12,288 cap costs about 27 s at 450 tok/s.",
-          "CLI: `inkling2-quality run --profile full2` is accepted (iq/cli.py takes its choices from profiles.PROFILES)."]
+          f"CLI: `inkling2-quality run --profile {profile}` is accepted (iq/cli.py takes its choices from profiles.PROFILES)."]
     return "\n".join(L)
 # ---------------------------------------------------------------- cli
 def main(argv=None) -> int:
@@ -655,6 +797,11 @@ def main(argv=None) -> int:
     d.add_argument("--design-d", type=float, default=DESIGN_D,
                    help="design basis d per item for tests with <= 1 observed discordant item; 0 = Jeffreys floor")
     d.add_argument("--budget", type=float, default=TARGET_SECONDS)
+    t = sub.add_parser("toolcall-power")
+    t.add_argument("--out", default=os.path.join(RESULTS, TOOLCALL_DIR, "toolcall-power.md"))
+    t.add_argument("--sims", type=int, default=TOOLCALL_SIMS)
+    t.add_argument("--n", type=int, default=sum(profiles.ITEMS["full3"]["toolcall"].values()),
+                   help="the chosen v3 toolcall item count (default: the full3 profile)")
     r = sub.add_parser("dryrun")
     r.add_argument("--profile", default="full2")
     a = ap.parse_args(argv)
@@ -663,6 +810,13 @@ def main(argv=None) -> int:
         return 0
     if a.cmd == "dryrun":
         print(dryrun_text(a.profile))
+        return 0
+    if a.cmd == "toolcall-power":
+        ns = tuple(sorted(set(TOOLCALL_NS) | {a.n}))
+        text = toolcall_power_md(toolcall_power(sims=a.sims, ns=ns), a.n, a.sims)
+        with open(a.out, "w") as f:
+            f.write(text + "\n")
+        print(text)
         return 0
     data = load_records()
     res = run_design(data, a.sims, a.reps, a.boot_sims, a.workers, a.budget, log=lambda s: print(s, flush=True),
