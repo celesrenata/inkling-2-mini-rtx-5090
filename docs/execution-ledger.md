@@ -153,3 +153,35 @@ None recorded yet for Phase II. The earlier kivi5 prompt-ring bug is fixed by pa
 | 2026-11-29 | 1274e2f | WS-F merged: production workload characterization. Priorities adjusted (section 6). |
 | 2026-11-29 | 8ef929b | WS-A merged: deployed-revision findings (fork main 8489ecb), equal-semantics protocol, gates T/S/U/A, fixture splits, split-power ESTIMATE, `compare-models`, `run-qwen-baseline.sh` (written, not executed). No Qwen number exists. WS-F evidence answers open item (a): clients send reasoning_effort=high on 71% of parseable bodies. |
 | 2026-11-29 | 4b6c99e+ | kivi5 full2 vs fp8 pulled: FAIL (codeedit width; crossfile 9/2 signal; T proposal upper +2.52). |
+
+## 7. Amendment A2 (Phase II decision resolution, 2026-11-29)
+Supersedes conflicting priorities. Measured facts and decisions are separated from hypotheses.
+
+### 7.1 Decisions (approved by the user)
+| ID | Decision |
+|---|---|
+| D-1 | Context: four distinct values, never conflated: architectural limit, qualified deployment limit, currently available capacity, requested input + reserved output. A profile with no configured/discovered/qualified limit is unavailable for capacity-aware routing and returns an actionable error. No 128000 default. |
+| D-2 | Output: an explicit `max_tokens` is never silently clamped. Route to an eligible alternative, reject with a capacity error, or clamp only when the client permitted it. Clamping reports `X-OmniRoute-Requested-Max-Tokens`, `X-OmniRoute-Effective-Max-Tokens`, `X-OmniRoute-Output-Clamped: true` (reuse an existing equivalent if present) and is recorded in telemetry. |
+| D-3 | Fallback is opt-in per model/profile. Allowed only if the alternative meets context, output reservation and quality/capability policy, nothing has been committed to the client, and no externally visible tool execution happened. Never restart a partial stream on another model; never duplicate tool execution. Headers `X-OmniRoute-Fallback`, `-Requested-Model`, `-Served-Model`, `-Fallback-Reason`. Engine switching on the single GPU goes through the lease and readiness and never kills an engine with outstanding requests. |
+| D-4 | Port: Inkling on `127.0.0.1:18081`, NixOS-configurable. Host check 2026-11-29 00:39 PST (`ss -ltn`): 18081 free; 18080 is held by the running campaign's Basalt server (not by a service), 8010 (Qwen) is down with `qwen27b.service` inactive. Recheck at deploy time. |
+| D-5 | Gates: T 2.0, S 5.0, U 5.0, A 5.0 pp, one-sided 95%, definitions and directions unchanged; G1-G4 unchanged. Reports distinguish demonstrated regression from insufficient evidence. Rare correctness failures (contamination, uncontrolled OOM) are zero-tolerance requirements, not margins. |
+| D-6 | Third corpus: `pallets/click`, BSD-3-Clause, pinned stable release revision, license verified at that revision, notices kept, manifest extended (revision, paths, hashes, provenance), original mutations, deterministic unit-test scoring, dev/qualification/holdout kept separate. |
+| D-7 | Qwen baseline runs against the live service at low priority, no stopping Qwen; isolated, shared-load and production observations are reported separately. Screening comparison first. |
+| D-8 | Prefix reuse is the principal optimization workstream; target >= 85% effective reuse on workload replay (hypothesis, denominators to be matched against Qwen's 62.2%). |
+| D-9 | Targets: one 57K, four 57K, four 119K, four 128K sessions, ten-request burst, prefill beside decode, shared-prefix agent group. |
+| D-10 | Frozen: NVFP4-key research, IQ3_S, historical-KV PCIe streaming, further E2M1 variants, 32-agent work, 1M native-weight context, isolated kernels without a workload bottleneck. |
+| D-11 | Qualification seeds may be pooled under a predeclared plan; cluster-level (not prompt-repeat) independence; target 80% power; holdout not re-evaluated until a candidate passes. |
+
+### 7.2 Measured facts (2026-11-29, host read-only)
+| Fact | Evidence |
+|---|---|
+| `full3` is running now (driver pid 1505806, started about 00:31 PST; engine pid 1517360 `--kv fp8 --max-context 275456`, binary `/nix/store/70ss1vdl...-basalt-inkling2-kivi-tests-0.5.7`). GPU 22,033 MiB, 457 W, 99% util. `qwen27b.service` inactive, lease file `/run/arcane-gpu/5090.lock` present. | `ps`, `nvidia-smi`, `systemctl` over ssh |
+| **Patch 0022 discrepancy resolved.** `docs/kv-kivi.md` and `kv-kivi-run-plan.md` still say 0022 never ran on a GPU; that text is stale. Two parity runs exist. Pre-fix `kivi5/parity-kivi.txt` (22:12): kivi5 and kivi5i4 FAIL at `pos0=127` (ratio 0.242 and 0.235, gate 4e-3), exit 1. Post-fix `kivi5bb/parity-kivi.txt` (22:44): 25/25 prompt-parity cases within gate (pos0=127 ratio 3.99e-4 kivi5, 4.21e-4 kivi5i4), kivi5/kivi5i4/k5v4 all `pass`, exit 0. The campaign engine uses the same store path `70ss1vdl...-0.5.7`. | `~/inkling-evidence/kivi5/parity-kivi.txt`, `~/inkling-evidence/kivi5bb/parity-kivi.txt` |
+| Limits of that evidence (open): the store path is named, but the log does not print which binary ran it; the 0022 patch revision inside that store path was not rebuilt from source to confirm. B0 is therefore "passed on the campaign binary as recorded", and is re-run in the B-series window with the binary path and sha256 logged. Parity is not extended to multi-session isolation (R1 stands). | `kivi5bb/parity-kivi.txt` head |
+
+### 7.3 Next actions (order per directive section 7)
+1. Let `full3` finish (do not touch the queue). Pull results; P0-4 provenance audit.
+2. B0 with logged binary hash, B4 capacity accounting, B1, B2 in one authorized window each; hypothesis and stop condition recorded beforehand.
+3. CPU-side meanwhile: OmniRoute D-1..D-3 changes against the existing provider branch (mock tests), Click corpus and manifest, power simulation, cache-trace derivation from local OmniRoute history, protocol compatibility tests against source and stub.
+4. Restore Qwen, verify readiness, then the live low-priority Qwen baseline.
+| 2026-11-29 | next | Amendment A2 recorded; patch 0022 discrepancy resolved from host artifacts (docs stale, evidence exists, binary identity partly inferred). |
