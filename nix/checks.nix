@@ -28,7 +28,7 @@ let
     && lib.hasInfix "18081" psvc.serviceConfig.ExecStart
     && psvc.environment.BASALT_NVFP4_WRITER == "f6"
     && psvc.environment.BASALT_PROMPT_QUANTUM == "4096"
-    && !(svcPlain.environment ? BASALT_PROMPT_QUANTUM)
+    && svcPlain.environment.BASALT_PROMPT_QUANTUM == "4096"
     && failed prof == [ ];
   svcPlain = on.config.systemd.services.inkling2-rtx;
   svc = on.config.systemd.services.inkling2-rtx;

@@ -1,0 +1,4 @@
+15fa80436d40418adbe194b94c31481549062f9b1a419bf665fa28c390a807a0  /nix/store/lrlfvr9mshaxr01fvi4la8dsv7v6lgbv-basalt-inkling2-kivi-tests-0.5.7/bin/basalt
+BASALT_NVFP4_READER=d1
+BASALT_NVFP4_WRITER=f6
+2026-11-29T15:41:31-08:00

@@ -1,0 +1,9 @@
+2026-11-29T15:41:45-08:00 Q1 quantum 0: {"long_prompt_chars":282191,"long_ttft_s":5.95,"decoders":[{"tokens":196,"max_gap_before_s":0.012,"max_gap_during_prefill_s":5.879},{"tokens":97,"max_gap_before_s":0.015,"max_gap_during_prefill_s":5.879},{"tokens":211,"max_gap_before_s":0.012,"max_gap_during_p
+2026-11-29T15:42:07-08:00 Q1 quantum 2048: {"long_prompt_chars":282191,"long_ttft_s":7.357,"decoders":[{"tokens":196,"max_gap_before_s":0.015,"max_gap_during_prefill_s":0.222},{"tokens":97,"max_gap_before_s":0.013,"max_gap_during_prefill_s":0.161},{"tokens":211,"max_gap_before_s":0.013,"max_gap_during_
+2026-11-29T15:42:28-08:00 Q1 quantum 4096: {"long_prompt_chars":282191,"long_ttft_s":6.808,"decoders":[{"tokens":196,"max_gap_before_s":0.012,"max_gap_during_prefill_s":0.414},{"tokens":97,"max_gap_before_s":0.015,"max_gap_during_prefill_s":0.395},{"tokens":211,"max_gap_before_s":0.012,"max_gap_during_
+2026-11-29T15:42:49-08:00 Q1 quantum 8192: {"long_prompt_chars":282191,"long_ttft_s":6.672,"decoders":[{"tokens":196,"max_gap_before_s":0.011,"max_gap_during_prefill_s":0.807},{"tokens":97,"max_gap_before_s":0.011,"max_gap_during_prefill_s":0.807},{"tokens":211,"max_gap_before_s":0.015,"max_gap_during_
+2026-11-29T15:43:51-08:00 Q2 batch_identity quantum 2048 exit 0: 16 IDENTICAL 0 DIFFERS; interleaved reads: /home/celes/inkling-evidence/session3/2026-11-29/bi-q2048-logs/batch_identity.ref.log:0
+2026-11-29T15:45:34-08:00 Q3 4x128K quantum 0:     ok 8/8 err 0 cancelled 0  ttft p50/p95 27.669311190496956/43.98156245195132  agg 38.248387349041785 tok/s  jain 0.985434075692804
+2026-11-29T15:47:27-08:00 Q3 4x128K quantum 4096:     ok 8/8 err 0 cancelled 0  ttft p50/p95 18.997648452001158/42.624670653054274  agg 37.170349726128194 tok/s  jain 0.9335203211583681
+2026-11-29T15:47:34-08:00 session done
+2026-11-29T15:47:34-08:00 restarting qwen27b
