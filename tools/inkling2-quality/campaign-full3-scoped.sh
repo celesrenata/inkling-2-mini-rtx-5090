@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # full3, scoped to the KV formats under selection (ledger section 8): fp8 reference, NVFP4 f6 lead candidate,
-# fp8 rerun (noise floor), kivi5i4 targeted screen, then the FP8-vs-f16 prompt-attention pair on shipped NVFP4.
+# (no fp8 rerun: full2 showed 0/339 discordant; compares are redone with --floor-cited), kivi5i4 targeted screen, then the FP8-vs-f16 prompt-attention pair on shipped NVFP4.
 # Replaces /tmp/f3.sh and the f3-trim watcher. Resumable: an item whose results.json has complete=true is skipped;
 # an item already running (started by the old driver) is waited for, not restarted. Run as root:
 #   sudo systemd-run --unit=full3-scoped bash <repo>/tools/inkling2-quality/campaign-full3-scoped.sh
@@ -54,10 +54,9 @@ compare_runs() { $PY $IQ compare $Q/$1 $Q/$2 ${3:+--floor $Q/$3} --out $Q/cmp-$2
 say "campaign start (PREFILL=$PREFILL, BUDGET=$BUDGET)"
 item fp8 fp8 $KIVI -
 item nvfp4-f6 nvfp4 $KIVI - BASALT_NVFP4_WRITER=f6
-item fp8-rerun fp8 $KIVI -
 item kivi5i4 kivi5i4 $KIVI crossfile,toolcall,codeedit
-compare_runs fp8 nvfp4-f6 fp8-rerun
-compare_runs fp8 kivi5i4 fp8-rerun
+compare_runs fp8 nvfp4-f6
+compare_runs fp8 kivi5i4
 if [ "$PREFILL" = 1 ]; then
   item pre-f16 nvfp4 $PRE - BASALT_PROMPT_ATTN=f16
   item pre-fp8 nvfp4 $PRE - BASALT_PROMPT_ATTN=fp8
