@@ -84,7 +84,9 @@ class Workspace:
         files = []
         for line in out.splitlines():
             f = line[3:].split(" -> ")[-1].strip().strip('"')
-            if "__pycache__/" not in f and not f.endswith(".pyc"):  # ignore bytecode noise
+            parts = f.split("/")
+            if not ("__pycache__" in parts or f.endswith(".pyc") or parts[0] == ".venv"
+                    or any(x.endswith(".egg-info") for x in parts)):  # bytecode and setup artifacts
                 files.append(f)
         return sorted(set(files))
 
@@ -282,7 +284,9 @@ def main(argv=None):
     ap.add_argument("--model", default="default")
     ap.add_argument("--api-key", default=os.environ.get("OPENAI_API_KEY"))
     ap.add_argument("--workroot", default=os.path.join(tempfile.gettempdir(), "inkling2-agentic"))
-    ap.add_argument("--sandbox", choices=["none", "docker"], default="none")
+    ap.add_argument("--sandbox", choices=["none", "docker"], default="docker",
+                    help="docker (default) isolates run_cmd; none runs model-driven shell on the HOST")
+    ap.add_argument("--task", action="append", default=[], help="with a bundle file, run only this task id (repeatable)")
     ap.add_argument("--out", default="-")
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args(argv)
@@ -291,7 +295,11 @@ def main(argv=None):
     for t in a.tasks:
         with open(t) as f:
             spec = json.load(f)
-        results.append(run_task(spec, client, a.workroot, a.sandbox, a.keep))
+        specs = spec["tasks"] if isinstance(spec, dict) and "tasks" in spec else [spec]
+        for sp in specs:
+            if a.task and sp.get("id") not in a.task:
+                continue
+            results.append(run_task(sp, client, a.workroot, a.sandbox, a.keep))
     doc = json.dumps(dict(summary=summarize(results), results=results), indent=2)
     if a.out == "-":
         print(doc)

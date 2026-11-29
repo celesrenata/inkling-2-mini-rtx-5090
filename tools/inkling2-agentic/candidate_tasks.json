@@ -11,7 +11,7 @@
         "tag": "8.1.7",
         "license": "BSD-3-Clause"
       },
-      "instruction": "Without modifying any file, write your answer to ANSWER.md: which function in click/parser.py splits a combined short-option token like -abc, and which exception does click raise for an unknown option?",
+      "instruction": "Without modifying any file, write your answer to ANSWER.md: which function in src/click/parser.py splits a combined short-option token like -abc, and which exception does click raise for an unknown option?",
       "setup_cmds": [
         "python -m venv .venv",
         "./.venv/bin/pip install -q -e . pytest"

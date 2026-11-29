@@ -10,10 +10,13 @@ no LLM judge anywhere in scoring.
 - `candidate_tasks.json`: 14 candidate tasks from real repos. **None have been run.**
 
 ## Run
+**Warning:** `--sandbox none` lets the model-driven `run_cmd` (and spec `setup_cmds`) execute arbitrary shell on the host with your privileges. The CLI default is `docker`; use `none` only for trusted local tests. Docker runs as root in the container and may leave root-owned files in the worktree (untested).
     python3 tools/inkling2-agentic/selftest.py          # Mac, CPU only, no network
     python3 tools/inkling2-agentic/harness.py task.json --endpoint http://HOST:PORT/v1 --model NAME --out result.json
 
-Add `--sandbox docker` to run every tool and validator command inside
+`task.json` may also be the `candidate_tasks.json` bundle; filter with `--task ID` (repeatable), e.g.
+`harness.py tools/inkling2-agentic/candidate_tasks.json --task click-understand-parser ...`.
+The default `--sandbox docker` runs every tool and validator command inside
 `docker run` (default image `python:3.12-slim`; **untested** here). Default is a
 detached `git worktree` per task, removed afterwards (`--keep` to retain).
 
@@ -25,7 +28,7 @@ bug_fix, refactor, api_update, config_problem, spec_following, self_correction.
 
 Validator kinds:
 - `tests`, `build`, `static`, `regression`: run `cmd`, pass on `expect_exit` (default 0), optional `must_match` regex on output.
-- `diff_check`: unintended-modification check. Every changed or new file (bytecode ignored) must match `allowed` globs, none may match `forbidden`, count <= `max_files`.
+- `diff_check`: unintended-modification check. Every changed or new file (bytecode, `.venv/` and `*.egg-info` ignored) must match `allowed` globs, none may match `forbidden`, count <= `max_files`.
 - `adherence`: `must_change` paths, `file_must_contain` / `file_must_not_contain` regexes.
 
 A task is **validated** only if the agent finished on its own and every validator passed.
