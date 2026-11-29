@@ -228,7 +228,7 @@ kv = args[args.index("--kv") + 1]
 out = args[args.index("--ppl-out") + 1]
 V = int(os.environ["FAKE_V"])
 writer = os.environ.get("BASALT_NVFP4_WRITER", "")
-scale = {"fp16": 0.0, "fp8": 0.02, "nvfp4": {"legacy": 0.10, "f6": 0.07, "f6+r0": 0.06}.get(writer, 0.1), "k8v4": 0.03}[kv]
+scale = {"fp16": 0.0, "fp8": 0.02, "nvfp4": {"legacy": 0.10, "f6": 0.07, "f6+r0": 0.06}.get(writer, 0.1), "k8v4": 0.03, "kivi5": 0.035}[kv]
 sys.stderr.write("basalt inkling2: KV pool: 100 MiB, %s positions across the 1 slot (x a slot when all are full; one slot can reach %s)\\n" % (os.environ["FAKE_POOL"], os.environ["FAKE_POOL"]))
 print("READY", flush=True)
 f = open(out, "ab")
@@ -297,7 +297,7 @@ class EngineAndMatrixTests(unittest.TestCase):
             a = argparse.Namespace(engine_bin=self.fake_bin(d), model="m", gpu="0", engine_arg=[], determinism_streams=1,
                                    estimators=["exact", "coarse", "legacy"], reps=300, out=d)
             idxs = {}
-            for label in ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4"):
+            for label in ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4", "kivi5"):
                 idxs[label] = kldmatrix.run_label(a, d, 200, label, streams)
             self.assertEqual(len(idxs["fp16"]["streams"]), 3)
             self.assertEqual(len(idxs["fp16b"]["streams"]), 1)

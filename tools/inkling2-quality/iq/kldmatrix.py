@@ -13,7 +13,7 @@ from . import engine, kldfull, profiles
 from .tests import kld
 DEFAULT_DEPTHS = "32K,64K,128K,256K,500K"
 DEFAULT_SEEDS = (1, 2, 3)
-ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4")
+ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4", "kivi5")
 FORMATS = {
     "fp16": {"kv": "fp16", "env": {}},
     "fp16b": {"kv": "fp16", "env": {}, "streams": 1, "note": "second fp16 launch: determinism, first seed only"},
@@ -22,17 +22,19 @@ FORMATS = {
     "nvfp4-f6": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6"}},
     "nvfp4-f6r0": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6+r0"}},
     "k8v4": {"kv": "k8v4", "env": {}},
+    "kivi5": {"kv": "kivi5", "env": {}},
 }
 DEFAULT_PAIRS = (("fp16", "fp16b"), ("fp16", "fp8"), ("fp16", "nvfp4-legacy"), ("fp16", "nvfp4-f6"),
-                 ("fp16", "nvfp4-f6r0"), ("fp16", "k8v4"), ("fp8", "nvfp4-legacy"), ("fp8", "nvfp4-f6"),
-                 ("fp8", "nvfp4-f6r0"), ("fp8", "k8v4"))
-CANDIDATES = ("fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4")
+                 ("fp16", "nvfp4-f6r0"), ("fp16", "k8v4"), ("fp16", "kivi5"), ("fp8", "nvfp4-legacy"), ("fp8", "nvfp4-f6"),
+                 ("fp8", "nvfp4-f6r0"), ("fp8", "k8v4"), ("fp8", "kivi5"))
+CANDIDATES = ("fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4", "kivi5")
 TARGET_RATIO = 1.10  # KL(P16 || Pcand) <= 1.10 x KL(P16 || P8), same engine
 MARGIN = 5120  # --max-context = depth + MARGIN, the same for every format at a depth (as the quality harness does)
 # KV pool positions in the 10,248 MiB pool: measured (results/2026-11-28-k8v4/cap1m-*.txt); fp16 is an ESTIMATE
 # (twice fp8's bytes per position, nothing measured). Bytes per position over the 8 full visits: 32/16/13/10 KiB.
 POOL = {"fp8": (524288, "measured"), "k8v4": (616038, "measured"), "nvfp4": (747110, "measured"),
-        "fp16": (262144, "estimate: half of fp8, not measured")}
+        "fp16": (262144, "estimate: half of fp8, not measured"),
+        "kivi5": (728900, "estimate: 747,110 x 10,240/10,496 B per position, not measured; docs/kv-kivi.md")}
 # unmeasured planning figures
 ENGINE_START_S = 180.0  # pack load + pool sizing; not measured
 PREFILL_TOK_S = ((32768, 19000.0), (65536, 17097.0), (131072, 12074.0), (262144, 7500.0), (524288, 4200.0))
@@ -293,7 +295,7 @@ def report(a) -> int:
         lines += [f"## Ratio to fp8 (KL(P16||Pcand) / KL(P16||P8), exact, target <= {TARGET_RATIO:.2f})", "",
                   "| depth | candidate | ratio [95% CI] | upper95 | per-stream ratios | verdict |", "|---|---|---|---:|---|---|"]
         for d in depths + ["all"]:
-            for cand in ("nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4"):
+            for cand in ("nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4", "kivi5"):
                 keyc = [(dd, "fp16", cand) for dd in depths if d == "all" or dd == d]
                 num, den = [], []
                 for k in keyc:

@@ -52,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--basalt-root", default=None)
     m.add_argument("--depths", default="32K,64K,128K,256K,500K", help="comma list; 500K is 512,000 tokens")
     m.add_argument("--seeds", default="1,2,3", help="corpus seeds, one independent stream per seed and depth")
-    m.add_argument("--pairs", default=None, help="REF:TEST,... over fp16,fp16b,fp8,nvfp4-legacy,nvfp4-f6,nvfp4-f6r0,k8v4")
+    m.add_argument("--pairs", default=None, help="REF:TEST,... over fp16,fp16b,fp8,nvfp4-legacy,nvfp4-f6,nvfp4-f6r0,k8v4,kivi5")
     m.add_argument("--estimators", default="exact,coarse,legacy", type=_csv)
     m.add_argument("--determinism-streams", type=int, default=1, help="streams in the second fp16 launch")
     m.add_argument("--gpu", default="0")

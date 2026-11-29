@@ -21,6 +21,7 @@ mkdir -p $OUT
 cd $REPO
 K8=$(nix build .#basalt-k8v4 --no-link --print-out-paths)
 ```
+`kivi5` entry (patches 0016..0019, `kv-kivi.md`): `KIVI=$(nix build .#basalt-kivi --no-link --print-out-paths)` has every format of `$K8` plus `--kv kivi5`. To include the `kivi5` label in the matrix, use `$KIVI` instead of `$K8` for `--engine-bin` and `--basalt-root` in step 4, so that one engine binary scores all eight entries (the matrix needs one binary). `kivi5` has never run on a GPU; if its first launch fails, record the error and continue without it with `--pairs` limited to the other labels. Its pool in `plan` is an **estimate**. Run plan for the kivi5 GPU checks: `kv-kivi-run-plan.md`.
 `basalt-k8v4` = pin `6035661e` + patches 0001..0006, 0010..0015: `--kv fp16|fp8|int8|nvfp4|k8v4`, `BASALT_NVFP4_WRITER`, reader d1 (`kld-ground-truth.md` section 6). The same `$K8/bin/basalt` runs all seven matrix entries. `$K8` also serves as `--basalt-root` (tokenizer sections are read from the pack; `$K8/tools/tokenizer.py` is unverified, see `quality-run-plan.md` step 3).
 ## 2. CPU checks (no lock, no GPU)
 ```
