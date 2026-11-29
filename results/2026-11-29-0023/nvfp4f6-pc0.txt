@@ -1,0 +1,2 @@
+1 slots: 512 tokens in 1.57 s = 325.8 tok/s together, 0 experts in RAM; slot 0 conv IDENTICAL
+BATCH IDENTICAL
