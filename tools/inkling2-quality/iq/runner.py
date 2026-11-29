@@ -63,6 +63,8 @@ def resolve(a, overrides: dict | None = None) -> dict:
 def make_counter(a):
     """Exact tokenizer when --basalt-root (or the engine's tree) and a real pack exist; otherwise approximate."""
     if getattr(a, "endpoint", None):
+        if getattr(a, "dry_run", False):  # a dry run contacts nothing; sizes are approximate
+            return TokenCounter.approximate("dry run: endpoint tokenizer not contacted")
         return TokenCounter.remote(a.tokenize_url or a.endpoint)
     root = a.basalt_root or (os.path.dirname(os.path.dirname(os.path.abspath(a.engine_bin))))
     if os.path.isdir(root) and os.path.isfile(a.model):
