@@ -1,0 +1,84 @@
+From a89078c1d660b16e284fc8c5fd80edf3669bc583 Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sun, 29 Nov 2026 14:45:05 -0800
+Subject: [PATCH] serve: interleave a batch admission's prompt read with the
+ running slots' rounds (BASALT_PROMPT_QUANTUM)
+
+A batch admission read its whole prompt in one prefill_chunk call, and the command loop ran no batch round meanwhile, so
+a long prompt stopped every running slot's decoding for the whole read (measured 2026-11-29: a 282K-char prompt, 6.1 s
+TTFT, every decoder's largest inter-token gap 6.02 s against 0.012 s before it).
+
+BASALT_PROMPT_QUANTUM=<tokens> (unset or 0: off, behaviour unchanged) caps each prefill_chunk call of a batch admission at
+that many tokens and runs one next_batch_window() between pieces while other slots run. The admitting slot becomes
+active only in request_finish, so the rounds never decode it; set_active is restored by every path a round can take
+(pool_park, disk spill). Each piece is a complete prefill_chunk call, with the session's own chunking inside it.
+---
+ src/program/serve/session_engine.cpp | 27 ++++++++++++++++++++++++++-
+ 1 file changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/src/program/serve/session_engine.cpp b/src/program/serve/session_engine.cpp
+index 609ce3d..73ebe23 100644
+--- a/src/program/serve/session_engine.cpp
++++ b/src/program/serve/session_engine.cpp
+@@ -1,4 +1,5 @@
+ // src/program/serve/session_engine.cpp - the shared server over a model's ModelSession: one token per window.
++#include <cstdlib>
+ #include "basalt/core/gpu_mem_info.hpp"
+ #include "session_engine.hpp"
+ 
+@@ -1096,6 +1097,18 @@ Flow SessionRequest::prepare_image() {
+ 
+ // Positions at..to: text through the model's prompt path, or a short part before the last token as decode windows,
+ // pictures as rows, then the checkpoint of a turn or root part.
++// BASALT_PROMPT_QUANTUM=<tokens> (unset or 0: off, the behaviour before): a batch admission reads its prompt in pieces of
++// at most this many tokens and runs one batch round for the running slots between pieces, so a long prompt no longer
++// stops every other slot's decoding for its whole read. Each piece is a complete prefill_chunk call (the session's own
++// chunking applies inside it); the admitting slot is not active yet, so the rounds never touch its session.
++static int64_t prompt_quantum() {
++    static const int64_t q = [] {
++        const char* v = std::getenv("BASALT_PROMPT_QUANTUM");
++        const long long x = v != nullptr ? std::atoll(v) : 0;
++        return (int64_t) (x > 0 ? x : 0);
++    }();
++    return q;
++}
+ Flow SessionRequest::read_to(int64_t to) {
+     if (at == read_from)
+         for (next_block_ = 0; next_block_ < blocks_.size() && blocks_[next_block_].at < at;) ++next_block_;
+@@ -1113,13 +1126,17 @@ Flow SessionRequest::read_to(int64_t to) {
+     }
+     while (at < to) {
+         const bool image = next_block_ < blocks_.size() && blocks_[next_block_].at == at;
++        bool interleave = false;
+         basalt::model::Result r;
+         if (image) {
+             const Block& b = blocks_[next_block_++];
+             r = rt_.session().prefill_embeddings(b.rows.data(), b.n_rows, at, b.grid);
+             at += b.n_rows;
+         } else {
+-            const int64_t end = next_block_ < blocks_.size() ? std::min(to, blocks_[next_block_].at) : to;
++            int64_t end = next_block_ < blocks_.size() ? std::min(to, blocks_[next_block_].at) : to;
++            const int64_t quantum = prompt_quantum();
++            interleave = quantum > 0 && runtime_.admit_slot >= 0 && rt_.batch_running();
++            if (interleave && end - at > quantum) end = at + quantum;
+             basalt::model::PrefillRequest pr;
+             pr.tokens = ids32.data() + at;
+             pr.n_tokens = (int) (end - at);
+@@ -1158,6 +1175,14 @@ Flow SessionRequest::read_to(int64_t to) {
+         if (runtime_.halted()) { cancelled = true; return Flow::quit; }
+         runtime_.pp_reached = std::max(runtime_.pp_reached, at);
+         progress_line("PP", at);
++        if (interleave && at < to && rt_.batch_running()) {   // the running slots' round between two pieces of this read
++            std::fflush(stdout);
++            if (!rt_.next_batch_window()) {
++                std::printf("ERR a batch window failed between pieces of a prompt read\n");
++                return Flow::error;
++            }
++            std::fflush(stdout);
++        }
+     }
+     if (part_checkpoint(to) &&
+         !rt_.checkpoint_at(to, to == root_at ? ConvCheckpoint::kRoot : ConvCheckpoint::kTurnEnd, ids)) {
+-- 
+2.56.0
+
