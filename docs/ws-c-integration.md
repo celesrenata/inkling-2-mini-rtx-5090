@@ -238,7 +238,7 @@ Retry is therefore hidden inside the agent and keyed to settings, not to error c
 # Part 3. Agentic harness (P5-2)
 Code: `tools/inkling2-agentic/` (`harness.py`, `selftest.py`, `candidate_tasks.json`). Usage, accounting rules and task provenance are in `tools/inkling2-agentic/README.md`.
 
-- The harness runs a tool-using agent loop against an OpenAI-style endpoint (`--endpoint`, `--model`), in a detached git worktree per task (docker sandbox option exists, untested).
+- The harness runs a tool-using agent loop against an OpenAI-style endpoint (`--endpoint`, `--model`), in a detached git worktree per task (docker sandbox is the CLI default, untested; `--sandbox none` runs model shell on the host; the candidate bundle loads with `--task ID`).
 - It records invalid tool calls, context growth and token counts. If the endpoint omits `usage`, tokens are 0, not estimated. Energy is null without a hook.
 - `candidate_tasks.json` holds 14 candidate tasks from real repos. **None have been run.** Pins are release tags resolved to SHAs; validator commands, injected faults, held-out tests and answer keys are not verified, and each task needs a baseline (validators fail before, pass after a reference solution).
 - Selftest (stub model on a local HTTP server, throwaway repo): `python3 tools/inkling2-agentic/selftest.py`. Re-run on the merged worktree: 8 PASS lines, `selftest OK`, exit 0. This tests the harness plumbing only. It says nothing about any real model.
