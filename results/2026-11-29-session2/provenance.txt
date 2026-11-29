@@ -1,0 +1,8 @@
+8eb3e3dd30922321c0a511f16528e0fe47245882bd8d0c8c924f5340dfdc96f1  /nix/store/rwh2qgaydq0926df7jhkx92fcha1ywbs-basalt-inkling2-kivi-tests-0.5.7/bin/basalt
+28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99  /home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt
+1e4d399d687642730e131e0922898d0e4aaa20ac3e72ae4287d50c36eaec0fb5  /home/celes/park_exact.py
+e2410eaf993773714bcef2c24e671016aac8394b56d09a5b4e4283ab10e634f1  /home/celes/prefill_stall.py
+3c59d1746e592f80e67a21088cded2342b106022358c35242494b92ff53f8f73  /home/celes/replay.py
+BASALT_NVFP4_READER=d1
+BASALT_NVFP4_WRITER=f6
+2026-11-29T14:35:46-08:00

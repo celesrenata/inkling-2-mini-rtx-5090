@@ -1,0 +1,7 @@
+warm: basalt inkling2: drafter: DSpark, 3 layers reading target visits 5, 23, 41, 0.49 GiB on the GPU (NVFP4 block products, Q8_0 context projections, the screen's copies), 102
+warm: basalt serve: prompt 4007 tokens = 0 reused + 4007 read in 215 ms (18594.2 tok/s), 1 generated in 24 ms (41.4 tok/s), drafts accepted 0 of 0, 0 checkpoints
+warm: basalt serve: prompt 4000 tokens = 0 reused + 4000 read in 224 ms (17878.7 tok/s), 1 generated in 5 ms (210.1 tok/s), drafts accepted 0 of 0, 0 checkpoints
+warm: basalt serve: conversation cache: restored 4006 tokens (checkpoint) in 9.4 ms; parked=1 bytes=297818360
+warm: basalt serve: prompt 4607 tokens = 4006 reused + 601 read in 117 ms (5149.1 tok/s), 1 generated in 9 ms (116.5 tok/s), drafts accepted 0 of 0, 0 checkpoints
+kv=nvfp4 tokens warm 256 cold 256 first differing token: None
+PARK_EXACT IDENTICAL
