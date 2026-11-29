@@ -226,3 +226,10 @@ Comparisons recomputed on the host from raw rows with the repo harness (`--floor
 Measured run wall time and power (5 s samples, `*.gpu.csv`): kivi5i4 screen 32.9 min at mean 518 W (~0.28 kWh, 300 prompts); pre-f16 47.7 min at 517 W; pre-fp8 41.1 min at 517 W (same 429 items: FP8 prompt attention 14% less wall time and energy in this run; one run, not a benchmark).
 Readings: (1) NVFP4 f6 stays the lead candidate. (2) kivi5i4 is at least as good as NVFP4 f6 on every screened family and has 728,056 vs 747,110 positions per slot; it earns the qualification-split expansion. (3) FP8 prompt attention shows no quality cost here; it can be the default for NVFP4 f6 development, subject to tool-call qualification. (4) The crossfile deficit is the shared open risk (P0-5 analysis above).
 | 2026-11-29 | next | full3 final: NVFP4 f6 PASS, kivi5i4 screen all gates pass (validity n 295/300), FP8 prompt attention PASS. |
+
+### B-series on NVFP4 f6 (user: continue with NVFP4 f6, 2026-11-29)
+Driver `tools/inkling2-gpu/b-series-nvfp4f6.sh` (root, lease, provenance with sha256 of engine, parity binary, batch_identity.py and pack; 5 s GPU samples; per-step timeouts; B0 FAIL stops the run). Binary: the kivi-tests 0.5.7 store path full3 qualified f6 on. Env `BASALT_NVFP4_WRITER=f6 BASALT_NVFP4_READER=d1`, f16 prompt attention (as qualified).
+- B0: `inkling2_kv_nvfp4_parity --extended --writer f6`.
+- B4: startup lines at `--batch 1,2,4,8,16` with `--max-context 1048576`; `--batch 4 --spec 1`; `--batch 4 --max-context 163840` (128K + 32K output per slot) for nvfp4 and fp8.
+- B1: `batch_identity.py --slots 1,2,4,8 --tokens 512` on unaligned fixtures cut from `inkling2/prefill.ids` (2,557 / 5,193 / 100 ids), default speculation and `--spec 1`; `--diag-batch-check --batch 4 --max-new 600`.
+Pass rules as `docs/ws-b-concurrency.md` B0/B1/B4. B2 (contamination) follows only if B1 passes. Status: READY, not launched.
