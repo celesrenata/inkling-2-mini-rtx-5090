@@ -91,8 +91,8 @@ in
     };
     promptQuantum = mkOption {
       type = types.ints.unsigned;
-      default = 0;
-      description = "BASALT_PROMPT_QUANTUM (patch 0025): a batch admission reads its prompt in pieces of this many tokens with the running slots' rounds between them. 0 = off.";
+      default = 4096;
+      description = "BASALT_PROMPT_QUANTUM (patch 0025): a batch admission reads its prompt in pieces of this many tokens with the running slots' rounds between them. 0 = off. Default 4096 (2026-11-29: longest decoder gap during a 282K-char prefill 0.41 s vs 5.88 s off; long-prompt TTFT +14%; 4x128K TTFT p50 -31%, aggregate decode -3%; tokens identical).";
     };
     extraArgs = mkOption {
       type = types.listOf types.str;

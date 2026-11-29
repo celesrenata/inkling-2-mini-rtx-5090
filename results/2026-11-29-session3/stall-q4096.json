@@ -1,0 +1,21 @@
+{
+ "long_prompt_chars": 282191,
+ "long_ttft_s": 6.808,
+ "decoders": [
+  {
+   "tokens": 196,
+   "max_gap_before_s": 0.012,
+   "max_gap_during_prefill_s": 0.414
+  },
+  {
+   "tokens": 97,
+   "max_gap_before_s": 0.015,
+   "max_gap_during_prefill_s": 0.395
+  },
+  {
+   "tokens": 211,
+   "max_gap_before_s": 0.012,
+   "max_gap_during_prefill_s": 0.414
+  }
+ ]
+}
