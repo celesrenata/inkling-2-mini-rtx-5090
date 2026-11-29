@@ -1,0 +1,48 @@
+groups:
+  - name: inkling2
+    rules:
+      - alert: InklingSidecarDown
+        expr: inkling2_source_up == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "inkling2-metrics cannot read {{ $labels.source }}"}
+      - alert: InklingQueueBacklog
+        expr: basalt_requests_waiting > 4
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "more than 4 requests waiting for 5 minutes"}
+      - alert: InklingKvNearFull
+        expr: inkling2_kv_used_ratio > 0.9
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "KV slots over 90% full"}
+      - alert: InklingErrorRatio
+        expr: |
+          sum(rate(basalt_requests_finished_total{finished_reason="error"}[15m]))
+            / clamp_min(sum(rate(basalt_requests_finished_total[15m])), 0.001) > 0.05
+        for: 10m
+        labels: {severity: critical}
+        annotations: {summary: "over 5% of requests end in error"}
+      - alert: InklingTTFTHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(basalt_time_to_first_token_seconds_bucket[10m]))) > 30
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "p95 time to first token above 30 s"}
+      - alert: InklingExpertCacheMissHigh
+        expr: 1 - avg(inkling2_expert_lookup_share{tier="vram"}) > 0.5
+        for: 15m
+        labels: {severity: info}
+        annotations: {summary: "over half of expert lookups miss the GPU cache"}
+      - alert: InklingGpuHot
+        expr: basalt_gpu_temperature_celsius > 85
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "GPU {{ $labels.gpu }} above 85 C"}
+      - alert: InklingSpeculativeAcceptanceLow
+        expr: |
+          sum(rate(basalt_draft_tokens_accepted_total[15m]))
+            / clamp_min(sum(rate(basalt_draft_tokens_total[15m])), 1) < 0.3
+          and sum(rate(basalt_draft_tokens_total[15m])) > 0
+        for: 15m
+        labels: {severity: info}
+        annotations: {summary: "speculative acceptance below 30%"}
