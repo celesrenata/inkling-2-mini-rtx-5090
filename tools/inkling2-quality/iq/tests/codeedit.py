@@ -367,7 +367,8 @@ def score_source(case, answer_text: str, timeout: float = TIMEOUT) -> dict:
         return _score_multi(case, answer_text, timeout)
     task = _task_map(case.truth.get("variant", "v1"))[case.truth["task"]]
     mutated = mutate(task["module"], case.truth["kind"], case.truth["site"])
-    m = {"kind": case.truth["kind"], "block": False, "spliced": False, "timed_out": False}
+    m = {"kind": case.truth["kind"], "block": False, "spliced": False, "timed_out": False,
+         "task": case.truth["task"]}
     ok = 0.0
     block = first_python_block(answer_text)
     if block is not None:
@@ -387,7 +388,7 @@ def _score_multi(case, answer_text: str, timeout: float) -> dict:
     tasks = _task_map("v2")
     blocks = _BLOCK.findall(answer_text)
     m = {"kind": "multi", "block": bool(blocks), "spliced": False, "timed_out": False,
-         "edits": len(case.truth["multi"]), "fixed": 0}
+         "edits": len(case.truth["multi"]), "fixed": 0, "task": "+".join(e["task"] for e in case.truth["multi"])}
     spliced = 0
     for e in case.truth["multi"]:
         task = tasks[e["task"]]
