@@ -1,0 +1,976 @@
+From caea5c3047527b6662e6d99160b3e41bcf77c96c Mon Sep 17 00:00:00 2001
+From: Celes Hillyerd <celes@celestium.life>
+Date: Sat, 28 Nov 2026 20:06:54 -0800
+Subject: [PATCH 18/19] inkling2: kivi5 decode and prompt readers, --kv kivi5
+
+attn_kivi_kernel<16/32> (attn_kivi.cu) clones the k8v4 decode reader: sealed 5-bit
+keys decoded by nibble + 5th-bit plane + __hfma2(scale, code, offset), open-group
+keys read as fp16 from the slot's open ring, a chunk with both kinds of rows runs
+QK twice and each row keeps the score of its kind. attn_prompt.cu gets KvKind::Kivi
+(every tile through the near loop; sealed and open key tiles, per-row select).
+--kv kivi5 is accepted by the adapter and sets the model's kivi flag.
+
+Also fixes the prompt path of 0017: a chunk that completes the group of its first
+position and ends two groups later wrote its open rows over ring rows the seal still
+had to read; attn_prepare now writes no ring rows in a prompt chunk and
+kivi_ring_flush copies them after kivi_seal.
+
+Not run on a GPU.
+---
+ CMakeLists.txt                             |   2 +-
+ src/models/inkling2/adapter.cpp            |   6 +-
+ src/models/inkling2/kernels/attn.cu        |   8 +-
+ src/models/inkling2/kernels/attn_kivi.cu   | 433 +++++++++++++++++++++
+ src/models/inkling2/kernels/attn_kivi.hpp  |  13 +
+ src/models/inkling2/kernels/attn_prompt.cu | 177 ++++++++-
+ src/models/inkling2/kernels/kivi_seal.cu   |  16 +
+ src/models/inkling2/kernels/kivi_seal.hpp  |   6 +-
+ src/models/inkling2/model.cpp              |   4 +-
+ src/models/inkling2/model.hpp              |   4 +-
+ src/models/inkling2/prompt.cpp             |  10 +-
+ 11 files changed, 662 insertions(+), 17 deletions(-)
+ create mode 100644 src/models/inkling2/kernels/attn_kivi.cu
+ create mode 100644 src/models/inkling2/kernels/attn_kivi.hpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d39ce4fc..edebcd8e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -265,7 +265,7 @@ set_target_properties(inkling2_experts PROPERTIES CUDA_ARCHITECTURES ${BASALT_CU
+ target_include_directories(inkling2_experts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_link_libraries(inkling2_experts PUBLIC ${_gpu_runtime_target})
+ # NVFP4 KV decode reader generation D (sm_120a: the hardware E2M1 conversion of reader d2 and later)
+-add_library(inkling2_attn_fp4 STATIC src/models/inkling2/kernels/attn_nvfp4_d.cu src/models/inkling2/kernels/attn_k8v4.cu
++add_library(inkling2_attn_fp4 STATIC src/models/inkling2/kernels/attn_nvfp4_d.cu src/models/inkling2/kernels/attn_k8v4.cu src/models/inkling2/kernels/attn_kivi.cu
+   src/models/inkling2/kernels/kivi_seal.cu)
+ set_target_properties(inkling2_attn_fp4 PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
+ target_include_directories(inkling2_attn_fp4 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+diff --git a/src/models/inkling2/adapter.cpp b/src/models/inkling2/adapter.cpp
+index 771fea39..378244d5 100644
+--- a/src/models/inkling2/adapter.cpp
++++ b/src/models/inkling2/adapter.cpp
+@@ -52,7 +52,7 @@ public:
+     const char* model_name() const override { return "Inkling-2-Mini"; }
+     const char* community_quant() const override { return "NVFP4"; }   // NVFP4 experts, Q8_0 dense
+ 
+-    // --kv: attention caches as fp16 (default), fp8, scaled int8, nvfp4 or k8v4 (E4M3 keys, NVFP4 values); --spec, --draft-log: drafter windows
++    // --kv: attention caches as fp16 (default), fp8, scaled int8, nvfp4, k8v4 (E4M3 keys, NVFP4 values) or kivi5 (5-bit per-channel keys over sealed groups of 128, NVFP4 values); --spec, --draft-log: drafter windows
+     bool parse_flag(const std::string& a, model::FlagArgs& args, program::CommonOptions& o, int&) const override {
+         if (a == "--kv") {
+             o.kv = args.next("--kv");
+@@ -62,8 +62,8 @@ public:
+     }
+ 
+     std::optional<int> finish_flags(program::CommonOptions& o) const override {
+-        if (!o.kv.empty() && o.kv != "fp16" && o.kv != "fp8" && o.kv != "int8" && o.kv != "nvfp4" && o.kv != "k8v4") {
+-            basalt::log::error("basalt inkling2", "--kv %s: the attention caches are fp16 (the default), fp8, int8, nvfp4 or k8v4", o.kv.c_str());
++        if (!o.kv.empty() && o.kv != "fp16" && o.kv != "fp8" && o.kv != "int8" && o.kv != "nvfp4" && o.kv != "k8v4" && o.kv != "kivi5") {
++            basalt::log::error("basalt inkling2", "--kv %s: the attention caches are fp16 (the default), fp8, int8, nvfp4, k8v4 or kivi5", o.kv.c_str());
+             return 2;
+         }
+         dspark_finish_flags(o);   // DSPARK HOOK
+diff --git a/src/models/inkling2/kernels/attn.cu b/src/models/inkling2/kernels/attn.cu
+index f7d9dc00..8de0bfa5 100644
+--- a/src/models/inkling2/kernels/attn.cu
++++ b/src/models/inkling2/kernels/attn.cu
+@@ -17,6 +17,7 @@
+ #include "attn_mma.cuh"
+ #include "attn_nvfp4_d.hpp"
+ #include "attn_k8v4.hpp"
++#include "attn_kivi.hpp"
+ #include "kivi_seal.hpp"
+ #include "nvfp4_decode.cuh"
+ #include "prep.cuh"
+@@ -2277,7 +2278,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
+                                     int shard_count = 0) {
+     if (rows <= 0) return true;
+-    if (a.kivi) throw std::invalid_argument("inkling2: the kivi5 decode reader is not implemented yet");
++    if (a.kivi && a.int8) throw std::invalid_argument("inkling2: kivi5 needs the mma decode path (no int8)");
+     cudaStream_t s = (cudaStream_t) stream;
+     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
+     float* part_ml = static_cast<float*>(scratch);
+@@ -2296,6 +2297,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         cudaFuncSetAttribute(attn_mma_kernel<false, 32, 64, true, 3>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * kNvfp4StageBytes);
+         cudaFuncSetAttribute(attn_mma_kernel<false, 16, 64, true, 3>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * kNvfp4StageBytes);
+         k8v4_set_attributes();
++        kivi_set_attributes();
+         set = true;
+     }
+     const bool seg_mode = a.seg.at.n > 0 || a.seg.at_d != nullptr;
+@@ -2323,7 +2325,9 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
+         const bool half_kv = (a.window == 0) && ((int64_t) (nseg * tiles_per_seg) * kKvHeads * act_splits > slots64) &&
+                              max_keys > 4096;
+         const dim3 grid((unsigned) (nseg * tiles_per_seg), kKvHeads, (unsigned) mma_z);
+-        if (a.k8v4) {
++        if (a.kivi) {
++            launch_kivi_d(bm, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        } else if (a.k8v4) {
+             launch_k8v4_d(bm, grid, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+         } else if (bm == 32) {
+             if (half_kv) {
+diff --git a/src/models/inkling2/kernels/attn_kivi.cu b/src/models/inkling2/kernels/attn_kivi.cu
+new file mode 100644
+index 00000000..0833cdb5
+--- /dev/null
++++ b/src/models/inkling2/kernels/attn_kivi.cu
+@@ -0,0 +1,433 @@
++// src/models/inkling2/kernels/attn_kivi.cu - --kv kivi5 decode attention: per-channel 5-bit asymmetric keys of sealed 128-token groups
++// (80 B rows + a 512 B group/head metadata block), fp16 keys of the open group read from the slot's open ring, NVFP4 values (80 B rows).
++//
++// attn_kivi_kernel<BM> is attn_k8v4_kernel with the key side changed. A 64-key chunk starts 64-aligned, so it lies in one group Gc. A
++// query row at position p reads key j sealed iff j / 128 < p / 128 (kv_format.hpp kivi_reads_sealed), so with Gc = chunk / 2 the rows
++// with p / 128 > Gc read the chunk sealed, the rows with p / 128 == Gc read it as fp16 from the ring (slot j & 255), and the rows with
++// p / 128 < Gc see none of it (j > p). A chunk with rows of both kinds runs the QK product twice, once over the dequantised sealed keys
++// and once over the open ones, and each row keeps the score of its kind (a row predicate on the score stores), so every key enters the
++// online softmax once. Sealed dequantisation is __hfma2(scale, code, offset), one rounding, as kv_kivi_ref.hpp kivi_dequant. The value
++// slot, the splits, the quad softmax, the row-sum tree and the PV mma are the k8v4 reader's.
++#include "attn_kivi.hpp"
++#include "attn_mma.cuh"
++#include "nvfp4_decode.cuh"
++#include "basalt/kernels/pdl.hpp"
++#include <cuda_fp16.h>
++#include <cstdint>
++namespace basalt::models::inkling2 {
++namespace {
++namespace bk = basalt::kernels;
++using attn_mma::ldsm_x2;
++using attn_mma::ldsm_x4;
++using attn_mma::mma16816;
++constexpr int kGroup = kHeads / kKvHeads;   // query heads per key/value head, as attn.cu
++constexpr int kWindowSplits = 32;           // attn.cu's kWindowMmaSplits
++constexpr int kChunk = 64;
++constexpr int kKRowBytes = kKiviKRowBytes;       // 80: 64 B of low nibbles, 16 B of 5th-bit planes
++constexpr int kVRowBytes = kKiviVRowBytes;       // 80: 64 B of codes, 8 B of scales, 8 B of padding
++constexpr int kKSlot = kChunk * kKRowBytes;      // sealed keys of a chunk, rows at the cache's own 80 B pitch
++constexpr int kMetaSlot = kKiviMetaGroupBytes;   // the group's 128 channels x half2 {scale, offset} of this head
++constexpr int kVOff = kKSlot + kMetaSlot;        // the V slot follows the K slot and the metadata
++constexpr int kVSlot = kChunk * kVRowBytes;      // values of a chunk, rows at the cache's own 80 B pitch
++constexpr int kStageBytes = kVOff + kVSlot;      // K slot, metadata, V slot
++constexpr int kRingBytes = 2 * kStageBytes;
++static_assert(kKRowBytes == 80 && kVRowBytes == kKvNvfp4RowBytes && kVRowBytes == 80 && kStageBytes == 10752 && kRingBytes == 21504 &&
++              kKSlot % 16 == 0 && kVOff % 16 == 0 && kStageBytes % 16 == 0);
++
++__device__ __forceinline__ void ldsm_x2_t(unsigned& r0, unsigned& r1, const void* p) {
++    asm volatile("ldmatrix.sync.aligned.m8n8.x2.trans.shared.b16 {%0,%1}, [%2];\n" : "=r"(r0), "=r"(r1) : "r"(attn_mma::smem_u32(p)));
++}
++__device__ __forceinline__ void cp16(void* dst, const void* src, bool valid) {
++    asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::
++                 "r"(attn_mma::smem_u32(dst)), "l"(src), "r"(valid ? 16 : 0) : "memory");
++}
++__device__ __forceinline__ void cp_commit() { asm volatile("cp.async.commit_group;" ::: "memory"); }
++__device__ __forceinline__ void cp_wait0() { asm volatile("cp.async.wait_group 0;" ::: "memory"); }
++
++// Score tile: a row is 64 floats. A row's logical key 4i + m + 32h (i < 8, m < 4, h < 2) lives in the 16 floats of member m
++// of the row's quad at j = 16m + i + 8h, so a member reads its scores as 4 contiguous 16 B units 4m .. 4m + 3. A unit u is
++// stored at unit u ^ (row & 7) ^ ((u >> 3) << 1) (bank_model.py: mma C-fragment stores at most 2-way, member reads
++// conflict-free). The probabilities (fp16, 64 per row) alias the row's first 128 B, unit (key >> 3) ^ (row & 7).
++__device__ __forceinline__ int score_unit_off(int row, int u) { return row * 64 + 4 * (u ^ (row & 7) ^ (((u >> 3) & 1) << 1)); }
++__device__ __forceinline__ int score_off(int row, int key) {
++    const int j = 16 * (key & 3) + ((key >> 2) & 7) + 8 * (key >> 5);
++    return score_unit_off(row, j >> 2) + (j & 3);
++}
++__device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 * ((key >> 3) ^ (row & 7)) + (key & 7); }
++
++template <int BM>
++__global__ void __maxnreg__(200)
++attn_kivi_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
++                    float* __restrict__ part_ml, float* __restrict__ part_acc) {
++    constexpr int HD = kHeadDim;
++    constexpr int LD = HD + 8;       // padded fp16 stride of the decoded tile: 272 B
++    constexpr int NT = HD / 32;      // tiles of 8 dims per warp in the PV product
++    constexpr int MT = BM / 16;      // M tiles of 16 query rows
++    constexpr float kLog2e = 1.4426950408889634f;
++    constexpr float kLn2 = 0.6931471805599453f;
++    static_assert(BM == 16 || BM == 32);
++
++    __shared__ __align__(16) __half kvs[kChunk][LD];   // decoded K, then V, of the chunk
++    __shared__ __align__(16) float sc[BM][64];         // scores (fp32), then the probabilities (fp16) in the same rows
++    __shared__ float rm[BM], rl[BM], ra[BM];
++    __shared__ int rpos[BM], rlo[BM];
++    extern __shared__ __align__(16) unsigned char ring[];   // 2 stages of [K slot | V slot]; Q (BM x LD fp16) aliases it at the start
++
++    bk::pdl_wait();
++    bk::pdl_launch_dependents();
++
++    const int tid = threadIdx.x, warp = tid >> 5, lane = tid & 31, g = lane >> 2, c = lane & 3;
++    const int kvh = blockIdx.y, s = blockIdx.z;
++    const bk::WindowSegs& at = seg_table(a.seg);
++    const bool segmented = at.n > 0;
++    const int seg = segmented ? (int) blockIdx.x / tiles_per_seg : 0;
++    const int tile = segmented ? (int) blockIdx.x % tiles_per_seg : (int) blockIdx.x;
++    if (segmented && seg >= at.n) return;
++    const int row0 = segmented ? at.row0[seg] : 0;
++    const int rows = (segmented ? at.row0[seg + 1] : total_rows) - row0;
++    const int M = rows * kGroup, m0 = tile * BM;
++    if (m0 >= M) return;
++    const void* k_ptr = segmented ? a.seg.c[seg].k : a.k_cache;
++    const void* v_ptr = segmented ? a.seg.c[seg].v : a.v_cache;
++    const __half* open_ptr = static_cast<const __half*>(segmented ? a.seg.c[seg].k_open : a.k_open);   // [256][kKvHeads][kHeadDim] fp16
++    const uint8_t* meta_ptr = static_cast<const uint8_t*>(segmented ? a.seg.c[seg].k_meta : a.k_meta);   // byte g * 4096 + head * 512 + c * 4
++
++    if (tid < BM) {
++        const int m = m0 + tid;
++        const int p = m < M ? a.pos[row0 + m / kGroup] : -1;
++        rpos[tid] = p;
++        rlo[tid] = p >= 0 && a.window > 0 ? max(0, p - a.window + 1) : 0;
++        rm[tid] = -INFINITY;
++        rl[tid] = 0.0f;
++    }
++    __syncthreads();
++
++    int p_max = -1, lo_min = INT32_MAX;
++#pragma unroll
++    for (int i = 0; i < BM; ++i) {
++        if (rpos[i] >= 0) {
++            p_max = max(p_max, rpos[i]);
++            lo_min = min(lo_min, rlo[i]);
++        }
++    }
++    if (p_max < 0) return;
++
++    const int n_chunks = (p_max + 1 + kChunk - 1) / kChunk;
++    const int c_min = a.window > 0 ? (lo_min >> 6) : 0;
++    const int rem = a.window > 0 ? (c_min & (kWindowSplits - 1)) : 0;
++    const int first_chunk = c_min + (s >= rem ? s - rem : z - rem + s);
++    if (first_chunk >= n_chunks) return;
++
++    // Q: fp16 of q * (scale * log2e), staged in the ring, then held as mma A fragments
++    const float qscale = a.scale * kLog2e;
++    __half(*qstage)[LD] = reinterpret_cast<__half(*)[LD]>(ring);
++    for (int idx = tid; idx < BM * HD; idx += 128) {
++        const int i = idx / HD, d = idx - i * HD, m = m0 + i;
++        const float v = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + d] * qscale : 0.0f;
++        qstage[i][d] = __float2half_rn(v);
++    }
++    unsigned qa[MT][HD / 16][4];
++    __syncthreads();   // the staged Q is complete
++#pragma unroll
++    for (int t = 0; t < MT; ++t)
++#pragma unroll
++        for (int k = 0; k < HD; k += 16)
++            ldsm_x4(qa[t][k / 16][0], qa[t][k / 16][1], qa[t][k / 16][2], qa[t][k / 16][3],
++                    &qstage[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
++    __syncthreads();   // every thread has its Q fragments, so the ring may be overwritten
++
++    const uint8_t* kbase = static_cast<const uint8_t*>(k_ptr) + (size_t) kvh * kKRowBytes;
++    const uint8_t* vbase = static_cast<const uint8_t*>(v_ptr) + (size_t) kvh * kVRowBytes;
++
++    float acc[MT][NT][4];
++#pragma unroll
++    for (int t = 0; t < MT; ++t)
++#pragma unroll
++        for (int n = 0; n < NT; ++n) acc[t][n][0] = acc[t][n][1] = acc[t][n][2] = acc[t][n][3] = 0.0f;
++
++    // Chunk c0 into ring stage `slot`: sealed keys 5 x 16 B per row (320) and the group's metadata 32 x 16 B, only when a row of the tile
++    // reads the chunk sealed (p_max / 128 > c0 / 128: then all of the chunk's keys are written), values 5 x 16 B per row (320). A value
++    // cell outside [lo_min, p_max] is zero-filled (src-size 0) and decodes to +0. A full visit has no window: key = cell index.
++    const auto issue = [&](int slot, int c0) {
++        unsigned char* stage = ring + (size_t) slot * kStageBytes;
++        if ((p_max >> 7) > (c0 >> 7)) {
++#pragma unroll
++            for (int jj = 0; jj < 3; ++jj) {
++                const int idx = tid + jj * 128;
++                if (idx < kChunk * (kKRowBytes / 16)) {
++                    const int cell = idx / 5, q = idx - cell * 5;
++                    const bool valid = c0 + cell >= lo_min;
++                    const size_t row_off = valid ? (size_t) (c0 + cell) * kKvHeads * kKRowBytes : 0;
++                    cp16(stage + cell * kKRowBytes + q * 16, kbase + row_off + (size_t) q * 16, valid);
++                }
++            }
++            if (tid < kMetaSlot / 16) cp16(stage + kKSlot + tid * 16, meta_ptr + (size_t) (c0 >> 7) * (kKvHeads * kKiviMetaGroupBytes) + (size_t) kvh * kKiviMetaGroupBytes + tid * 16, true);
++        }
++#pragma unroll
++        for (int jj = 0; jj < 3; ++jj) {
++            const int idx = tid + jj * 128;
++            if (idx < kChunk * (kVRowBytes / 16)) {
++                const int cell = idx / 5, q = idx - cell * 5;
++                const int key = c0 + cell;
++                const bool valid = key >= lo_min && key <= p_max;
++                const size_t row_off = valid ? (size_t) key * kKvHeads * kVRowBytes : 0;
++                cp16(stage + kVOff + cell * kVRowBytes + q * 16, vbase + row_off + (size_t) q * 16, valid);
++            }
++        }
++    };
++    // Sealed K of a stage into kvs: lane = q * 8 + cell8 as the V decode, q = 32 channels (16 B of nibbles, 4 B of 5th bits). A channel's
++    // code is nibble | bit << 4; the codes of a pair go to fp16 exactly as 1024 + code - 1024 and dequantise by one __hfma2.
++    const auto decode_k_sealed = [&](int slot) {
++        const unsigned char* base = ring + (size_t) slot * kStageBytes;
++        const uint4* meta4 = reinterpret_cast<const uint4*>(base + kKSlot);
++        const int q = lane >> 3, c8 = lane & 7;
++        const __half2 k1024 = __half2half2(__ushort_as_half(0x6400u));
++#pragma unroll
++        for (int j = 0; j < 2; ++j) {
++            const int cell = 8 * (warp + 4 * j) + c8;
++            const unsigned char* row = base + cell * kKRowBytes;
++            const uint4 nib = *reinterpret_cast<const uint4*>(row + 16 * q);
++            const uint32_t hb = *reinterpret_cast<const uint32_t*>(row + 64 + 4 * q);
++            const uint32_t nw[4] = {nib.x, nib.y, nib.z, nib.w};
++            __half* dst = &kvs[cell][32 * q];
++#pragma unroll
++            for (int blk = 0; blk < 4; ++blk) {   // 8 channels: 4 pairs
++                const uint4 m0 = meta4[8 * q + 2 * blk], m1 = meta4[8 * q + 2 * blk + 1];
++                const uint32_t mw[8] = {m0.x, m0.y, m0.z, m0.w, m1.x, m1.y, m1.z, m1.w};
++                uint32_t o[4];
++#pragma unroll
++                for (int e = 0; e < 4; ++e) {
++                    const uint32_t byte = (nw[blk] >> (8 * e)) & 0xffu, hb2 = (hb >> (8 * blk + 2 * e)) & 3u;
++                    const uint32_t x = 0x64006400u | (byte & 15u) | ((hb2 & 1u) << 4) | (((byte >> 4) & 15u) << 16) | ((hb2 >> 1) << 20);
++                    const __half2 code = __hsub2(*reinterpret_cast<const __half2*>(&x), k1024);
++                    const uint32_t sw = __byte_perm(mw[2 * e], mw[2 * e + 1], 0x5410u), ow = __byte_perm(mw[2 * e], mw[2 * e + 1], 0x7632u);
++                    const __half2 r = __hfma2(*reinterpret_cast<const __half2*>(&sw), code, *reinterpret_cast<const __half2*>(&ow));
++                    o[e] = *reinterpret_cast<const uint32_t*>(&r);
++                }
++                *reinterpret_cast<uint4*>(dst + 8 * blk) = make_uint4(o[0], o[1], o[2], o[3]);
++            }
++        }
++    };
++    // Open K of the chunk into kvs: the fp16 rows of ring slots key & 255 (written by the prepare kernel before this launch), 4 x 16 B each.
++    const auto decode_k_open = [&](int c0) {
++        const int q = lane >> 3, c8 = lane & 7;
++#pragma unroll
++        for (int j = 0; j < 2; ++j) {
++            const int cell = 8 * (warp + 4 * j) + c8;
++            const __half* src = open_ptr + ((size_t) ((c0 + cell) & (kKiviOpenRows - 1)) * kKvHeads + kvh) * kHeadDim + 32 * q;
++            __half* dst = &kvs[cell][32 * q];
++#pragma unroll
++            for (int i = 0; i < 4; ++i) *reinterpret_cast<uint4*>(dst + 8 * i) = *reinterpret_cast<const uint4*>(src + 8 * i);
++        }
++    };
++    // V of a stage into kvs: lane = q * 8 + cell8, so a quarter-warp stores 8 cells at one q.
++    const auto decode_v = [&](int slot) {
++        const unsigned char* base = ring + (size_t) slot * kStageBytes + kVOff;
++        const int q = lane >> 3, c8 = lane & 7;
++#pragma unroll
++        for (int j = 0; j < 2; ++j) {
++            const int cell = 8 * (warp + 4 * j) + c8;
++            const uint4 p = *reinterpret_cast<const uint4*>(base + cell * kVRowBytes + 16 * q);
++            const uint32_t sc2 = *reinterpret_cast<const unsigned short*>(base + cell * kVRowBytes + 64 + 2 * q);
++            unsigned s0_h2, s1_h2;
++            nvfp4_sc2_h2(sc2, s0_h2, s1_h2);
++            __half* dst = &kvs[cell][32 * q];
++            *reinterpret_cast<uint4*>(dst) = decode8_nvfp4_h2_prmt(p.x, s0_h2);
++            *reinterpret_cast<uint4*>(dst + 8) = decode8_nvfp4_h2_prmt(p.y, s0_h2);
++            *reinterpret_cast<uint4*>(dst + 16) = decode8_nvfp4_h2_prmt(p.z, s1_h2);
++            *reinterpret_cast<uint4*>(dst + 24) = decode8_nvfp4_h2_prmt(p.w, s1_h2);
++        }
++    };
++    float* const scf = &sc[0][0];
++    __half* const sch = reinterpret_cast<__half*>(&sc[0][0]);
++    const int qrow = tid >> 2, qm = tid & 3;   // this thread's softmax row (its quad) and member
++
++    issue(0, first_chunk * kChunk);
++    cp_commit();
++    cp_wait0();
++    __syncthreads();
++    int it = 0;
++    for (int chunk = first_chunk; chunk < n_chunks; chunk += z, ++it) {
++        const int c0 = chunk * kChunk;
++        if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
++        cp_commit();
++        // the chunk's group Gc and the kinds of rows of this tile (rpos is -1 for a padded row: -1 < Gc)
++        const int gc = c0 >> 7;
++        bool any_sealed = false, any_open = false;
++#pragma unroll
++        for (int i = 0; i < BM; ++i) {
++            any_sealed |= (rpos[i] >> 7) > gc;
++            any_open |= rpos[i] >= 0 && (rpos[i] >> 7) == gc;
++        }
++        // QK: each warp's two key tiles (the cells a warp decodes are the ones it multiplies); the K fragments of a tile are loaded once
++        // for both M tiles. pass 0 multiplies the sealed keys and stores the rows that read the chunk sealed, pass 1 the open keys and the rest.
++        for (int pass = 0; pass < 2; ++pass) {
++            if (pass == 0 ? !any_sealed : !any_open) continue;
++            if (pass == 0) decode_k_sealed(it & 1);
++            else decode_k_open(c0);
++            __syncthreads();
++#pragma unroll
++            for (int j = 0; j < 2; ++j) {
++                const int nc = warp + 4 * j;
++                unsigned b0[HD / 16], b1[HD / 16];
++#pragma unroll
++                for (int k = 0; k < HD / 16; ++k) ldsm_x2(b0[k], b1[k], &kvs[nc * 8 + (lane & 7)][k * 16 + ((lane >> 3) & 1) * 8]);
++#pragma unroll
++                for (int t = 0; t < MT; ++t) {
++                    float s4[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++#pragma unroll
++                    for (int k = 0; k < HD / 16; ++k)
++                        mma16816(s4, qa[t][k][0], qa[t][k][1], qa[t][k][2], qa[t][k][3], b0[k], b1[k]);
++                    const bool sealed_lo = (rpos[t * 16 + g] >> 7) > gc, sealed_hi = (rpos[t * 16 + g + 8] >> 7) > gc;
++                    if (sealed_lo == (pass == 0)) {
++                        scf[score_off(t * 16 + g, nc * 8 + 2 * c)] = s4[0];
++                        scf[score_off(t * 16 + g, nc * 8 + 2 * c + 1)] = s4[1];
++                    }
++                    if (sealed_hi == (pass == 0)) {
++                        scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c)] = s4[2];
++                        scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c + 1)] = s4[3];
++                    }
++                }
++            }
++            __syncthreads();   // the pass's scores are stored and its kvs fragments consumed before kvs is rewritten
++        }
++
++        decode_v(it & 1);
++
++        // softmax: row qrow, member qm holds the keys 4i + qm + 32h (i < 8, h < 2) of the 64
++        if (qrow < BM) {
++            const int p = rpos[qrow], lo = rlo[qrow];
++            const bool maybe_rel = p >= 0 && (p - c0) < (kExtent + kChunk);
++            float sv[16];
++#pragma unroll
++            for (int kp = 0; kp < 4; ++kp) {
++                const float4 v4 = *reinterpret_cast<const float4*>(scf + score_unit_off(qrow, 4 * qm + kp));
++                sv[4 * kp] = v4.x, sv[4 * kp + 1] = v4.y, sv[4 * kp + 2] = v4.z, sv[4 * kp + 3] = v4.w;
++            }
++            float rv[kRel];
++            const float* tab = a.rel_table;
++            if (maybe_rel) {
++                const int m = m0 + qrow;
++                const float* rptr = a.r + ((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * kRel;
++#pragma unroll
++                for (int ri = 0; ri < kRel; ++ri) rv[ri] = __fmul_rn(__ldg(rptr + ri), kLog2e);
++            }
++            float val[16], mx = -INFINITY;
++#pragma unroll
++            for (int x = 0; x < 16; ++x) {   // x = i + 8h
++                const int key = c0 + 4 * (x & 7) + qm + 32 * (x >> 3);
++                float v = -INFINITY;
++                if (p >= 0 && key >= lo && key <= p) {
++                    v = sv[x];
++                    if (maybe_rel) {
++                        const int dist = p - key;
++                        if (dist < kExtent) {
++                            float b = 0.0f;
++#pragma unroll
++                            for (int ri = 0; ri < kRel; ++ri) b = fmaf(rv[ri], __ldg(tab + ri * kExtent + dist), b);
++                            v += b;
++                        }
++                    }
++                }
++                val[x] = v;
++                mx = fmaxf(mx, v);
++            }
++            mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 2));
++            mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 1));
++            const float mold = rm[qrow], mnew = fmaxf(mold, mx);
++            __half ph[16];
++            float leaf[8];
++#pragma unroll
++            for (int i = 0; i < 8; ++i) {
++                const float pr0 = val[i] == -INFINITY ? 0.0f : exp2f(val[i] - mnew);
++                const float pr1 = val[8 + i] == -INFINITY ? 0.0f : exp2f(val[8 + i] - mnew);
++                ph[i] = __float2half_rn(pr0);
++                ph[8 + i] = __float2half_rn(pr1);
++                float l = 0.0f;
++                l += pr0;
++                l += pr1;
++                leaf[i] = l;
++            }
++            __syncwarp();   // every member has read its scores: P overwrites the row's first half
++#pragma unroll
++            for (int x = 0; x < 16; ++x) sch[p_off(qrow, 4 * (x & 7) + qm + 32 * (x >> 3))] = ph[x];
++            // the row sum of attn_mma_kernel: lane (key mod 32 = 4i + qm), levels xor 16, 8, 4 inside the thread, xor 2, 1 across the quad
++            const float t0 = leaf[0] + leaf[4], t1 = leaf[1] + leaf[5], t2 = leaf[2] + leaf[6], t3 = leaf[3] + leaf[7];
++            float l = (t0 + t2) + (t1 + t3);
++            l += __shfl_xor_sync(0xffffffffu, l, 2);
++            l += __shfl_xor_sync(0xffffffffu, l, 1);
++            if (qm == 0) {
++                const float alpha = mx == -INFINITY ? 1.0f : (mold == -INFINITY ? 0.0f : exp2f(mold - mnew));
++                ra[qrow] = alpha;
++                if (mx > -INFINITY) {
++                    rl[qrow] = fmaf(rl[qrow], alpha, l);
++                    rm[qrow] = mnew;
++                }
++            }
++        }
++        __syncthreads();
++
++#pragma unroll
++        for (int t = 0; t < MT; ++t) {
++            const float ag = ra[t * 16 + g], ag8 = ra[t * 16 + g + 8];
++#pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                acc[t][n][0] *= ag;
++                acc[t][n][1] *= ag;
++                acc[t][n][2] *= ag8;
++                acc[t][n][3] *= ag8;
++            }
++        }
++#pragma unroll
++        for (int kk = 0; kk < kChunk; kk += 16) {
++            unsigned b0[NT], b1[NT];
++#pragma unroll
++            for (int n = 0; n < NT; ++n) ldsm_x2_t(b0[n], b1[n], &kvs[kk + (lane & 15)][warp * (HD / 4) + n * 8]);
++#pragma unroll
++            for (int t = 0; t < MT; ++t) {
++                unsigned a0, a1, a2, a3;
++                ldsm_x4(a0, a1, a2, a3, sch + p_off(t * 16 + (lane & 15), kk + (lane >> 4) * 8));
++#pragma unroll
++                for (int n = 0; n < NT; ++n) mma16816(acc[t][n], a0, a1, a2, a3, b0[n], b1[n]);
++            }
++        }
++        cp_wait0();   // chunk it + 1 has landed for this thread; the barrier publishes it
++        __syncthreads();
++    }
++    cp_wait0();
++
++#pragma unroll
++    for (int t = 0; t < MT; ++t) {
++#pragma unroll
++        for (int hr = 0; hr < 2; ++hr) {
++            const int i = t * 16 + g + 8 * hr, m = m0 + i;
++            if (m >= M) continue;
++            const int r = row0 + m / kGroup, h = m % kGroup;
++            const size_t slot = ((size_t) r * kHeads + (size_t) kvh * kGroup + h) * z_stride + s;
++            if (warp == 0 && c == 0) {
++                part_ml[slot * 2] = rm[i] == -INFINITY ? -INFINITY : rm[i] * kLn2;
++                part_ml[slot * 2 + 1] = rl[i];
++            }
++#pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                const int d = warp * (HD / 4) + n * 8 + 2 * c;
++                const float v0 = rm[i] == -INFINITY ? 0.0f : acc[t][n][2 * hr] + 0.0f;
++                const float v1 = rm[i] == -INFINITY ? 0.0f : acc[t][n][2 * hr + 1] + 0.0f;
++                part_acc[slot * HD + d] = v0;
++                part_acc[slot * HD + d + 1] = v1;
++            }
++        }
++    }
++}
++}  // namespace
++
++void kivi_set_attributes() {
++    cudaFuncSetAttribute(attn_kivi_kernel<32>, cudaFuncAttributeMaxDynamicSharedMemorySize, kRingBytes);
++    cudaFuncSetAttribute(attn_kivi_kernel<16>, cudaFuncAttributeMaxDynamicSharedMemorySize, kRingBytes);
++}
++void launch_kivi_d(int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
++                   float* part_ml, float* part_acc) {
++    if (m_rows > 16) bk::launch_pdl(attn_kivi_kernel<32>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    else bk::launch_pdl(attn_kivi_kernel<16>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn_kivi.hpp b/src/models/inkling2/kernels/attn_kivi.hpp
+new file mode 100644
+index 00000000..a1189bfe
+--- /dev/null
++++ b/src/models/inkling2/kernels/attn_kivi.hpp
+@@ -0,0 +1,13 @@
++// src/models/inkling2/kernels/attn_kivi.hpp - --kv kivi5 decode attention (sealed 5-bit per-channel keys, fp16 open-ring keys, NVFP4 values).
++#pragma once
++#include "basalt/models/inkling2/kernels.hpp"
++#include <cuda_runtime.h>
++namespace basalt::models::inkling2 {
++/// Launches attn_kivi_kernel on the grid, split count and partial buffers attention_decode computed for attn_mma_kernel (grid (tiles,
++/// kKvHeads, mma_z); same arguments). `m_rows` (16 or 32) is the block's query row class; the output partials and the combine pass
++/// are the ones of attn_mma_kernel.
++void launch_kivi_d(int m_rows, dim3 grid, cudaStream_t stream, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z,
++                    int z, float* part_ml, float* part_acc);
++/// Opts attn_kivi_kernel<16> and <32> in to their dynamic shared memory (static + ring); once per device, before the first launch.
++void kivi_set_attributes();
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/attn_prompt.cu b/src/models/inkling2/kernels/attn_prompt.cu
+index 914fc5a3..0d64980d 100644
+--- a/src/models/inkling2/kernels/attn_prompt.cu
++++ b/src/models/inkling2/kernels/attn_prompt.cu
+@@ -42,7 +42,7 @@ struct KvTile {
+     __half v[kKeys][kLd];
+ };
+ 
+-enum class KvKind { F16, Fp8, Int8, Nvfp4, K8v4 };
++enum class KvKind { F16, Fp8, Int8, Nvfp4, K8v4, Kivi };
+ 
+ template <KvKind K>
+ struct RawKvTile {
+@@ -53,6 +53,15 @@ struct RawKvTile {
+     alignas(16) uint8_t v[kKeys][kRowBV];
+ };
+ 
++// --kv kivi5: the sealed key rows (80 B) of a tile, the tile's group metadata (the 32 keys of an absolute-aligned full-visit tile lie in
++// one 128-key group) and the NVFP4 value rows. The open (fp16) keys of a tile are copied from the staging or the ring when unpacked.
++template <>
++struct RawKvTile<KvKind::Kivi> {
++    alignas(16) uint8_t k[kKeys][kKiviKRowBytes];
++    alignas(16) uint8_t meta[kKiviMetaGroupBytes];
++    alignas(16) uint8_t v[kKeys][kKiviVRowBytes];
++};
++
+ // Keep K/V ping-pong tiles separate from the relative-bias exchange so every tile (including sliding-window and near
+ // tiles within kExtent) overlaps its cp.async transfer with tensor-core compute.
+ constexpr int kFarStages = 4;
+@@ -81,7 +90,20 @@ union Smem<KvKind::F16> {
+     } near;
+ };
+ 
++// kivi5 reads every tile through the near loop (one tile in flight): a tile's keys are sealed, open or both, a function of the block's rows.
++template <>
++union Smem<KvKind::Kivi> {
++    struct {
++        RawKvTile<KvKind::Kivi> raw[2];
++        KvTile kt;
++        __half ko[kKeys][kLd];   // the tile's open keys (fp16), multiplied separately when a row of the block reads them
++        __half band[kBand][kBandLd];
++        float gx[kWarps][16][kGLd];
++    } near_q;
++};
++
+ static_assert(sizeof(Smem<KvKind::K8v4>) <= 227 * 1024, "the k8v4 prompt kernel fits the opt-in shared memory limit");
++static_assert(sizeof(Smem<KvKind::Kivi>) <= 227 * 1024, "the kivi5 prompt kernel fits the opt-in shared memory limit");
+ void check(const char* what) {
+     const cudaError_t e = cudaGetLastError();
+     if (e != cudaSuccess) throw std::runtime_error(std::string("inkling2 ") + what + ": " + cudaGetErrorString(e));
+@@ -286,6 +308,106 @@ __device__ __forceinline__ void unpack_raw_tile(const RawKvTile<K>& rt, KvTile&
+     }
+ }
+ 
++// kivi5 tile loads. A full visit (window 0): every key is in the cache at cell key % cap (the keys of this chunk's sealed groups were
++// sealed by kivi_seal before this launch). Sealed key rows and the group's metadata are fetched only when `sealed` (a row of the block
++// reads the tile's group sealed); the values always, zero-filled outside [lo, hi].
++__device__ __forceinline__ void load_kivi_tile(const AttnPromptArgs& a, RawKvTile<KvKind::Kivi>& rt, int kvh, int64_t k0, int64_t lo, int64_t hi,
++                                               int tid, bool cap_pow2, bool sealed) {
++    constexpr int kVecsK = kKiviKRowBytes / 16, kVecsV = kKiviVRowBytes / 16;   // 5 pieces a row
++    constexpr int kPiecesK = kKeys * kVecsK, kPiecesM = kKiviMetaGroupBytes / 16, kPiecesV = kKeys * kVecsV;
++    const uint8_t* kc = static_cast<const uint8_t*>(a.k_cache) + (size_t) kvh * kKiviKRowBytes;
++    const uint8_t* vc = static_cast<const uint8_t*>(a.v_cache) + (size_t) kvh * kKiviVRowBytes;
++    const uint8_t* mc = static_cast<const uint8_t*>(a.k_meta) + (size_t) (k0 >> 7) * (kKvHeads * kKiviMetaGroupBytes) + (size_t) kvh * kKiviMetaGroupBytes;
++    for (int c = tid; c < kPiecesK + kPiecesM + kPiecesV; c += kThreads) {
++        if (c < kPiecesK) {
++            if (!sealed) continue;
++            const int j = c / kVecsK, col = (c - j * kVecsK) * 16;
++            const int64_t key = k0 + j;
++            const bool ok = key >= lo && key <= hi;
++            const int64_t slot = ok ? wrap_key(key, a.cap, cap_pow2) : 0;
++            cp16(&rt.k[j][col], kc + (size_t) slot * (kKvHeads * kKiviKRowBytes) + col, ok);
++        } else if (c < kPiecesK + kPiecesM) {
++            if (!sealed) continue;
++            const int m = c - kPiecesK;
++            cp16(rt.meta + m * 16, mc + m * 16, true);
++        } else {
++            const int rem = c - kPiecesK - kPiecesM;
++            const int j = rem / kVecsV, col = (rem - j * kVecsV) * 16;
++            const int64_t key = k0 + j;
++            const bool ok = key >= lo && key <= hi;
++            const int64_t slot = ok ? wrap_key(key, a.cap, cap_pow2) : 0;
++            cp16(&rt.v[j][col], vc + (size_t) slot * (kKvHeads * kKiviVRowBytes) + col, ok);
++        }
++    }
++}
++
++// Tile -> fp16: V as the NVFP4 tiles; the sealed K (when `sealed`) by __hfma2(scale, code, offset) into kt.k; the open K (when `open`) from
++// the chunk's staging (key >= pos0, row key - pos0) or the ring (slot key & 255) into ko.
++__device__ __forceinline__ void unpack_kivi_tile(const AttnPromptArgs& a, const RawKvTile<KvKind::Kivi>& rt, KvTile& sm, __half (*ko)[kLd], int kvh,
++                                                 int64_t k0, int64_t lo, int64_t hi, int tid, bool sealed, bool open) {
++    constexpr int kPieces = kKeys * kHeadDim / 16;
++    const __half2 k1024 = __half2half2(__ushort_as_half(0x6400u));
++    for (int c = tid; c < 2 * kPieces; c += kThreads) {
++        const bool isv = c >= kPieces;
++        const int rem = isv ? c - kPieces : c;
++        const int j = rem >> 3, col = (rem & 7) * 16;
++        if (isv) {
++            const uint8_t* rptr = rt.v[j];
++            const uint2 u = *reinterpret_cast<const uint2*>(rptr + col / 2);
++            const __half2_raw sh = __nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) rptr[kHeadDim / 2 + col / 16], __NV_E4M3);
++            const unsigned sc_u = __byte_perm(*reinterpret_cast<const unsigned*>(&sh), *reinterpret_cast<const unsigned*>(&sh), 0x1010u);
++            const __half2 k16384 = __half2half2(__ushort_as_half(0x7400u));
++            const __half2 sc = *reinterpret_cast<const __half2*>(&sc_u);
++            auto dec8 = [&](uint32_t codes) {
++                uint32_t r[4];
++#pragma unroll
++                for (int e = 0; e < 4; ++e) {
++                    const uint32_t b = (codes >> (8 * e)) & 0xffu;
++                    const uint32_t h14 = ((b & 0x08u) << 12) | ((b & 0x07u) << 9) | ((b & 0x80u) << 24) | ((b & 0x70u) << 21);
++                    const __half2 v = __hmul2(__hmul2(*reinterpret_cast<const __half2*>(&h14), k16384), sc);
++                    r[e] = *reinterpret_cast<const uint32_t*>(&v);
++                }
++                return make_uint4(r[0], r[1], r[2], r[3]);
++            };
++            *reinterpret_cast<uint4*>(&sm.v[j][col]) = dec8(u.x);
++            *reinterpret_cast<uint4*>(&sm.v[j][col + 8]) = dec8(u.y);
++            continue;
++        }
++        if (sealed) {   // channels col .. col + 15: 8 nibble bytes, 2 bytes of 5th bits (channel col + i is bit i of the 16)
++            const uint8_t* rptr = rt.k[j];
++            const uint2 nib = *reinterpret_cast<const uint2*>(rptr + col / 2);
++            const uint32_t hb = *reinterpret_cast<const uint16_t*>(rptr + kHeadDim / 2 + col / 8);
++            const uint32_t nw[2] = {nib.x, nib.y};
++            uint32_t o[8];
++#pragma unroll
++            for (int e = 0; e < 8; ++e) {
++                const uint32_t byte = (nw[e >> 2] >> (8 * (e & 3))) & 0xffu, hb2 = (hb >> (2 * e)) & 3u;
++                const uint32_t x = 0x64006400u | (byte & 15u) | ((hb2 & 1u) << 4) | (((byte >> 4) & 15u) << 16) | ((hb2 >> 1) << 20);
++                const __half2 code = __hsub2(*reinterpret_cast<const __half2*>(&x), k1024);
++                const uint32_t m0 = reinterpret_cast<const uint32_t*>(rt.meta)[col + 2 * e], m1 = reinterpret_cast<const uint32_t*>(rt.meta)[col + 2 * e + 1];
++                const uint32_t sw = __byte_perm(m0, m1, 0x5410u), ow = __byte_perm(m0, m1, 0x7632u);
++                const __half2 r = __hfma2(*reinterpret_cast<const __half2*>(&sw), code, *reinterpret_cast<const __half2*>(&ow));
++                o[e] = *reinterpret_cast<const uint32_t*>(&r);
++            }
++            *reinterpret_cast<uint4*>(&sm.k[j][col]) = make_uint4(o[0], o[1], o[2], o[3]);
++            *reinterpret_cast<uint4*>(&sm.k[j][col + 8]) = make_uint4(o[4], o[5], o[6], o[7]);
++        }
++        if (open) {
++            const int64_t key = k0 + j;
++            uint4 u0 = make_uint4(0, 0, 0, 0), u1 = u0;
++            if (key >= lo && key <= hi) {
++                const __half* src = key >= a.pos0
++                                        ? static_cast<const __half*>(a.k_stage) + ((size_t) (key - a.pos0) * kKvHeads + kvh) * kHeadDim + col
++                                        : static_cast<const __half*>(a.k_open) + ((size_t) (key & (kKiviOpenRows - 1)) * kKvHeads + kvh) * kHeadDim + col;
++                u0 = *reinterpret_cast<const uint4*>(src);
++                u1 = *reinterpret_cast<const uint4*>(src + 8);
++            }
++            *reinterpret_cast<uint4*>(&ko[j][col]) = u0;
++            *reinterpret_cast<uint4*>(&ko[j][col + 8]) = u1;
++        }
++    }
++}
++
+ template <KvKind K>
+ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnPromptArgs a, const int rows, float* __restrict__ out) {
+     extern __shared__ __align__(16) unsigned char smem_raw[];
+@@ -336,6 +458,7 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+     const bool chunk_pow2 = a.chunk_cap > 0 && (a.chunk_cap & (a.chunk_cap - 1)) == 0;
+ 
+     int64_t k_first = (lo / kKeys) * kKeys;
++    if constexpr (K != KvKind::Kivi)   // kivi5 takes every tile through the near loop below (its tiles' kinds depend on the block's rows)
+     if (a.window == 0) {
+         const int64_t k_fast_end = min(a.pos0 - kKeys, q0 - kExtent - (kKeys - 1));
+         const int n_fast = (k_fast_end >= k_first) ? (int) ((k_fast_end - k_first) / kKeys + 1) : 0;
+@@ -476,10 +599,17 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+         else return sm.near_q.gx[w];
+     }();
+ 
++    // kivi5: a 32-key tile of a full visit starts 32-aligned, so it lies in one group Gt = k0 / 128. A row at p reads it sealed iff p / 128 > Gt
++    // (decision 1), open iff p / 128 == Gt. The block's rows are positions q0 .. hi, so the tile is read sealed by some row iff hi / 128 > Gt
++    // and open by some row iff q0 / 128 <= Gt <= hi / 128 (uniform over the block).
++    const auto tile_sealed = [&](int64_t k0) { return (hi >> 7) > (k0 >> 7); };
++    const auto tile_open = [&](int64_t k0) { return (q0 >> 7) <= (k0 >> 7) && (k0 >> 7) <= (hi >> 7); };
+     int cur = 0;
+     if (k_first <= hi) {
+         if constexpr (K == KvKind::F16)
+             load_tile_f16(a, sm.near.t0, kvh, k_first, lo, hi, tid, cap_pow2, chunk_pow2);
++        else if constexpr (K == KvKind::Kivi)
++            load_kivi_tile(a, sm.near_q.raw[0], kvh, k_first, lo, hi, tid, cap_pow2, tile_sealed(k_first));
+         else
+             load_raw_tile<K>(a, sm.near_q.raw[0], kvh, k_first, lo, hi, tid, cap_pow2, chunk_pow2);
+         asm volatile("cp.async.commit_group;\n" ::: "memory");
+@@ -489,6 +619,8 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+         if (has_next) {
+             if constexpr (K == KvKind::F16)
+                 load_tile_f16(a, cur ? sm.near.t0 : sm.near.t1, kvh, k0 + kKeys, lo, hi, tid, cap_pow2, chunk_pow2);
++            else if constexpr (K == KvKind::Kivi)
++                load_kivi_tile(a, sm.near_q.raw[cur ^ 1], kvh, k0 + kKeys, lo, hi, tid, cap_pow2, tile_sealed(k0 + kKeys));
+             else
+                 load_raw_tile<K>(a, sm.near_q.raw[cur ^ 1], kvh, k0 + kKeys, lo, hi, tid, cap_pow2, chunk_pow2);
+             asm volatile("cp.async.commit_group;\n" ::: "memory");
+@@ -505,7 +637,10 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+         if (has_next) asm volatile("cp.async.wait_group 1;\n" ::: "memory");
+         else asm volatile("cp.async.wait_group 0;\n" ::: "memory");
+         __syncthreads();
+-        if constexpr (K != KvKind::F16) {
++        if constexpr (K == KvKind::Kivi) {
++            unpack_kivi_tile(a, sm.near_q.raw[cur], sm.near_q.kt, sm.near_q.ko, kvh, k0, lo, hi, tid, tile_sealed(k0), tile_open(k0));
++            __syncthreads();
++        } else if constexpr (K != KvKind::F16) {
+             unpack_raw_tile<K>(sm.near_q.raw[cur], sm.near_q.kt, tid);
+             __syncthreads();
+         }
+@@ -521,6 +656,36 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+             float s[kKeys / 8][4];
+ #pragma unroll
+             for (int n = 0; n < kKeys / 8; ++n) s[n][0] = s[n][1] = s[n][2] = s[n][3] = 0.f;
++            if constexpr (K == KvKind::Kivi) {
++                // S over the sealed keys (rows reading the tile sealed) and over the open keys (the others); each row keeps its kind's score
++                const bool need_s = tile_sealed(k0), need_o = tile_open(k0);
++                const int64_t gt = k0 >> 7;
++                const bool sealed_a = ((pw + g) >> 7) > gt, sealed_b = ((pw + g + 8) >> 7) > gt;
++                const auto qk = [&](float (&sc)[kKeys / 8][4], const __half (*kp)[kLd]) {
++#pragma unroll
++                    for (int kk = 0; kk < kHeadDim / 16; ++kk) {
++#pragma unroll
++                        for (int n = 0; n < kKeys / 8; n += 2) {
++                            unsigned b0, b1, b2, b3;
++                            ldsm_x4(b0, b1, b2, b3, &kp[n * 8 + (lane & 7) + ((lane >> 4) << 3)][kk * 16 + ((lane >> 3) & 1) * 8]);
++                            mma16816(sc[n], qf[kk][0], qf[kk][1], qf[kk][2], qf[kk][3], b0, b1);
++                            mma16816(sc[n + 1], qf[kk][0], qf[kk][1], qf[kk][2], qf[kk][3], b2, b3);
++                        }
++                    }
++                };
++                if (need_s) qk(s, kt.k);
++                if (need_o) {
++                    float so[kKeys / 8][4];
++#pragma unroll
++                    for (int n = 0; n < kKeys / 8; ++n) so[n][0] = so[n][1] = so[n][2] = so[n][3] = 0.f;
++                    qk(so, sm.near_q.ko);
++#pragma unroll
++                    for (int n = 0; n < kKeys / 8; ++n) {
++                        if (!(need_s && sealed_a)) { s[n][0] = so[n][0]; s[n][1] = so[n][1]; }
++                        if (!(need_s && sealed_b)) { s[n][2] = so[n][2]; s[n][3] = so[n][3]; }
++                    }
++                }
++            } else {
+ #pragma unroll
+             for (int kk = 0; kk < kHeadDim / 16; ++kk) {
+ #pragma unroll
+@@ -531,6 +696,7 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+                     mma16816(s[n + 1], qf[kk][0], qf[kk][1], qf[kk][2], qf[kk][3], b2, b3);
+                 }
+             }
++            }
+             if (p_first - (k0 + kKeys - 1) < kExtent) {
+                 float ga[kGCols / 8][4];
+ #pragma unroll
+@@ -659,7 +825,8 @@ __global__ void __launch_bounds__(kThreads, 1) attn_prompt_kernel(const AttnProm
+ 
+ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* stream) {
+     if (rows <= 0) return;
+-    if (a.kivi) throw std::invalid_argument("inkling2: the kivi5 prompt reader is not implemented yet");
++    if (a.kivi && (a.window > 0 || a.fp8 || a.int8 || a.nvfp4 || a.k8v4 || a.k_stage == nullptr || a.k_open == nullptr || a.k_meta == nullptr))
++        throw std::invalid_argument("inkling2: the kivi5 prompt reader needs a full visit with the staging, the open ring and the metadata");
+     const dim3 grid((unsigned) ((rows + kPos - 1) / kPos), kKvHeads);
+     cudaStream_t s = (cudaStream_t) stream;
+     static bool sized[kOptInDevices] = {};
+@@ -669,9 +836,11 @@ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* strea
+         cudaFuncSetAttribute(attn_prompt_kernel<KvKind::Int8>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::Int8>));
+         cudaFuncSetAttribute(attn_prompt_kernel<KvKind::Nvfp4>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::Nvfp4>));
+         cudaFuncSetAttribute(attn_prompt_kernel<KvKind::K8v4>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::K8v4>));
++        cudaFuncSetAttribute(attn_prompt_kernel<KvKind::Kivi>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(Smem<KvKind::Kivi>));
+         z = true;
+     }
+-    if (a.k8v4) attn_prompt_kernel<KvKind::K8v4><<<grid, kThreads, sizeof(Smem<KvKind::K8v4>), s>>>(a, rows, out);
++    if (a.kivi) attn_prompt_kernel<KvKind::Kivi><<<grid, kThreads, sizeof(Smem<KvKind::Kivi>), s>>>(a, rows, out);
++    else if (a.k8v4) attn_prompt_kernel<KvKind::K8v4><<<grid, kThreads, sizeof(Smem<KvKind::K8v4>), s>>>(a, rows, out);
+     else if (a.nvfp4) attn_prompt_kernel<KvKind::Nvfp4><<<grid, kThreads, sizeof(Smem<KvKind::Nvfp4>), s>>>(a, rows, out);
+     else if (a.int8) attn_prompt_kernel<KvKind::Int8><<<grid, kThreads, sizeof(Smem<KvKind::Int8>), s>>>(a, rows, out);
+     else if (a.fp8) attn_prompt_kernel<KvKind::Fp8><<<grid, kThreads, sizeof(Smem<KvKind::Fp8>), s>>>(a, rows, out);
+diff --git a/src/models/inkling2/kernels/kivi_seal.cu b/src/models/inkling2/kernels/kivi_seal.cu
+index 59937ddd..ad91d450 100644
+--- a/src/models/inkling2/kernels/kivi_seal.cu
++++ b/src/models/inkling2/kernels/kivi_seal.cu
+@@ -82,7 +82,23 @@ __global__ void __launch_bounds__(kSealThreads) kivi_seal_kernel(AttnPrep a, int
+         if (lane == 0) *reinterpret_cast<uint32_t*>(row + kHeadDim / 2 + warp * 4) = high;
+     }
+ }
++// Copies the staged rows at positions >= ring_from of a prompt chunk into the open ring (slot p & 255): block = row, 128 threads x 16 B =
++// the row's 8 heads of 128 fp16.
++__global__ void __launch_bounds__(128) kivi_ring_flush_kernel(AttnPrep a, int ring_from) {
++    const int i = blockIdx.x;
++    const int64_t p = a.pos[i];
++    if (p < ring_from) return;
++    const uint4* src = reinterpret_cast<const uint4*>(static_cast<const uint8_t*>(a.k_stage) + (size_t) i * kKvHeads * kHeadDim * 2);
++    uint4* dst = reinterpret_cast<uint4*>(static_cast<uint8_t*>(a.k_open) + (size_t) (p & (kKiviOpenRows - 1)) * kKvHeads * kHeadDim * 2);
++    dst[threadIdx.x] = src[threadIdx.x];
++}
+ }  // namespace
++void kivi_ring_flush(const AttnPrep& a, int rows, int ring_from, void* stream) {
++    if (rows <= 0) return;
++    if (!a.kivi || a.k_stage == nullptr || a.k_open == nullptr) throw std::invalid_argument("inkling2: kivi_ring_flush needs the staging and the open ring");
++    kivi_ring_flush_kernel<<<rows, 128, 0, (cudaStream_t) stream>>>(a, ring_from);
++    if (const cudaError_t e = cudaGetLastError(); e != cudaSuccess) throw std::runtime_error(std::string("inkling2: kivi_ring_flush: ") + cudaGetErrorString(e));
++}
+ void kivi_seal(const AttnPrep& a, int rows, void* stream) {
+     if (rows <= 0) return;
+     if (!a.kivi || a.k_cache == nullptr || a.k_open == nullptr || a.k_meta == nullptr)
+diff --git a/src/models/inkling2/kernels/kivi_seal.hpp b/src/models/inkling2/kernels/kivi_seal.hpp
+index e8c25c9d..4822b424 100644
+--- a/src/models/inkling2/kernels/kivi_seal.hpp
++++ b/src/models/inkling2/kernels/kivi_seal.hpp
+@@ -1,5 +1,5 @@
+ // src/models/inkling2/kernels/kivi_seal.hpp - the kernel that seals --kv kivi5's key groups (kivi_seal.cu). attention_window and the
+-// prompt path launch it right after the preparation; --kv kivi5 is not selectable yet.
++// prompt path launch it right after the preparation;
+ #pragma once
+ #include "basalt/models/inkling2/kernels.hpp"
+ namespace basalt::models::inkling2 {
+@@ -9,4 +9,8 @@ namespace basalt::models::inkling2 {
+ /// the open ring, rows >= pos0 from `k_stage` (a prompt chunk) or the ring (a decode window, whose prepare wrote them).
+ /// Everything derives from `pos`, so the launch is CUDA-graph capturable.
+ void kivi_seal(const AttnPrep& a, int rows, void* stream);
++/// A prompt chunk's open-group rows (positions >= ring_from, staged in `k_stage`, row i at position pos[i]) into the open ring. The prompt
++/// path runs it AFTER kivi_seal, with attn_prepare told to write no ring rows (kivi_ring_from = INT_MAX): a chunk that completes the group of
++/// its first position and ends two groups later would otherwise overwrite, in the 256-row ring, the rows the seal still has to read.
++void kivi_ring_flush(const AttnPrep& a, int rows, int ring_from, void* stream);
+ }  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/model.cpp b/src/models/inkling2/model.cpp
+index 5a3bed0c..b3afef4b 100644
+--- a/src/models/inkling2/model.cpp
++++ b/src/models/inkling2/model.cpp
+@@ -245,6 +245,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+     fp8_ = req.kv == "fp8";
+     nvfp4_ = req.kv == "nvfp4";
+     k8v4_ = req.kv == "k8v4";
++    kivi_ = req.kv == "kivi5";
+     const Geometry& g = pack_.geo;
+     desc_.arch = "inkling2";
+     desc_.n_layers = g.n_layers;
+@@ -416,6 +417,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+     int8_ = req.kv == "int8";
+     nvfp4_ = req.kv == "nvfp4";
+     k8v4_ = req.kv == "k8v4";
++    kivi_ = req.kv == "kivi5";
+     // DSPARK HOOK: the drafter's weights (none with --spec 1), before the context is sized from what the weights leave
+     if (req.spec >= 2)
+         if (model::Result r = dspark_plan(pack_, reads, file, device_, dspark_); !r.ok()) return r;
+@@ -789,7 +791,7 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
+     const int64_t want = req.max_context > 0 ? req.max_context : kDefaultContext;
+     const uint64_t n_sess = (uint64_t) std::max(req.sessions, 1);
+     const bool fp8 = req.kv == "fp8", int8 = req.kv == "int8", nvfp4 = req.kv == "nvfp4", k8v4 = req.kv == "k8v4";
+-    const bool kivi = kivi_;   // --kv does not select kivi5 yet (set_kivi_for_test)
++    const bool kivi = req.kv == "kivi5";
+     const uint64_t gran = core::vmm::supported() ? core::vmm::granularity() : 1;
+     std::vector<int> visits((size_t) g.n_layers, 0);
+     for (const Visit& v : g.visits) ++visits[(size_t) v.layer];
+diff --git a/src/models/inkling2/model.hpp b/src/models/inkling2/model.hpp
+index 8d33f8a1..1a1c72cf 100644
+--- a/src/models/inkling2/model.hpp
++++ b/src/models/inkling2/model.hpp
+@@ -100,8 +100,8 @@ public:
+     bool cache_int8() const { return int8_; }
+     bool cache_nvfp4() const { return nvfp4_; }
+     bool cache_k8v4() const { return k8v4_; }   ///< --kv k8v4: E4M3 keys and NVFP4 values in the full visits
+-    /// --kv kivi5 (kv_format.hpp): sealed 5-bit per-channel keys, an fp16 open ring and NVFP4 values in the full visits. Not selectable
+-    /// by --kv yet: only set_kivi_for_test turns it on, so the sizing can be checked before the kernels exist.
++    /// --kv kivi5 (kv_format.hpp): sealed 5-bit per-channel keys, an fp16 open ring and NVFP4 values in the full visits.
++    /// set_kivi_for_test turns it on without a request (the sizing tests).
+     bool cache_kivi() const { return kivi_; }
+     void set_kivi_for_test(bool on) { kivi_ = on; }
+     /// [vision] The image encoder: staged with --vision, else it refuses pictures. One per model; ENC runs between requests
+diff --git a/src/models/inkling2/prompt.cpp b/src/models/inkling2/prompt.cpp
+index 8947baa3..02d38b14 100644
+--- a/src/models/inkling2/prompt.cpp
++++ b/src/models/inkling2/prompt.cpp
+@@ -30,6 +30,7 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <limits>
+ #include <stdexcept>
+ #include <utility>
+ 
+@@ -739,13 +740,13 @@ private:
+         ap.nvfp4 = nvfp4;
+         ap.k8v4 = k8v4;
+         // kivi5: the chunk's fp16 keys go to the staging, and the rows of the group the chunk leaves open (positions >= 128 * floor(end / 128))
+-        // to the ring; the seal reads positions below pos0 from the ring and the rest from the staging
++        // to the ring after the seal (kivi_ring_flush); the seal reads positions below pos0 from the ring and the rest from the staging
+         const int kivi_ring_from = (int) ((pos0 + rows) / kKiviGroup * kKiviGroup);
+         ap.kivi = kivi;
+         ap.k_open = c.k_open;
+         ap.k_meta = c.k_meta;
+         ap.k_stage = kivi ? b().kivi_stage : nullptr;
+-        ap.kivi_ring_from = kivi_ring_from;
++        ap.kivi_ring_from = std::numeric_limits<int>::max();   // attn_prepare writes no ring rows: kivi_ring_flush does, after the seal has read the ring
+         ap.q = b().q;
+         ap.r = b().r;
+         ap.sink = b().sink;
+@@ -754,7 +755,10 @@ private:
+         int dump_ord = full && dump_.enabled() ? dump_ordinal(s.visit) : -1;
+         if (dump_ord >= 0 && !dump_.attach(ap, rows, pos0)) dump_ord = -1;
+         attn_prepare(ap, rows, strm());
+-        if (kivi) kivi_seal(ap, rows, strm());   // the groups this chunk completes, before the attention reads them
++        if (kivi) {
++            kivi_seal(ap, rows, strm());   // the groups this chunk completes, before the attention reads them
++            kivi_ring_flush(ap, rows, kivi_ring_from, strm());
++        }
+         if (dump_ord >= 0) dump_.collect(strm(), dump_ord, rows, pos0, w.rel_table, dump_meta_);
+         AttnPromptArgs aa;
+         aa.q = b().q;
+-- 
+2.56.1
+
