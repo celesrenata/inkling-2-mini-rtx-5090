@@ -72,6 +72,19 @@ flock --exclusive --nonblock $LOCK $PY $IQ run --profile full2 --kv fp8   --engi
 $PY $IQ compare $OUT/full2-fp8 $OUT/full2-nvfp4 --floor $OUT/full2-fp8-rerun --out $OUT/compare-full2
 ```
 For any other KV format (for example `k8v4`) repeat the nvfp4 line with that build and `--kv`. `compare` prints the operational split (G1/G2 without `finish=length` pairs) and gate T (proposed truncation-rate gate, +2.0 pp, a PROPOSAL, not in the verdict) after the gate lines. `run --profile full2` needs the `choices=tuple(profiles.PROFILES)` change in `iq/cli.py`, which is in this branch.
+## 4c. Full3 profile (`full2` with the expanded toolcall v3; same commands with `--profile full3`)
+Design, counts and the power simulation: `quality.md`, "`full3`: expanded toolcall (v3)". `full3` has 429 gated items (toolcall 150 prompts: 125 x 32K, 20 x 128K, 5 x 256K), caps toolcall `max_tokens` at 12,288 in addition to the `full2` caps, and uses the same default max-context 275,456. Both KV formats and the rerun must use the same `--max-context`. A `full3` run compares only with a `full3` run. Nothing in this section has run on a GPU; the numbers are ESTIMATES and SIMULATIONS. ESTIMATE per KV format: 2,721 s from the profile table, 3,061 s (51 min) with the measured/estimated ratio 1.125 of the five `full2` runs; deep-context speeds are unmeasured, so allow more.
+Prerequisite: `./inkling2-quality selftest` passes on the host before any run (`ssh celes@192.168.133.3`, copy `tools/` and `results/` to a /tmp directory, `nice -n 19 $PY ./inkling2-quality selftest`). Dry run on the Mac or host CPU: `python3 -m iq.power dryrun --profile full3` (approximate counter, builds all 407 chat prompts, token deviation <= 2%).
+```
+MAXCTX2=275456     # 256K + 13,312; the SAME value for every full3 run being compared
+$PY $IQ run --dry-run --profile full3 --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX2 --out $OUT/dry-full3-fp8
+$PY $IQ run --dry-run --profile full3 --kv nvfp4 --engine-bin $NVFP4_ROOT/bin/basalt --model $PACK --basalt-root $NVFP4_ROOT --python $PY --max-context $MAXCTX2 --out $OUT/dry-full3-nvfp4
+flock --exclusive --nonblock $LOCK $PY $IQ run --profile full3 --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX2 --seed 1234 --out $OUT/full3-fp8
+flock --exclusive --nonblock $LOCK $PY $IQ run --profile full3 --kv nvfp4 --engine-bin $NVFP4_ROOT/bin/basalt --model $PACK --basalt-root $NVFP4_ROOT --python $PY --max-context $MAXCTX2 --seed 1234 --out $OUT/full3-nvfp4
+flock --exclusive --nonblock $LOCK $PY $IQ run --profile full3 --kv fp8   --engine-bin $FP8_ROOT/bin/basalt   --model $PACK --basalt-root $FP8_ROOT   --python $PY --max-context $MAXCTX2 --seed 1234 --out $OUT/full3-fp8-rerun
+$PY $IQ compare $OUT/full3-fp8 $OUT/full3-nvfp4 --floor $OUT/full3-fp8-rerun --out $OUT/compare-full3
+```
+Old `full2` toolcall results stay as they are. To re-score their stored toolcall answers with the normalizing scorer (needs the truth dump made on the host with the exact tokenizer; the result files in `results/2026-11-28-quality-toolcall/rescored/` are already made): `python3 -m iq.toolcall_tools rescore --results-dir <full2 run dir> --truth results/2026-11-28-quality-toolcall/toolcall-truth.json --analysis results/2026-11-28-quality-toolcall/failure-analysis.json --out <out dir>`. Simulated power of the toolcall gates for n=60 against 150: `python3 -m iq.power toolcall-power` (writes `results/2026-11-28-quality-toolcall/toolcall-power.md`).
 ## 5. Compare (CPU, no lock)
 ```
 $PY $IQ compare $OUT/full-fp8 $OUT/full-nvfp4 --floor $OUT/full-fp8-rerun --out $OUT/compare-full
