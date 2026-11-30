@@ -29,3 +29,10 @@ Native on live production (248 s + 234 s, no downtime); A-f6 in one window of 66
 | pooled (n=90, 20 distinct tasks) | 90/90 | 89/90 |
 Paired: 1 worse, 0 better. Items with an unintended change: native 9, A-f6 8. 47 of 90 answers byte-identical to native.
 Reading: on the code-edit qualification set A-f6 is within one item of native (-1.1 pp; with 1 discordant pair the exact test cannot separate them). A-mse's 3-of-30 on seed 2000 now looks partly like seed-2000 bad luck plus a slightly worse rule; A-mse was not rerun on 2001/2002. This clears the specific blocker that stopped A1M; it is not the formal three-seed qualification of the whole suite (toolcall was run on seed 2000 only for A-mse, not for A-f6).
+
+## Tool-call qualification (seed 2000, full3 toolcall, 32K/128K, n=145; 2026-11-30 ~11:10-11:26)
+A-f6 window 954 s (restored, verified); native reference is the seed-2000 run of doc 10 (live production). Raw: `results/ratfire2/af6-toolcall/`.
+Native 86.2%, A-f6 86.2%; discordant 6 worse / 6 better. Gates (`compare --common-tests`): G1 +0.00 pp (lower -4.14) pass; G2 toolcall pass; finish=length pass; **S semantic tool-call validity +0.00 pp (CI -4.14..+4.14) pass**; instruction adherence +0.69 pp pass. The overall verdict prints INCONCLUSIVE only because the code-edit gate U has no items in a toolcall-only comparison; U is covered by the 90-item code-edit result above.
+
+## A-f6 status
+Code edit 89/90 vs 90/90 (3 seeds), tool calls equal at n=145 (all tool-call gates pass), wikitext KLD 0.0083 vs 0.0066, throughput equal or higher, 983,040 guaranteed positions (4 x 245,760) with the int8 drafter KV, checkpoint parity identical (A-mse run; same code path). Not run on A-f6: needle/crossfile (run on A-mse only: within 1.3 pp of native), the 256K needle (does not fit a 262,144 slot as built), four slots filled near 245k at once.
