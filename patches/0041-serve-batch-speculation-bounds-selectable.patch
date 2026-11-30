@@ -1,0 +1,81 @@
+From f60ab08acf13d03ef90722bac1cca2022847c40b Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Mon, 30 Nov 2026 01:15:46 -0800
+Subject: [PATCH] serve: batch speculation bounds selectable
+ (BASALT_BATCH_SPEC_MIN, BASALT_BATCH_SPEC_MAX)
+
+---
+ src/program/serve/batch_plan.hpp  | 14 ++++++++++++--
+ src/program/serve/batch_round.cpp |  4 ++--
+ 2 files changed, 14 insertions(+), 4 deletions(-)
+
+diff --git a/src/program/serve/batch_plan.hpp b/src/program/serve/batch_plan.hpp
+index 129efc04..0ce86c96 100644
+--- a/src/program/serve/batch_plan.hpp
++++ b/src/program/serve/batch_plan.hpp
+@@ -1,6 +1,7 @@
+ // src/program/serve/batch_plan.hpp - how a round's windows share a batch's rows (header-only, no GPU).
+ #pragma once
+ 
++#include <cstdlib>
+ #include <algorithm>
+ #include <cstddef>
+ #include <cstdint>
+@@ -44,6 +45,15 @@ inline std::vector<int> batch_shares(const std::vector<std::vector<double>>& joi
+ /// batch_engine.cpp (Apache-2.0).
+ constexpr double kConfident = 0.5;
+ constexpr int kSpecMin = 2, kSpecMax = 4;
++/// BASALT_BATCH_SPEC_MIN / _MAX: the rule's bounds (defaults kSpecMin, kSpecMax; max at most 7, a DSpark block's drafts).
++inline int batch_spec_max() {
++    static const int v = [] { const char* e = std::getenv("BASALT_BATCH_SPEC_MAX"); const int x = e ? std::atoi(e) : 0; return x >= 1 ? std::min(x, 7) : kSpecMax; }();
++    return v;
++}
++inline int batch_spec_min() {
++    static const int v = [] { const char* e = std::getenv("BASALT_BATCH_SPEC_MIN"); return e ? std::max(0, std::min(std::atoi(e), batch_spec_max())) : kSpecMin; }();
++    return v;
++}
+ 
+ /// The rows of each slot's window by that rule (joint[i][k]: the chance slot i's drafts 0..k are all kept; `slots` the
+ /// batch slots there are), within `cap`: past it the least likely drafts beyond each slot's first kSpecMin come off first,
+@@ -58,14 +68,14 @@ inline std::vector<int> batch_confident_shares(const std::vector<std::vector<dou
+     int total = 0;
+     for (size_t i = 0; i < n; ++i) {
+         int k = 0;
+-        while (k < kSpecMax && k < (int) joint[i].size() && (joint[i][(size_t) k] > theta || k < kSpecMin)) ++k;
++        while (k < batch_spec_max() && k < (int) joint[i].size() && (joint[i][(size_t) k] > theta || k < batch_spec_min())) ++k;
+         rows[i] = 1 + k;
+         total += rows[i];
+     }
+     while (total > cap) {   // the least likely draft past the first kSpecMin of its slot, the later slot on a tie
+         size_t worst = n;
+         for (size_t i = 0; i < n; ++i)
+-            if (rows[i] - 1 > kSpecMin && (worst == n || joint[i][(size_t) rows[i] - 2] <= joint[worst][(size_t) rows[worst] - 2])) worst = i;
++            if (rows[i] - 1 > batch_spec_min() && (worst == n || joint[i][(size_t) rows[i] - 2] <= joint[worst][(size_t) rows[worst] - 2])) worst = i;
+         if (worst == n) break;
+         --rows[worst];
+         --total;
+diff --git a/src/program/serve/batch_round.cpp b/src/program/serve/batch_round.cpp
+index aee3631c..cb44cedd 100644
+--- a/src/program/serve/batch_round.cpp
++++ b/src/program/serve/batch_round.cpp
+@@ -347,7 +347,7 @@ bool Runtime::batch_round() {
+             }
+     } else {
+         confident = n_act > 1;
+-        if (confident) per_slot_cap = std::min(cap, kSpecMax + 1);
++        if (confident) per_slot_cap = std::min(cap, batch_spec_max() + 1);
+         std::vector<std::vector<double>> joint(act.size());
+         for (int i = 0; i < n_act; ++i) {
+             const BSlot& sl = bs[(size_t) act[(size_t) i]];
+@@ -389,7 +389,7 @@ bool Runtime::batch_round() {
+             kept.push_back(wins[i].kept);
+             // bound drafted tokens to what a slot's share of the batch window can verify next round; a confident round's
+             // slots draft the most the rule may take
+-            if (confident && wins[i].want > 0) wins[i].want = kSpecMax;
++            if (confident && wins[i].want > 0) wins[i].want = batch_spec_max();
+             else wins[i].want = std::min(wins[i].want, std::min(per_slot_cap - 1, std::max(0, (spec_cap + n_act - 1) / n_act - 1)));
+             if (wins[i].want > 0) {
+                 const BSlot& sl = bs[(size_t) act[i]];
+-- 
+2.56.1
+
