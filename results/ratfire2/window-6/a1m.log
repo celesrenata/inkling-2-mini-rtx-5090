@@ -1,0 +1,22 @@
+cold {'prompt_tokens': 23186, 'completion_tokens': 96, 'total_tokens': 23282, 'prompt_tokens_details': {'cached_tokens': 0}} length
+inkling2-quality run plan: profile=full2 kv=nvfp4 seed=101 max-context=144384
+token counter: exact
+  needle         32K x6, 128K x4  (10 prompt hashes)
+  crossfile      32K x40, 128K x40  (80 prompt hashes)
+  toolcall       32K x30, 128K x30  (60 prompt hashes)
+  codeedit       32K x20, 128K x10  (30 prompt hashes)
+estimated wall time: 1234 s (ESTIMATE from documented speeds, not a measurement)
+done in 1336 s; results in results/ratfire2/window-6/quality-A/results.json
+quality rc=0
+inkling2-quality run plan: profile=full2 kv=nvfp4 seed=101 max-context=262144
+token counter: exact
+  needle         256K x3  (3 prompt hashes)
+estimated wall time: 94 s (ESTIMATE from documented speeds, not a measurement)
+done in 0 s; results in results/ratfire2/window-6/needle256-A/results.json
+needle256 rc=0
+run rf2-4x256: 1 cells -> results/ratfire2/window-6/load-4x256/rf2-4x256
+  4x256Ki   mix=homog:coding     agents=4   ctx/agent=262144  total positions=1048576
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/1] 4x256Ki homog:coding ...
+    ok 4/4 err 0 cancelled 0  ttft p50/p95 47.96494964600424/47.972662968735676  agg 31.22073971769951 tok/s  jain 0.9772015828579497
+load rc=0
