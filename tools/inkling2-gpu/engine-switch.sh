@@ -130,7 +130,7 @@ switch_to() {
       restore "$from" "$to"; exit 5
     fi
   fi
-  echo "previous=$from current=$to at=$(date -Is)" > "$STATE"
+  [ "$DRY" = 1 ] || echo "previous=$from current=$to at=$(date -Is)" > "$STATE"
   if ! start_engine "$to"; then
     log "$to failed to start or to identify itself"
     restore "$from" "$to"; exit 6
@@ -139,6 +139,7 @@ switch_to() {
     log "routing to $to failed"
     restore "$from" "$to"; exit 7
   fi
+  [ "$DRY" = 1 ] && { log "dry run complete: nothing was changed"; return 0; }
   log "$to is serving (health ok, model identity verified, routing on)"
 }
 cmd=${1:-status}; shift || true
