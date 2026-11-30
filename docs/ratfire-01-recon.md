@@ -28,3 +28,12 @@ A code change (checkpoint at the previous message boundary before `n-1`, selecta
 - Combined-build GPU parity run: not done (needs a GPU window).
 - Crash recovery watchdog, OmniRoute degraded flag, paid-fallback audit of `hybrid/*` and `pool/tier1/*`: not started.
 - Publication review: not started.
+
+## Result 01: stride checkpoints (patch 0030), deployed 21:48 PST
+- Correction: `--prompt-cache-every` is parsed only by the qwen4exp model; the Inkling engine rejects it (status 2, one failed start at 21:3x). Patch 0030 adds the equivalent for Inkling: `BASALT_CKPT_STRIDE=N` stops the prompt read at every absolute multiple of N and keeps a periodic (source 1) checkpoint there. Absolute multiples, so the next prompt of the same chain finds them. Off when unset.
+- Build: flake attr `basalt-ratfire` (candidate + 0030), `/nix/store/9k7j35bh38q9zqfi2v591l16v2888vmz-basalt-inkling2-ratfire-0.5.7`.
+- Parity (`tools/ratfire-ckpt-run.sh`, `tools/ratfire-ckpt-parity.py`, greedy, 40,899-token prompt, fresh engine per phase): warm reply after restoring a stride checkpoint at 38,912 is token-identical to the cold reply (content and reasoning, 96 tokens).
+- Effect on the divergent prompt: stride off resumed at 0 and read 40,899 tokens in 2,063 ms; stride 2048 resumed at 38,912 and read 1,987 tokens in 128 ms. Writing 20 stride checkpoints during the cold read cost 2,270 ms vs 2,063 ms, about 10% extra on a cold read (about 10 ms per checkpoint).
+- Production now runs `basalt-ratfire` with `BASALT_CKPT_STRIDE=2048 --prompt-cache 24 --checkpoint-pool-mib 8192` (56 checkpoints, 6.4 GB pinned) through the runtime drop-in `/run/systemd/system/inkling2-rtx.service.d/ratfire-ckpt.conf`. It disappears at reboot, which restores the frozen configuration. Immediate rollback: `rm` that file, `systemctl daemon-reload`, `systemctl restart inkling2-rtx`.
+- Incident: my test restarts hit `StartLimitBurst=5/600s`; Inkling was down for about 5 minutes (21:43-21:48) until `reset-failed`. The crash-recovery design needs to account for this limit.
+- Not yet done: make it persistent in the NixOS module; measure reuse on real Menagerie traffic via the 0029 ledger.
