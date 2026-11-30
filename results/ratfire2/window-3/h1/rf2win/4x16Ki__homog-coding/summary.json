@@ -1,0 +1,201 @@
+{
+ "requests": {
+  "total": 12,
+  "ok": 12,
+  "errors": 0,
+  "cancelled": 0,
+  "cancel_phase": {},
+  "error_kinds": {},
+  "finish_reasons": {
+   "stop": 2,
+   "length": 10
+  }
+ },
+ "ttft_s": {
+  "n": 12,
+  "mean": 0.9576737604899487,
+  "p50": 0.1943501039640978,
+  "p95": 2.4843156213493787,
+  "p99": 2.4847743578552035,
+  "max": 2.48488904198166
+ },
+ "queue_s": {
+  "n": 12,
+  "mean": 0.03850405206806803,
+  "p50": 0.03355987498071045,
+  "p95": 0.07144933732633944,
+  "p99": 0.07265123385644984,
+  "max": 0.07295170798897743
+ },
+ "itl_ms": {
+  "n": 5820,
+  "mean": 4.7178755010357385,
+  "p50": 0.07383347838185728,
+  "p95": 14.048429456306623,
+  "p99": 20.540568747674293,
+  "max": 194.54312504967675
+ },
+ "tpot_ms": {
+  "n": 12,
+  "mean": 4.6511510924592345,
+  "p50": 4.620685787600138,
+  "p95": 6.085616944119909,
+  "p99": 6.385950526243546,
+  "max": 6.461033921774455
+ },
+ "completion_s": {
+  "n": 12,
+  "mean": 3.248437718658048,
+  "p50": 2.8867498954641633,
+  "p95": 5.1651698125089744,
+  "p99": 5.380621862505214,
+  "max": 5.434484875004273
+ },
+ "tokens": {
+  "prompt": 118617,
+  "cached": 65573,
+  "completion": 5905
+ },
+ "wall_s": 10.860865750000812,
+ "aggregate_completion_tok_s": 543.6951469545196,
+ "per_agent": {
+  "0": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 1313,
+   "tok_s_over_wall": 120.89275663865948,
+   "decode_tok_s": 223.99134063509266,
+   "prefill_tok_s_by_ttft": 36644.975750704754,
+   "ttft_s_p50": 0.19164299999829382
+  },
+  "1": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 1520,
+   "tok_s_over_wall": 139.9520107317307,
+   "decode_tok_s": 210.78521019488159,
+   "prefill_tok_s_by_ttft": 36695.529046963115,
+   "ttft_s_p50": 0.19537608296377584
+  },
+  "2": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 1536,
+   "tok_s_over_wall": 141.4251897920647,
+   "decode_tok_s": 235.86834662645,
+   "prefill_tok_s_by_ttft": 35743.29390424209,
+   "ttft_s_p50": 0.19332412496441975
+  },
+  "3": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 1536,
+   "tok_s_over_wall": 141.4251897920647,
+   "decode_tok_s": 192.96516519116116,
+   "prefill_tok_s_by_ttft": 32477.4099846177,
+   "ttft_s_p50": 0.2396599159692414
+  }
+ },
+ "fairness": {
+  "n_agents": 4,
+  "jain_tok_s_over_wall": 0.9959208375314365,
+  "jain_decode_tok_s": 0.9945785365911578,
+  "jain_prefill_tok_s": 0.997632838570769,
+  "note": "jain_tok_s_over_wall mixes workload sizes in a heterogeneous mix; jain_decode_tok_s and jain_prefill_tok_s compare service rates and are the fairness figures to read there"
+ },
+ "cell": {
+  "name": "4x16Ki",
+  "agents": 4,
+  "ctx_per_agent": 16384,
+  "total_ctx_positions": 65536,
+  "mix": "homog:coding",
+  "kinds": [
+   "coding",
+   "coding",
+   "coding",
+   "coding"
+  ],
+  "started_unix": 1796039411.8961332
+ },
+ "prompt_size": {
+  "mean_actual_tokens": 9884.75,
+  "mean_estimated_tokens": 9873.166666666666,
+  "max_actual_tokens": 9913,
+  "chars_per_token_used": 2.997002997002997
+ },
+ "server_metrics": {
+  "requests_running_max": null,
+  "requests_waiting_max": null,
+  "draft_tokens_offered": null,
+  "draft_tokens_accepted": null,
+  "draft_acceptance": null,
+  "prefix_cache_hit_tokens": null,
+  "prefix_cache_query_tokens": null,
+  "prefix_cache_hit_rate": null,
+  "server_ttft_mean_s": null,
+  "server_tpot_mean_s": null,
+  "gpu_memory_used_bytes_max": null,
+  "gpu_power_watts_max": null
+ },
+ "gpu": {
+  "samples": 6,
+  "gpus": {
+   "0": {
+    "power_w_mean": 401.3566666666666,
+    "power_w_max": 569.29,
+    "memory_used_mib_max": 19670.0,
+    "util_pct_mean": 66.33333333333333,
+    "energy_j_sampled": 4757.223325
+   }
+  },
+  "energy_j_sampled_total": 4757.223325,
+  "j_per_completion_token": 0.8056263039796783,
+  "note": "energy is the trapezoid integral of sampled power: an estimate bounded by the sampling interval"
+ },
+ "gpu_sampler": "ssh:root@192.168.133.3",
+ "queue_s_source": [
+  "first_event"
+ ],
+ "notes": [
+  "queue_s is submit to the first SSE event; Basalt sends a role chunk before a request has a slot, so against Basalt use --return-progress (queue_s then ends at the first prompt_progress chunk) and read basalt_requests_waiting from the metrics"
+ ],
+ "config": {
+  "name": "4x16Ki",
+  "agents": 4,
+  "ctx": 16384,
+  "mix": "homog:coding",
+  "base": "http://192.168.133.3:18081",
+  "model": "inkling-2-mini",
+  "turns": 3,
+  "duration": 0.0,
+  "think_ms": 0.0,
+  "stagger_ms": 0.0,
+  "cpt": 2.997002997002997,
+  "seed": 1,
+  "max_tokens": null,
+  "fill": null,
+  "fill_scale": 1.0,
+  "temperature": 0.0,
+  "canary": false,
+  "cancel_frac": 0.0,
+  "cancel_phase": "mixed",
+  "cancel_prefill_ms": 500,
+  "cancel_decode_chunks": 16,
+  "shared_prefix_chars": 0,
+  "session_header": "x-session-id",
+  "read_timeout": 3600.0,
+  "metrics_interval": 1.0,
+  "scrape_metrics": true,
+  "gpu": "ssh:root@192.168.133.3",
+  "gpu_interval": 2.0,
+  "gpu_index": null,
+  "keep_chunk_ts": true,
+  "extra_body": {},
+  "return_progress": false,
+  "keep_text": true
+ }
+}

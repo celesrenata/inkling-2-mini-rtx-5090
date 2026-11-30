@@ -51,3 +51,18 @@ Four slots at 163,840 = 655,360 today. A-mse alone reaches about 788k; H3 about 
 
 ## Not done here
 No throughput numbers for H1-H3 (mixed IQ layers are visited three times in the core and the IQ kernels are the slow ones, so core IQ layers likely cost decode speed as well; unmeasured). No coding-fixture quality for any hybrid.
+
+## Throughput of H1-H3 (window 3, 188 s, IQ+RATFIRE engine, same fixtures; `results/ratfire2/window-3/`)
+Aggregate tok/s (1x coding / 1x struct / 4x coding / 4x struct) and engine done-line figures:
+| pack | saved GiB | KLD | agg tok/s | decode tok/s | acceptance | prefill tok/s |
+|---|---|---|---|---|---|---|
+| native (n1b) | 0 | 0.0066 | 332 / 327 / 550 / 638 | 395 | 0.650 | 18.5k |
+| A-mse (spec engine) | 1.78 | 0.0082 | 348 / 323 / 592 / 644 | 433 | 0.671 | 18.4k |
+| H1 | 1.80 | 0.0098 | 350 / 320 / 544 / 603 | 425 | 0.690 | 16.4k |
+| H2 | 2.5 | 0.0116 | 304 / 334 / 532 / 610 | 405 | 0.692 | 15.5k |
+| H3 | 3.0 | 0.0141 | 292 / 308 / 496 / 506 | 370 | 0.624 | 14.7k |
+| G2 (all IQ) | 5.73 | 0.0406 | 252 / 295 / 466 / 559 | 360 | 0.616 | 11.9k |
+All requests succeeded. Replies differ between packs, so decode tok/s and acceptance move with the text; run-to-run agreement is about +-5% (n1b vs live N1). Within that, the trend is monotonic: **every IQ layer added costs speed, prefill falls with the IQ share (18.5k to 11.9k), and no hybrid beats native or A-mse on throughput.** H3's 4x struct cell is 21% below native. The expected bandwidth win from fewer bytes does not appear at all at this kernel quality; only capacity is bought, at a price in both KLD and speed.
+
+## Consequence
+With the current IQ kernels, hybrids are a capacity trade (KLD up, speed flat to down), not a throughput option. A-mse is the only variant that is neutral or slightly positive on speed. A throughput case for IQ requires the kernels to reach near-native bytes-per-second first (profile, then repack/stage per RATFIRE 0037); until then the IQ route should not be pursued for speed.
