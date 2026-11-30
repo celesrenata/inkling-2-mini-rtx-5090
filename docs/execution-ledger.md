@@ -362,5 +362,5 @@ Readings: (1) No demonstrated regression of NVFP4 f6 vs Qwen on any gate; the op
 | 2026-11-30 13:01 | Six oversubscribed slots tested: 958,416 shared positions, overflow waits and spills to RAM, no errors; +16% aggregate at 16 Ki | done, `docs/ratfire2-14-six-slots.md` |
 | 2026-11-30 13:07 | **Six slots deployed persistently**: profile `nvfp4f6-6x256k-af6`, system-482 (`l9j1isli...`), input rev `cdee1ae` | done; rollback `nixos-rebuild switch --rollback` |
 | open | OmniRoute was last recorded publishing a 163,840 window for Inkling (provider model sync and the ten combos, 2026-11-29); not rechecked since the 262,144 change, so clients may not use the larger slots | check and update OmniRoute (not done) |
-| open | Host config repo edits uncommitted (repo holds unrelated uncommitted work); this repo 145+ commits ahead, unpushed, publication review pending | user decision |
+| open | Host config repo edits uncommitted (repo holds unrelated uncommitted work); this repo 156 commits ahead, unpushed, publication review pending | user decision |
 | open | Formal three-seed qualification of the full suite on A-f6; needle at 256K; Menagerie productive-task evaluation | not run |
