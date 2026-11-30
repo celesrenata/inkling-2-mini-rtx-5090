@@ -16,6 +16,7 @@
 #   MODEL_SHA256  optional sha256 of MODEL, checked in preflight
 #   ENGINE_FLAGS  extra flags appended to the unit's command line, checked against ENGINE_BIN --help
 #   ENGINE_ENV    space separated K=V added to the experiment drop-in
+#   PARALLEL, MAX_CONTEXT  replace the unit's --parallel / --max-context values
 #
 # Rules: no pkill/killall; production is not stopped until every preflight passed; the production drop-in
 # ratfire-ckpt.conf and the unit are never edited, the experiment is zz-experiment-<id>.conf; one restoration attempt, no
@@ -56,7 +57,7 @@ identity() {
 }
 
 check_env() { # sources $1 in a subshell-free way; sets EXP_ID ENGINE_BIN MODEL ENGINE_FLAGS ENGINE_ENV
-  unset EXP_ID ENGINE_BIN MODEL MODEL_SHA256 ENGINE_FLAGS ENGINE_ENV
+  unset EXP_ID ENGINE_BIN MODEL MODEL_SHA256 ENGINE_FLAGS ENGINE_ENV PARALLEL MAX_CONTEXT
   # shellcheck disable=SC1090
   . "$1" || die "cannot source $1"
   : "${EXP_ID:?EXP_ID}"
@@ -107,6 +108,8 @@ swap() {
   check_env "$envf" >/dev/null || exit 1
   rm -f "$DROPDIR"/zz-experiment-*.conf
   base=$(grep '^exec_start=' "$w/identity.txt" | cut -d= -f2- | sed -E "s# --model [^ ]+# --model $MODEL#; s# --engine-bin [^ ]+# --engine-bin $ENGINE_BIN#")
+  [ -n "${PARALLEL:-}" ] && base=$(printf '%s' "$base" | sed -E "s# --parallel [0-9]+# --parallel $PARALLEL#")
+  [ -n "${MAX_CONTEXT:-}" ] && base=$(printf '%s' "$base" | sed -E "s# --max-context [0-9]+# --max-context $MAX_CONTEXT#")
   {
     echo "[Service]"
     for kv in ${ENGINE_ENV:-}; do echo "Environment=$kv"; done

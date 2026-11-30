@@ -20,6 +20,8 @@ put() { for _ in 1 2 3; do scp -q "$1" "$HOST:$2" && return 0; sleep 2; done; ec
 
 bench() { # <tag>
   local tag=$1
+  if [ -n "${BENCH_SCRIPT:-}" ]; then "$BENCH_SCRIPT" "$tag" "$OUT" > "$OUT/$tag.log" 2>&1; echo "bench $tag rc=$?"
+    R 'L=$(ls -t /var/lib/inkling2-rtx/.cache/basalt/*/engine.log | head -1); grep -a "basalt serve: prompt\|grammar:" "$L"' > "$OUT/$tag.done-lines.txt" 2>/dev/null; return; fi
   # same run id for every config, so the prompts are identical; greedy (the load tool's default temperature is 0)
   # shellcheck disable=SC2086
   timeout 1500 "$LOAD" run --run-id rf2win --endpoint "$URL" --model inkling-2-mini --cells $CELLS --mix $MIXES \
