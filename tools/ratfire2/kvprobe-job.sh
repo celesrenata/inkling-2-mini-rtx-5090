@@ -5,7 +5,7 @@ BASALT=${BASALT:?}; LOCK=/run/arcane-gpu/5090.lock; M=/var/lib/vllm/models; O=/r
 for p in $PACKS; do
   n=${p%%:*}; f=${p#*:}
   for ctx in $CTXS; do
-    printf 'QUIT\n' | BASALT_NVFP4_READER=d1 BASALT_NVFP4_WRITER=f6 timeout 240 flock -xn $LOCK $BASALT --serve --model $M/$f --gpu 0 --max-context $ctx --kv nvfp4 --ppl-out /dev/null > $O/$n-$ctx.txt 2>&1
+    printf 'QUIT\n' | env ${ENVX:-} BASALT_NVFP4_READER=d1 BASALT_NVFP4_WRITER=f6 timeout 240 flock -xn $LOCK $BASALT --serve --model $M/$f --gpu 0 --max-context $ctx --kv nvfp4 --ppl-out /dev/null > $O/$n-$ctx.txt 2>&1
     echo "$n $ctx rc=$? | $(grep -a -E 'KV pool' $O/$n-$ctx.txt | head -1 | cut -c1-230)" >> $O/summary.txt
   done
 done
