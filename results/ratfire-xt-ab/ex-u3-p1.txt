@@ -1,0 +1,18 @@
+experts NVFP4: vs CPU (4 rows)                   max abs 5.641e-02  max rel 1.212e-05  ok
+  the replaced kernels vs CPU                    max abs 6.348e+01  max rel 1.364e-02  ok
+  new vs the replaced kernels                    max abs 6.349e+01  max rel 1.365e-02  ok
+experts NVFP4: 64 segments of 5 = each alone     bitwise
+experts NVFP4: 8 segments of 5 = each alone      bitwise
+experts NVFP4: a third off the card = all on it  bitwise
+experts NVFP4: every expert off the card         bitwise
+  the tickets after the calls                    zero
+experts MXFP8: vs CPU (4 rows)                   max abs 3.113e-01  max rel 5.505e-05  ok
+  the replaced kernels vs CPU                    max abs 7.808e+01  max rel 1.380e-02  ok
+  new vs the replaced kernels                    max abs 7.808e+01  max rel 1.385e-02  ok
+experts MXFP8: 64 segments of 5 = each alone     bitwise
+experts MXFP8: 8 segments of 5 = each alone      bitwise
+experts MXFP8: a third off the card = all on it  bitwise
+experts MXFP8: every expert off the card         bitwise
+  the tickets after the calls                    zero
+PASSED (0 failures)
+exit=0
