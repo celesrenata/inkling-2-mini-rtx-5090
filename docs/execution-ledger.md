@@ -348,12 +348,19 @@ Readings: (1) No demonstrated regression of NVFP4 f6 vs Qwen on any gate; the op
 ## RATFIRE II
 | Date | Item | State |
 |---|---|---|
-| 2026-11-30 | P0 persistence: `services.inkling2-rtx.ratfire.*` module options | written, parse-checked, not deployed |
-| 2026-11-30 | P0 lifecycle: `tools/ratfire2/gpu-experiment.sh` | preflight tested live, run/restore untested |
+| 2026-11-30 | P0 persistence: `services.inkling2-rtx.ratfire.*` module options | done; deployed via host config (system-481/482) |
+| 2026-11-30 | P0 lifecycle: `tools/ratfire2/gpu-experiment.sh` + window drivers | used for 21 bounded windows; every restore verified; fixes after 4 script bugs (see status report) |
 | 2026-11-30 | Production identity verified against the brief | `docs/ratfire2-00-p0-preserve.md` |
 | 2026-11-30 | P1 graft: native DSpark onto GSQ-RCO IQ3_S (G1), native-dense hybrid (G2), manifests | done, docs 01-02 |
 | 2026-11-30 | P2 controlled comparison N/A/G1/G2, IQ kernels on RATFIRE engine (patches-ratfire-iq) | done, docs 03-04 |
 | 2026-11-30 | Quality screen (KLD), per-layer IQ sensitivity, hybrids H1-H3, IQ kernel Nsight profile | done, IQ rejected, docs 05-07 |
 | 2026-11-30 | Patch 0042 int8 drafter KV under NVFP4; capacity readout | done, docs 08, 11 |
 | 2026-11-30 | A1M / A-f6 validation and short qualification (code edit 3 seeds, tool call 1 seed) | done, docs 09, 10, 12 |
-| 2026-11-30 | Frontier and recommendation: NDKV now, A-f6 pending decision; module profiles + eval check | **awaiting authorization**, `docs/ratfire2-recommendation.md` |
+| 2026-11-30 | Frontier and recommendation: NDKV now, A-f6 pending decision; module profiles + eval check | done, `docs/ratfire2-recommendation.md` |
+| 2026-11-30 12:28 | **A-f6 deployed (user decision)**: A-f6 pack, `basalt-ratfire-dkv`, int8 drafter KV, 4 x 245,760, via runtime drop-in | done; post-deploy checks: 4 x 228k concurrent ok, crossfile equal, needle 27/30 vs 28/30 (watch). `docs/ratfire2-13-af6-deployed.md` |
+| 2026-11-30 12:51 | Persistent: host flake input -> local `ratfire2` branch, profile `nvfp4f6-4x240k-af6` (system-481, switched by the user), drop-in removed | done |
+| 2026-11-30 13:01 | Six oversubscribed slots tested: 958,416 shared positions, overflow waits and spills to RAM, no errors; +16% aggregate at 16 Ki | done, `docs/ratfire2-14-six-slots.md` |
+| 2026-11-30 13:07 | **Six slots deployed persistently**: profile `nvfp4f6-6x256k-af6`, system-482 (`l9j1isli...`), input rev `cdee1ae` | done; rollback `nixos-rebuild switch --rollback` |
+| open | OmniRoute was last recorded publishing a 163,840 window for Inkling (provider model sync and the ten combos, 2026-11-29); not rechecked since the 262,144 change, so clients may not use the larger slots | check and update OmniRoute (not done) |
+| open | Host config repo edits uncommitted (repo holds unrelated uncommitted work); this repo 145+ commits ahead, unpushed, publication review pending | user decision |
+| open | Formal three-seed qualification of the full suite on A-f6; needle at 256K; Menagerie productive-task evaluation | not run |

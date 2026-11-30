@@ -4,7 +4,7 @@ Project Inkling: an inference engine for Thinking Machines Lab's Inkling 2 Mini 
 
 ## Status
 
-Phase I0 (reconnaissance) plus a no-GPU build phase. The repo holds documents, a Nix flake that builds pinned Basalt for Inkling 2 Mini (sm_120) and a disabled-by-default NixOS module skeleton. It has no measurements of Inkling on the 5090: nothing here has used the GPU or loaded the model. Build results are in `docs/build-log.md`. Claims that were not verified are marked as such.
+In production on esnixi since 2026-11-29: Inkling replaced the Qwen coding service on the 5090 (Qwen stays installed as rollback). Current configuration (2026-11-30, Operation RATFIRE II): the A-f6 pack with the RATFIRE engine plus patch 0042, six slots of up to 262,144 tokens sharing 958,416 positions, deployed through the NixOS module (`services.inkling2-rtx`, profile `nvfp4f6-6x256k-af6`). Current state and rollback: `docs/status-2026-11-30-ratfire2.md`; decision record: `docs/ratfire2-recommendation.md`; running log: `docs/execution-ledger.md`. The documents below are from the reconnaissance and build phases and describe that time.
 
 ## Identity
 
