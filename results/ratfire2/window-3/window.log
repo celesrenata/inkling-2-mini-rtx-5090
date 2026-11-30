@@ -1,0 +1,12 @@
+03:48:56 starts=1
+engine log idle for 527s
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-034933
+{"exp":"h1","ready":1,"load_s":6,"model":"/var/lib/vllm/models/ratfire2-H1.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/58b7e2ca95a74de7/engine.log"}
+bench h1 rc=0
+{"exp":"h2","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-H2.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/dfd7c3d9325f3e3a/engine.log"}
+bench h2 rc=0
+{"exp":"h3","ready":1,"load_s":6,"model":"/var/lib/vllm/models/ratfire2-H3.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/79f5436d880ad174/engine.log"}
+bench h3 rc=0
+restoring production
+restored: healthy, engine and model match the record, restore_s=7
+window seconds: 188
