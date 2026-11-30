@@ -1,0 +1,7 @@
+inkling2-quality run plan: profile=full3 kv=nvfp4 seed=2000 max-context=144384
+token counter: exact
+  toolcall       32K x125, 128K x20  (145 prompt hashes)
+  codeedit       32K x20, 128K x10  (30 prompt hashes)
+estimated wall time: 994 s (ESTIMATE from documented speeds, not a measurement)
+done in 937 s; results in results/ratfire2/qual-1/qual-a1m-q/results.json
+qual rc=0
