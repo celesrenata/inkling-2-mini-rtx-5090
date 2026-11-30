@@ -66,13 +66,13 @@ check_env() { # sources $1 in a subshell-free way; sets EXP_ID ENGINE_BIN MODEL 
   case $ENGINE_BIN in /nix/store/*) ;; *) die "engine binary must be a nix-store build (distinct identity)";; esac
   helptxt=$("$ENGINE_BIN" --help 2>&1) || true
   # --help lists flags Inkling still refuses at start (a refused flag cost 300 s twice), so known refusals are denied
-  for w in ${ENGINE_FLAGS:-}; do
-    case $w in
-      --draft-experts|--prompt-cache-every) die "flag $w is refused by the Inkling engine";;
-      --*) printf '%s' "$helptxt" | grep -q -- "$w" || die "engine does not list flag $w";;
+  for fl in ${ENGINE_FLAGS:-}; do
+    case $fl in
+      --draft-experts|--prompt-cache-every) die "flag $fl is refused by the Inkling engine";;
+      --*) printf '%s' "$helptxt" | grep -q -- "$fl" || die "engine does not list flag $fl";;
     esac
   done
-  for w in --prompt-cache --checkpoint-pool-mib; do printf '%s' "$helptxt" | grep -q -- "$w" || die "engine does not list $w"; done
+  for fl in --prompt-cache --checkpoint-pool-mib; do printf '%s' "$helptxt" | grep -q -- "$fl" || die "engine does not list $fl"; done
   MODEL=${MODEL:-$(prod_model)}
   case $MODEL in /home/*|/root/*) die "model must live outside /home and /root (the unit runs with ProtectHome): $MODEL";; esac
   [ -r "$MODEL" ] || die "model not readable: $MODEL"
@@ -94,12 +94,14 @@ preflight() {
 }
 
 begin() {
+  local w
   preflight "$@" || exit 1
   w=/var/lib/inkling2-rtx/ratfire2/window-$(date +%Y%m%d-%H%M%S); mkdir -p "$w"; identity "$w"
   echo "$w"
 }
 
 swap() {
+  local w envf t0 ready base
   w=$1; envf=$2; [ -d "$w" ] || die "no window dir $w"
   check_env "$envf" >/dev/null || exit 1
   rm -f "$DROPDIR"/zz-experiment-*.conf
@@ -125,6 +127,7 @@ swap() {
 }
 
 restore() {
+  local w t0 want wantm
   w=$1; t0=$(now)
   rm -f "$DROPDIR"/zz-experiment-*.conf
   if [ -f "$w/ratfire-ckpt.conf.saved" ] && ! cmp -s "$w/ratfire-ckpt.conf.saved" "$DROPDIR/ratfire-ckpt.conf"; then
