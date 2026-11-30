@@ -33,6 +33,12 @@ let
       args = [ "--kv" "nvfp4" "--parallel" "4" "--max-context" "245760" ];
       env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; BASALT_DSPARK_KV = "int8"; };
     };
+    # RATFIRE II A-f6, six oversubscribed slots: 958,416 positions shared (159,736 a slot when all six are full; one slot
+    # can reach 262,144). Overflow makes slots wait and moves idle conversations to RAM; measured no errors (docs/ratfire2-14).
+    "nvfp4f6-6x256k-af6" = {
+      args = [ "--kv" "nvfp4" "--parallel" "6" "--max-context" "262144" ];
+      env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; BASALT_DSPARK_KV = "int8"; };
+    };
     # fp8 fallback: 4 slots x 122,880 (B4: 124,928 positions a slot when all four are full).
     "fp8-4x120k" = {
       args = [ "--kv" "fp8" "--parallel" "4" "--max-context" "122880" ];
@@ -176,7 +182,7 @@ in
   };
   config = mkIf cfg.enable {
     assertions = [
-      { assertion = !(lib.elem cfg.profile [ "nvfp4f6-4x200k-dkv" "nvfp4f6-4x240k-af6" ]) || (cfg.ratfire.enable && lib.hasInfix "ratfire-dkv" (toString cfg.ratfire.enginePackage.name or ""));
+      { assertion = !(lib.elem cfg.profile [ "nvfp4f6-4x200k-dkv" "nvfp4f6-4x240k-af6" "nvfp4f6-6x256k-af6" ]) || (cfg.ratfire.enable && lib.hasInfix "ratfire-dkv" (toString cfg.ratfire.enginePackage.name or ""));
         message = "services.inkling2-rtx: the -dkv/-af6 profiles need ratfire.enable and ratfire.enginePackage = basalt-ratfire-dkv (patch 0042)."; }
       { assertion = builtins.elem cfg.host loopback; message = "services.inkling2-rtx.host must be loopback (127.0.0.1 or ::1)."; }
       { assertion = cfg.port != 0; message = "services.inkling2-rtx.port must be set; no port has been chosen."; }

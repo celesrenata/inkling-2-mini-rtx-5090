@@ -54,6 +54,9 @@ let
   dkv = evalWith { services.inkling2-rtx = base // { profile = "nvfp4f6-4x200k-dkv";
                                                      ratfire = { enable = true; enginePackage = self.packages.${system}.basalt-ratfire-dkv; }; }; };
   dsvc = dkv.config.systemd.services.inkling2-rtx;
+  six = evalWith { services.inkling2-rtx = base // { profile = "nvfp4f6-6x256k-af6";
+                                                     ratfire = { enable = true; enginePackage = self.packages.${system}.basalt-ratfire-dkv; }; }; };
+  six6 = six.config.systemd.services.inkling2-rtx;
   rfOk =
     lib.hasInfix "--engine-bin" rsvc.serviceConfig.ExecStart
     && lib.hasInfix "basalt-inkling2-ratfire-spec" rsvc.serviceConfig.ExecStart
@@ -66,7 +69,9 @@ let
     && failed dkv == [ ]
     && lib.hasInfix "--max-context 204800" dsvc.serviceConfig.ExecStart
     && lib.hasInfix "basalt-inkling2-ratfire-dkv" dsvc.serviceConfig.ExecStart
-    && dsvc.environment.BASALT_DSPARK_KV == "int8";
+    && dsvc.environment.BASALT_DSPARK_KV == "int8"
+    && failed six == [ ]
+    && lib.hasInfix "--parallel 6 --max-context 262144" six6.serviceConfig.ExecStart;
   svcPlain = on.config.systemd.services.inkling2-rtx;
   svc = on.config.systemd.services.inkling2-rtx;
   failed = cfg: lib.filter (a: !a.assertion) cfg.config.assertions;
