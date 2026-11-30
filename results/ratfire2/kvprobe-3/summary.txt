@@ -1,0 +1,1 @@
+N 1048576 rc=0 | basalt inkling2: KV pool: 10597 MiB, 897843 positions across the 1 slot (897843 a slot when all are full; one slot can reach 897843)
