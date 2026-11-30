@@ -32,6 +32,11 @@ let
     "--conversation-cache-mib" (toString cfg.conversationCacheMiB)
     "--conversation-cache-slots" (toString cfg.conversationCacheSlots)
   ];
+  ratfireArgs = lib.optionals cfg.ratfire.enable [
+    "--engine-bin" "${cfg.ratfire.enginePackage}/bin/basalt"
+    "--prompt-cache" (toString cfg.ratfire.promptCache)
+    "--checkpoint-pool-mib" (toString cfg.ratfire.checkpointPoolMiB)
+  ];
   switchTool = pkgs.writeShellScriptBin "inkling2-engine-switch" ''
     export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.curl pkgs.gawk pkgs.gnugrep pkgs.gnused pkgs.util-linux pkgs.systemd ]}:$PATH
     export QWEN_UNIT=${cfg.switch.qwenUnit} INKLING_UNIT=inkling2-rtx.service
@@ -110,6 +115,30 @@ in
       default = "fp8";
       description = "BASALT_PROMPT_ATTN (patch 0201): fp8 = block-scaled FP8 prompt attention (the canary's performance setting; 14% faster than f16 in the full3 screen, quality gates passed); f16 = the conservative diagnostic option.";
     };
+    ratfire = {
+      enable = mkEnableOption "the adopted RATFIRE production settings (checkpoint reuse, U=3 expert staging, batch speculation 1..7), replacing the runtime drop-in /run/systemd/system/inkling2-rtx.service.d/ratfire-ckpt.conf";
+      enginePackage = mkOption {
+        type = types.package;
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.basalt-ratfire-spec;
+        defaultText = "basalt-ratfire-spec package of this flake";
+        description = "Basalt build passed as --engine-bin: the frozen candidate plus patches 0036, 0037, 0039 and 0041 (flake attr basalt-ratfire-spec). An experimental build needs its own attr and identity; never reuse this one.";
+      };
+      promptCache = mkOption { type = types.ints.positive; default = 24; description = "--prompt-cache entries."; };
+      checkpointPoolMiB = mkOption { type = types.ints.positive; default = 8192; description = "--checkpoint-pool-mib. Page-locked host memory, not VRAM."; };
+      environment = mkOption {
+        type = types.attrsOf types.str;
+        default = {
+          BASALT_CKPT_STRIDE = "2048";
+          BASALT_CKPT_MSG = "2";
+          BASALT_CKPT_MSG_IDS = "200000,200001,200002,200003";
+          BASALT_CKPT_SLOT_ALL = "1";
+          BASALT_XT_U = "3";
+          BASALT_BATCH_SPEC_MIN = "1";
+          BASALT_BATCH_SPEC_MAX = "7";
+        };
+        description = "RATFIRE environment, equal to the 2026-11-30 production drop-in. Override single keys with mkForce.";
+      };
+    };
     switch = {
       enable = mkEnableOption "the inkling2-engine-switch command (drain-first Qwen <-> Inkling switching with rollback; never run by a unit)";
       qwenUnit = mkOption { type = types.str; default = "qwen27b.service"; description = "The production Qwen unit."; };
@@ -154,13 +183,14 @@ in
       # the server keeps its engine log and caches under $HOME; the unit's StateDirectory is the only writable place
       environment = { ARCANE_GPU_LOCK = cfg.gpuLockFile; HOME = "/var/lib/inkling2-rtx"; XDG_CACHE_HOME = "/var/lib/inkling2-rtx/cache"; }
         // prof.env
+        // lib.optionalAttrs cfg.ratfire.enable cfg.ratfire.environment
         // { BASALT_PROMPT_ATTN = cfg.promptAttention; }
         // lib.optionalAttrs (cfg.promptQuantum > 0) { BASALT_PROMPT_QUANTUM = toString cfg.promptQuantum; };
       serviceConfig = {
         User = cfg.user;
         Group = cfg.group;
         ExecStart = ''
-          ${launcher} ${cfg.package}/bin/inkling2-api --model ${cfg.modelPath} --host ${cfg.host} --port ${toString cfg.port} --alias ${cfg.modelAlias} ${lib.escapeShellArgs (prof.args ++ parkArgs ++ cfg.extraArgs)}
+          ${launcher} ${cfg.package}/bin/inkling2-api --model ${cfg.modelPath} --host ${cfg.host} --port ${toString cfg.port} --alias ${cfg.modelAlias} ${lib.escapeShellArgs (prof.args ++ parkArgs ++ ratfireArgs ++ cfg.extraArgs)}
         '';
         # readiness: the unit is active only once Basalt's /health answers (curl fails after readyTimeoutSec)
         ExecStartPost = "${pkgs.curl}/bin/curl --silent --fail --output /dev/null --retry 1000 --retry-delay 2 --retry-connrefused --retry-max-time ${toString cfg.readyTimeoutSec} ${healthUrl}";
