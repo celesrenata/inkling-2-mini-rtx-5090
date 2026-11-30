@@ -21,6 +21,8 @@ let
   ratfireTrace = ratfire ++ patchPick [ "0036" "0037" "0039" ];
   ratfireMx = ratfire ++ patchPick [ "0036" "0037" "0040" ];
   ratfireSpec = ratfire ++ patchPick [ "0036" "0037" "0039" "0041" ];
+  # RATFIRE II: ratfireSpec plus the GSQ-RCO loader and IQ/Q2_0 expert kernels rebased on it (patches-ratfire-iq)
+  ratfireIq = ratfireSpec ++ [ ../patches-ratfire-iq/0301-ratfire-iq-ultra-loader-rebased-on-ratfire.patch ../patches-ratfire-iq/0302-ratfire-iq-expert-kernels-rebased-on-ratfire.patch ];
 in
 {
   basalt-ratfire-xu6 = mk { patches = ratfireXu6; pname = "basalt-inkling2-ratfire-xu6"; };
@@ -28,6 +30,8 @@ in
   basalt-ratfire-trace = mk { patches = ratfireTrace; pname = "basalt-inkling2-ratfire-trace"; };
   basalt-ratfire-mx = mk { patches = ratfireMx; pname = "basalt-inkling2-ratfire-mx"; };
   basalt-ratfire-mx-tests = mk { patches = ratfireMx; withTests = true; pname = "basalt-inkling2-ratfire-mx-tests"; };
+  basalt-ratfire-iq = mk { patches = ratfireIq; pname = "basalt-inkling2-ratfire-iq"; };
+  basalt-ratfire-iq-tests = mk { patches = ratfireIq; withTests = true; pname = "basalt-inkling2-ratfire-iq-tests"; };
   basalt-ratfire-spec = mk { patches = ratfireSpec; pname = "basalt-inkling2-ratfire-spec"; };
   basalt-ratfire-xu = mk { patches = ratfireXu; pname = "basalt-inkling2-ratfire-xu"; };
   basalt-ratfire-xu-tests = mk { patches = ratfireXu; withTests = true; pname = "basalt-inkling2-ratfire-xu-tests"; };
