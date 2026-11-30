@@ -1,0 +1,38 @@
+04:17:29 starts=3
+stopped
+ssh: connect to host 192.168.133.3 port 22: Operation timed out
+A 1048576 rc=0 | basalt inkling2: KV pool: 12421 MiB, 1048576 positions across the 1 slot (1048576 a slot when all are full; one slot can reach 1048576)
+restored: healthy, engine and model match the record, restore_s=4
+window seconds 42
+04:18:12 starts=4
+04:18:33 starts=4
+04:18:53 starts=4
+04:19:14 starts=4
+04:19:34 starts=4
+04:19:55 starts=4
+04:20:16 starts=4
+04:20:36 starts=4
+04:20:57 starts=4
+04:21:17 starts=4
+04:21:38 starts=4
+04:21:59 starts=4
+04:22:19 starts=4
+04:22:40 starts=4
+04:23:01 starts=4
+04:23:21 starts=4
+04:23:41 starts=4
+04:24:02 starts=4
+04:24:23 starts=4
+04:24:43 starts=3
+04:25:03 starts=3
+04:25:24 starts=3
+04:25:44 starts=2
+engine log idle for 446s
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-042605
+{"exp":"a-ctl","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-A-mse-allnvfp4-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/b1aa060799b992bf/engine.log"}
+bench a-ctl rc=0
+{"exp":"a-dkv","ready":1,"load_s":6,"model":"/var/lib/vllm/models/ratfire2-A-mse-allnvfp4-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/b1aa060799b992bf/engine.log"}
+bench a-dkv rc=0
+restoring production
+restored: healthy, engine and model match the record, restore_s=7
+window seconds: 113

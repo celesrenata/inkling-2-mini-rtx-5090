@@ -1,0 +1,19 @@
+04:06:07 starts=1
+stopped
+N 163840 rc=0 | basalt inkling2: KV pool: 10597 MiB, 163840 positions across the 1 slot (163840 a slot when all are full; one slot can reach 163840)
+N 655360 rc=0 | basalt inkling2: KV pool: 10597 MiB, 655360 positions across the 1 slot (655360 a slot when all are full; one slot can reach 655360)
+N 1048576 rc=0 | basalt inkling2: KV pool: 10597 MiB, 773324 positions across the 1 slot (773324 a slot when all are full; one slot can reach 773324)
+N 1310720 rc=1 | 
+N 1572864 rc=1 | 
+A 163840 rc=0 | basalt inkling2: KV pool: 12421 MiB, 163840 positions across the 1 slot (163840 a slot when all are full; one slot can reach 163840)
+A 655360 rc=0 | basalt inkling2: KV pool: 12421 MiB, 655360 positions across the 1 slot (655360 a slot when all are full; one slot can reach 655360)
+A 1048576 rc=0 | basalt inkling2: KV pool: 12421 MiB, 907673 positions across the 1 slot (907673 a slot when all are full; one slot can reach 907673)
+A 1310720 rc=1 | 
+A 1572864 rc=1 | 
+H3 163840 rc=0 | basalt inkling2: KV pool: 13697 MiB, 163840 positions across the 1 slot (163840 a slot when all are full; one slot can reach 163840)
+H3 655360 rc=0 | basalt inkling2: KV pool: 13697 MiB, 655360 positions across the 1 slot (655360 a slot when all are full; one slot can reach 655360)
+H3 1048576 rc=0 | basalt inkling2: KV pool: 13697 MiB, 999424 positions across the 1 slot (999424 a slot when all are full; one slot can reach 999424)
+H3 1310720 rc=1 | 
+H3 1572864 rc=1 | 
+restored: healthy, engine and model match the record, restore_s=4
+window seconds 58
