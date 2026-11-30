@@ -44,6 +44,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="fixture split (iq/splits.py): the seed must lie in the split; code-edit uses the split's tasks")
     r.add_argument("--holdout-ledger", default=None, help="holdout ledger file (default results/holdout-ledger.json)")
     r.add_argument("--label", default=None, help="run label recorded in the run info; required for --split holdout")
+    r.add_argument("--only-hashes", default=None, help="run only the cases whose prompt hash is listed: comma list, or a "
+                   "fixture JSON file (items[].prompt_hash; --only-roles narrows it); the profile and seed must be the ones "
+                   "the hashes came from")
+    r.add_argument("--only-roles", type=_csv, default=None, help="with a fixture file: only items of these roles")
     r.add_argument("--dry-run", action="store_true", help="build and hash prompts, print the plan, start nothing")
 
     c = sub.add_parser("compare", help="compare two result dirs/files with gates G1-G4")

@@ -1,0 +1,176 @@
+From ad5053c8ebac9fd714949e1420573c0f666ff13e Mon Sep 17 00:00:00 2001
+From: inkling <a@b>
+Date: Sun, 29 Nov 2026 18:22:01 -0800
+Subject: [PATCH] serve: a thinking block the model reopens after a budget
+ close is closed again and the answer block opened (Inkling 2)
+
+The budget's close (<|end_message|>) ends only the block; a greedy model at 64-137K opened another thinking block, and with the budget gone (budget = None) nothing bounded it: empty answer, whole output cap used (full3: 5 of 15 budget wraps). The wrap now keeps the budget at the tokens thought, so the first token of a reopened block wraps again, and that second wrap writes <|end_message|><|message_model|><|content_text|>. Counter basalt_server_events_total{event=thinking_reopened_closed}; the first 8 tokens after a close are logged as block markers and dots (no content).
+---
+ serve/models/__init__.py                     |  1 +
+ serve/models/inkling2.py                     |  1 +
+ serve/prometheus.py                          |  9 ++++++
+ serve/service.py                             | 29 ++++++++++++++++++--
+ serve/tests/test_thinking_budget_dialects.py | 22 +++++++++++++++
+ 5 files changed, 60 insertions(+), 2 deletions(-)
+
+diff --git a/serve/models/__init__.py b/serve/models/__init__.py
+index b2754f24..f8d25e24 100644
+--- a/serve/models/__init__.py
++++ b/serve/models/__init__.py
+@@ -9,6 +9,7 @@ class Dialect:
+     name = ""
+     stop_texts: tuple[str, ...] = ()        # texts that end the model's turn
+     reasoning_close = ""                    # closes thinking the model left open, or that reached its budget or repeats one token
++    answer_opening = ""                     # what the server writes after a close to open the answer itself (block dialects)
+     forced_call_ends_reply = False          # a named tool_choice ends the reply after its one call
+     nothink_lead = ""                       # text between a no-thinking prompt and a forced call's opening
+     call_newlines = 2                       # newlines the model writes between its thinking and a call
+diff --git a/serve/models/inkling2.py b/serve/models/inkling2.py
+index 72f650ca..256b5dfc 100644
+--- a/serve/models/inkling2.py
++++ b/serve/models/inkling2.py
+@@ -517,6 +517,7 @@ class Inkling2(Dialect):
+     name = "inkling2"
+     stop_texts = (END_TURN,)
+     reasoning_close = END               # a thinking block closes with its own end; the model opens the next block
++    answer_opening = HEADER + TEXT      # the text block the server opens when the model reopens thinking after a close
+     call_newlines = 0
+     image_pad = IMAGE_PAD
+     image_start = IMAGE
+diff --git a/serve/prometheus.py b/serve/prometheus.py
+index 0c3083da..1c1cefee 100644
+--- a/serve/prometheus.py
++++ b/serve/prometheus.py
+@@ -48,6 +48,11 @@ class PromStats:
+         self.finished: dict[str, int] = {}
+         self.drafts_offered = 0
+         self.drafts_accepted = 0
++        self.events: dict[str, int] = {}          # server-side protocol and engine events by name
++
++    def event(self, name: str) -> None:
++        self.events[name] = self.events.get(name, 0) + 1
++
+ 
+     def record(self, *, finish: str, ttft_s: float | None, duration_s: float | None,
+                decode_ms: float | None, output_tokens: int,
+@@ -73,6 +78,7 @@ class PromStats:
+             "finished": dict(self.finished),
+             "drafts_offered": self.drafts_offered,
+             "drafts_accepted": self.drafts_accepted,
++            "events": dict(self.events),
+         }
+ 
+ 
+@@ -199,6 +205,9 @@ def render_prometheus(entries: list[tuple[dict, dict]]) -> str:
+             b.add("basalt_requests_finished_total", "counter", "Count of finished requests by finish reason.",
+                   ml + [("finished_reason", reason)], count)
+ 
++        for name, count in sorted((p.get("events") or {}).items()):
++            b.add("basalt_server_events_total", "counter", "Server protocol and engine events by name.",
++                  ml + [("event", name)], count)
+         b.add("basalt_draft_tokens_total", "counter",
+               "Total number of speculative draft tokens proposed.", ml, int(p.get("drafts_offered") or 0))
+         b.add("basalt_draft_tokens_accepted_total", "counter",
+diff --git a/serve/service.py b/serve/service.py
+index a0a5684a..81079ff8 100644
+--- a/serve/service.py
++++ b/serve/service.py
+@@ -1615,6 +1615,8 @@ class Service:
+                     # answer now stops an engine that takes `stop_soon` at its own pace (see the pass below)
+                     soft_stops = "stop_soon" in inspect.signature(self.engine.generate).parameters
+                     closed_early = False                # the thinking was already closed once
++                    post_close = None                   # the structure of the first tokens after a wrap (a list while recording)
++                    wrapped_once = False                # a wrap closed the thinking block; a block it reopens ends at once
+                     pt_settled = False                  # the engine's PT line was applied to the total cap
+                     run_id, run_n = None, 0             # the token the thinking is repeating, and how often in a row
+                     reply_at = None                     # the prompt's token count where this reply's own tokens begin (once a pass continues it)
+@@ -1708,6 +1710,11 @@ class Service:
+                                     run_n = 0
+                                 thinking_n += parser.state == "reasoning"
+                                 piece = detok.push(t)
++                                if post_close is not None:      # block markers by name, any other token as a dot
++                                    post_close.append(piece if piece.startswith("<|") and piece.endswith("|>") else "·")
++                                    if len(post_close) >= 8:
++                                        print("[server] after the close: " + " ".join(post_close), flush=True)
++                                        post_close = None
+                                 tail = (tail + piece)[-2:]
+                                 state0 = parser.state
+                                 evs = cut(parser.feed(piece))
+@@ -1859,17 +1866,35 @@ class Service:
+                                 break
+                             print("[server] the model ended while thinking, closing it for an answer", flush=True)
+                         elif wrap:
+-                            budget = None
++                            # A block dialect's close ends only the block: the model opens the next one itself, and a
++                            # greedy model at long context can open another thinking block, which nothing bounds once
++                            # the budget is gone (empty answer, the whole cap used). The guard keeps the budget at what
++                            # was thought, so the first token of a reopened block wraps again, and that second wrap
++                            # opens the answer block itself.
++                            reopened = wrapped_once and thought > 0 and bool(self.dialect.answer_opening) and not force
++                            guard = bool(self.dialect.answer_opening) and self.dialect.thinks_in_blocks
++                            budget = thought if guard and not force and not reopened else None
++                            wrapped_once = wrapped_once or guard
+                             if self.dialect.thinks_in_blocks and force:
+                                 close_ids = self.tok.encode(self.dialect.reasoning_close, parse_special=True)
+                                 close_n = len(close_ids)
+                                 extra = close_ids + self.tok.encode(force, parse_special=True)
++                            elif reopened:
++                                extra = self.tok.encode(self.dialect.reasoning_close + self.dialect.answer_opening,
++                                                        parse_special=True)
+                             else:
+                                 extra = self.tok.encode(self.dialect.reasoning_close + (force or ""), parse_special=True)
+                             force = None
+                             if max_new - n - len(extra) < 1:
+                                 break                   # no room to answer: "length"
+-                            if asked:
++                            if post_close:
++                                print("[server] after the close: " + " ".join(post_close), flush=True)
++                            post_close = []
++                            if reopened:
++                                self.prom.event("thinking_reopened_closed")
++                                print(f"[server] thinking reopened after a close ({thought} tokens in all), closing it and "
++                                      f"opening the answer", flush=True)
++                            elif asked:
+                                 print(f"[server] answer now: closing the thinking after {thinking_n} tokens", flush=True)
+                             elif looped:
+                                 print(f"[server] thinking repeated one token {run_n} times, ending it", flush=True)
+diff --git a/serve/tests/test_thinking_budget_dialects.py b/serve/tests/test_thinking_budget_dialects.py
+index 97ad2bf3..d3797340 100644
+--- a/serve/tests/test_thinking_budget_dialects.py
++++ b/serve/tests/test_thinking_budget_dialects.py
+@@ -259,6 +259,27 @@ class Inkling2Budget(unittest.TestCase):
+         self.assertEqual(caps[1], 2000 - 15)                    # uncapped once in content
+         self.assertEqual(body["choices"][0]["message"]["content"], long_ans)
+ 
++    def test_thinking_reopened_after_the_budget_close_is_closed_again(self):
++        """The 64-137K greedy failure of the Inkling quality runs: the budget's close ends the thinking block, the
++        model opens another thinking block, and with the budget spent nothing bounded it (empty answer, cap used).
++        The server closes the reopened block at once and opens the answer block itself."""
++        H, TH, TX, E, ET = self.HEADER, self.THINK, self.TEXT, self.END, self.END_TURN
++        full = H + TH + THOUGHT + E + H + TX + ANSWER + E + ET
++        def script(prompt, pass_n):
++            if prompt.endswith(H + TX):
++                return ANSWER + E + ET                      # the answer block the server opened
++            if prompt.endswith(E) and TH in prompt:
++                return H + TH + "Still weighing it. " * 500  # thinking again, nothing ends it
++            idx = prompt.rfind(H + TH)
++            return full[len(prompt[idx:]):] if idx >= 0 else full
++        code, body, caps, prompts = self.run_budget(script, budget=20)
++        self.assertEqual(code, 200, body)
++        choice = body["choices"][0]
++        self.assertEqual(choice["message"]["content"], ANSWER)
++        self.assertEqual(choice["finish_reason"], "stop")
++        self.assertLess(len(choice["message"]["reasoning_content"]), 19 + 60)     # the reopened block is cut short
++        self.assertTrue(self.tok.decode(prompts[-1]).endswith(E + H + TX))
++        self.assertEqual(len(prompts), 4)                       # capped pass, its resumption, the reopened block, the answer
+ 
+ if __name__ == "__main__":
+     unittest.main()
+@@ -300,3 +321,4 @@ class PassesRate(unittest.TestCase):
+         self.assertLess(r["decode_tok_s"], 1000)
+         t = svc.metrics()["totals"]
+         self.assertEqual(t["decode_ms"], 200 + second)
++
+-- 
+2.56.1
+

@@ -1,51 +1,3 @@
-diff --git a/esnixi/inkling2-engine.nix b/esnixi/inkling2-engine.nix
-new file mode 100644
-index 0000000..1e1138d
---- /dev/null
-+++ b/esnixi/inkling2-engine.nix
-@@ -0,0 +1,40 @@
-+{ config, lib, pkgs, inputs, ... }:
-+# inkling2-engine.nix -- Basalt serving Inkling 2 Mini on the 5090, as a thin wrapper around the
-+# inkling-2-mini-rtx-5090 flake's module (inputs.inkling2.nixosModules.default). Mirrors qwen3-engine.nix.
-+# Default off. No port and no model file are chosen yet: both must be set before enabling.
-+let
-+  cfg = config.my.engines.inkling2Native;
-+in
-+{
-+  imports = [ inputs.inkling2.nixosModules.default ];
-+  options.my.engines.inkling2Native = {
-+    enable = lib.mkEnableOption "Basalt serving Inkling 2 Mini on the 5090 (mutually exclusive with qwen3Native)";
-+    port = lib.mkOption {
-+      type = lib.types.port;
-+      default = 0;
-+      description = "Loopback port. Not chosen yet (0): the user picks it.";
-+    };
-+    modelFile = lib.mkOption {
-+      type = lib.types.str;
-+      default = "";
-+      description = "Path of the converted .basalt pack. Not fetched by anything here.";
-+    };
-+  };
-+  config = lib.mkIf cfg.enable {
-+    assertions = [{
-+      assertion = !config.my.engines.qwen3Native.enable;
-+      message = "my.engines.inkling2Native and my.engines.qwen3Native both want the 5090; enable one.";
-+    }];
-+    services.inkling2-rtx = {
-+      enable = true;
-+      package = inputs.inkling2.packages."x86_64-linux".inkling2;
-+      modelPath = cfg.modelFile;
-+      port = cfg.port;
-+      host = "127.0.0.1";
-+      user = "vllm";
-+      group = "vllm";
-+      gpuLockFile = "/run/arcane-gpu/5090.lock";
-+      gpuLaunch = ./gpu_launch.py;
-+    };
-+  };
-+}
-diff --git a/flake.nix b/flake.nix
-index 3e45d94..ff95c62 100644
 --- a/flake.nix
 +++ b/flake.nix
 @@ -41,6 +41,9 @@
@@ -58,3 +10,84 @@ index 3e45d94..ff95c62 100644
  
      # Window managers and desktop environments
      hyprland.url = "github:hyprwm/Hyprland";                     # Official Hyprland flake (0.56)
+--- a/esnixi/vllm-proxy.nix
++++ b/esnixi/vllm-proxy.nix
+@@ -1,7 +1,7 @@
+ { ... }:
+ 
+ {
+-  imports = [ ./comfy-worker.nix ./vllm-idle.nix ./qwen3-engine.nix ];
++  imports = [ ./comfy-worker.nix ./vllm-idle.nix ./qwen3-engine.nix ./inkling2-engine.nix ];
+ 
+   # The mkyt native engine is the sole 5090 coder. The source-built vLLM
+   # coder (esnixi/vllm.nix: vllm.service, vllm-5090-fallback, vllm-switcher)
+--- /dev/null
++++ b/esnixi/inkling2-engine.nix
+@@ -0,0 +1,67 @@
++{ config, lib, pkgs, inputs, ... }:
++# inkling2-engine.nix -- Basalt serving Inkling 2 Mini on the 5090, a thin wrapper around the
++# inkling-2-mini-rtx-5090 flake's module (inputs.inkling2.nixosModules.default). Mirrors qwen3-engine.nix.
++#
++# Qwen stays the boot engine. This unit is defined but never wantedBy anything: it starts only through
++# `inkling2-engine-switch switch inkling`, which drains Qwen, stops it, verifies the 5090 lease is free, starts
++# Inkling, checks health and model identity, turns OmniRoute routing over, and restores Qwen if any step fails.
++# Both engines never hold the GPU together (the lease /run/arcane-gpu/5090.lock). Default off.
++let
++  cfg = config.my.engines.inkling2Native;
++in
++{
++  imports = [ inputs.inkling2.nixosModules.default ];
++  options.my.engines.inkling2Native = {
++    enable = lib.mkEnableOption "the Inkling 2 Mini unit and the inkling2-engine-switch command (the unit is never started at boot)";
++    profile = lib.mkOption {
++      type = lib.types.enum [ "nvfp4f6-4x160k" "fp8-4x120k" ];
++      default = "nvfp4f6-4x160k";
++      description = "nvfp4f6-4x160k: the frozen canary candidate (NVFP4 KV, writer f6, reader d1, 4 slots x 163,840 positions including the reply). fp8-4x120k: the conservative alternative (4 x 122,880).";
++    };
++    promptAttention = lib.mkOption {
++      type = lib.types.enum [ "fp8" "f16" ];
++      default = "fp8";
++      description = "fp8 for the performance canary, f16 as the conservative diagnostic option.";
++    };
++    port = lib.mkOption { type = lib.types.port; default = 18081; description = "Loopback port."; };
++    modelFile = lib.mkOption {
++      type = lib.types.str;
++      default = "${config.my.paths.vllmModels}/Inkling-2-Mini-NVFP4-MX8.basalt";
++      description = "The converted .basalt pack. It must live outside /home (the unit runs with ProtectHome); copy it from /home/celes/inkling-models once, with the Qwen service untouched.";
++    };
++    routing = {
++      url = lib.mkOption { type = lib.types.nullOr lib.types.str; default = null; description = "OmniRoute base URL for the switch's routing step."; };
++      keyFile = lib.mkOption { type = lib.types.nullOr lib.types.str; default = null; description = "File with an OmniRoute management key (sops secret path)."; };
++      qwenConnections = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; description = "OmniRoute provider connection ids of the Qwen engine."; };
++      inklingConnections = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; description = "OmniRoute provider connection ids of the Inkling engine."; };
++    };
++  };
++  config = lib.mkIf cfg.enable {
++    services.inkling2-rtx = {
++      enable = true;
++      # the frozen candidate (patches 0001-0006, 0010-0029, 0201); the default of the flake's module
++      package = inputs.inkling2.packages."x86_64-linux".inkling2-candidate;
++      modelPath = cfg.modelFile;
++      port = cfg.port;
++      host = "127.0.0.1";
++      user = "vllm";
++      group = "vllm";
++      gpuLockFile = "/run/arcane-gpu/5090.lock";
++      gpuLaunch = ./gpu_launch.py;
++      profile = cfg.profile;
++      promptAttention = cfg.promptAttention;
++      promptQuantum = 4096;
++      conversationCacheMiB = 0;   # patch 0026 parking stays off (no measured gain)
++      switch = {
++        enable = true;
++        qwenUnit = "qwen27b.service";
++        qwenPort = 8010;
++        qwenModel = "qwen3.8-27b-nvfp4";
++        omnirouteUrl = cfg.routing.url;
++        omnirouteKeyFile = cfg.routing.keyFile;
++        qwenConnections = cfg.routing.qwenConnections;
++        inklingConnections = cfg.routing.inklingConnections;
++      };
++    };
++  };
++}
