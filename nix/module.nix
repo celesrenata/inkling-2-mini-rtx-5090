@@ -21,6 +21,18 @@ let
       args = [ "--kv" "nvfp4" "--parallel" "4" "--max-context" "163840" ];
       env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; };
     };
+    # RATFIRE II NDKV: native pack, int8 drafter KV (patch 0042; needs ratfire.enginePackage = basalt-ratfire-dkv).
+    # Engine readout 2026-11-30: 825,752 positions across 4 slots (206,438 a slot when all are full).
+    "nvfp4f6-4x200k-dkv" = {
+      args = [ "--kv" "nvfp4" "--parallel" "4" "--max-context" "204800" ];
+      env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; BASALT_DSPARK_KV = "int8"; };
+    };
+    # RATFIRE II A-f6: the A-f6 pack (layers 20-23 NVFP4 from MXFP8, f6 rule) with int8 drafter KV (basalt-ratfire-dkv).
+    # Engine readout 2026-11-30: 983,040 positions across 4 slots (245,760 a slot when all are full). Experimental: needs authorization.
+    "nvfp4f6-4x240k-af6" = {
+      args = [ "--kv" "nvfp4" "--parallel" "4" "--max-context" "245760" ];
+      env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; BASALT_DSPARK_KV = "int8"; };
+    };
     # fp8 fallback: 4 slots x 122,880 (B4: 124,928 positions a slot when all four are full).
     "fp8-4x120k" = {
       args = [ "--kv" "fp8" "--parallel" "4" "--max-context" "122880" ];
@@ -164,6 +176,8 @@ in
   };
   config = mkIf cfg.enable {
     assertions = [
+      { assertion = !(lib.elem cfg.profile [ "nvfp4f6-4x200k-dkv" "nvfp4f6-4x240k-af6" ]) || (cfg.ratfire.enable && lib.hasInfix "ratfire-dkv" (toString cfg.ratfire.enginePackage.name or ""));
+        message = "services.inkling2-rtx: the -dkv/-af6 profiles need ratfire.enable and ratfire.enginePackage = basalt-ratfire-dkv (patch 0042)."; }
       { assertion = builtins.elem cfg.host loopback; message = "services.inkling2-rtx.host must be loopback (127.0.0.1 or ::1)."; }
       { assertion = cfg.port != 0; message = "services.inkling2-rtx.port must be set; no port has been chosen."; }
       { assertion = cfg.modelPath != ""; message = "services.inkling2-rtx.modelPath must be set."; }

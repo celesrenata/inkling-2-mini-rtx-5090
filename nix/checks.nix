@@ -47,6 +47,26 @@ let
     && sw.config.systemd.services.inkling2-rtx.serviceConfig ? ExecStartPost
     && lib.length (failed inHome) == 1          # a model under /home is unreadable with ProtectHome
     && lib.length (failed halfSwitch) == 1;     # a routing URL without its key file
+  base = { enable = true; modelPath = "/var/lib/vllm/models/inkling.basalt"; };
+  rf = evalWith { services.inkling2-rtx = base // { profile = "nvfp4f6-4x160k"; ratfire.enable = true; }; };
+  rsvc = rf.config.systemd.services.inkling2-rtx;
+  dkvBad = evalWith { services.inkling2-rtx = base // { profile = "nvfp4f6-4x200k-dkv"; ratfire.enable = true; }; };
+  dkv = evalWith { services.inkling2-rtx = base // { profile = "nvfp4f6-4x200k-dkv";
+                                                     ratfire = { enable = true; enginePackage = self.packages.${system}.basalt-ratfire-dkv; }; }; };
+  dsvc = dkv.config.systemd.services.inkling2-rtx;
+  rfOk =
+    lib.hasInfix "--engine-bin" rsvc.serviceConfig.ExecStart
+    && lib.hasInfix "basalt-inkling2-ratfire-spec" rsvc.serviceConfig.ExecStart
+    && lib.hasInfix "--prompt-cache 24 --checkpoint-pool-mib 8192" rsvc.serviceConfig.ExecStart
+    && rsvc.environment.BASALT_XT_U == "3" && rsvc.environment.BASALT_BATCH_SPEC_MAX == "7"
+    && rsvc.environment.BASALT_CKPT_MSG_IDS == "200000,200001,200002,200003"
+    && !(lib.hasInfix "--engine-bin" svcPlain.serviceConfig.ExecStart)
+    && failed rf == [ ]
+    && lib.length (failed dkvBad) == 1          # a -dkv profile on an engine without patch 0042
+    && failed dkv == [ ]
+    && lib.hasInfix "--max-context 204800" dsvc.serviceConfig.ExecStart
+    && lib.hasInfix "basalt-inkling2-ratfire-dkv" dsvc.serviceConfig.ExecStart
+    && dsvc.environment.BASALT_DSPARK_KV == "int8";
   svcPlain = on.config.systemd.services.inkling2-rtx;
   svc = on.config.systemd.services.inkling2-rtx;
   failed = cfg: lib.filter (a: !a.assertion) cfg.config.assertions;
@@ -59,6 +79,7 @@ let
     && failed on == [ ]
     && profOk
     && swOk
+    && rfOk
     && lib.length (failed bad) == 1; # host = 0.0.0.0 trips exactly the loopback assertion
 in
 pkgs.runCommand "inkling2-module-eval" { } ''
