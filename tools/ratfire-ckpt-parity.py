@@ -18,7 +18,8 @@ def build(path, chars, tail):
     return "Review this code.\n\n" + text[:chars] + "\n\nQUESTION: " + tail
 
 def ask(url, user, max_tokens):
-    r = post(url + "/v1/chat/completions", {"model": "inkling-2-mini", "messages": [{"role": "user", "content": user}],
+    msgs = user if isinstance(user, list) else [{"role": "user", "content": user}]
+    r = post(url + "/v1/chat/completions", {"model": "inkling-2-mini", "messages": msgs,
              "temperature": 0, "max_tokens": max_tokens, "seed": 1})
     return {"text": r["choices"][0]["message"].get("content"), "reasoning": r["choices"][0]["message"].get("reasoning_content"),
             "usage": r["usage"], "finish": r["choices"][0]["finish_reason"]}
@@ -31,6 +32,7 @@ if __name__ == "__main__":
     a.add_argument("--chars", type=int, default=60000)
     a.add_argument("--max-tokens", type=int, default=96)
     a.add_argument("--out")
+    a.add_argument("--mode", choices=["single", "msgs"], default="single")
     a.add_argument("--compare", nargs=2)
     o = a.parse_args()
     if o.compare:
@@ -40,6 +42,13 @@ if __name__ == "__main__":
         sys.exit(0 if same else 1)
     pa = build(o.src, o.chars, "Summarise the first function in one sentence.")
     pb = build(o.src, o.chars, "List every global constant, one per line.")
+    if o.mode == "msgs":   # an agent turn: the last user message's trailing environment block is rewritten
+        head = [{"role": "system", "content": "You are a coding agent."},
+                {"role": "user", "content": build(o.src, o.chars // 2, "Read it.")},
+                {"role": "assistant", "content": "I have read the file."}]
+        env = build(o.src, 6000, "")
+        pa = head + [{"role": "user", "content": "Now list the imports.\n<environment_details>time 21:50\n" + env + "</environment_details>"}]
+        pb = head + [{"role": "user", "content": "Now list the imports.\n<environment_details>time 21:51\n" + env + "</environment_details>"}]
     res = {}
     if o.phase == "warm":
         res["a"] = ask(o.url, pa, 8)
