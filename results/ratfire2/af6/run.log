@@ -1,0 +1,14 @@
+10:12:17 starts=1
+ssh: connect to host 192.168.133.3 port 22: Operation timed out
+restored: healthy, engine and model match the record, restore_s=6
+window seconds 82
+10:13:41 starts=2
+engine log idle for 0s
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-101352
+{"exp":"af6","ready":1,"load_s":6,"model":"/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/c0a9e786df107c28/engine.log"}
+bench af6 rc=0
+tools/ratfire2/window.sh: line 63: syntax error near unexpected token `;'
+tools/ratfire2/window.sh: line 63: `; then echo "swap $id failed; no bench"; continue; fi'
+restoring production
+restored: healthy, engine and model match the record, restore_s=7
+window seconds: 442

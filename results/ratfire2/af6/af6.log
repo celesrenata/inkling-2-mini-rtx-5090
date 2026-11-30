@@ -1,0 +1,21 @@
+run rf2win: 4 cells -> results/ratfire2/af6/fix16-af6/rf2win
+  1x16Ki    mix=homog:coding     agents=1   ctx/agent=16384   total positions=16384
+  1x16Ki    mix=homog:struct     agents=1   ctx/agent=16384   total positions=16384
+  4x16Ki    mix=homog:coding     agents=4   ctx/agent=16384   total positions=65536
+  4x16Ki    mix=homog:struct     agents=4   ctx/agent=16384   total positions=65536
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/4] 1x16Ki homog:coding ...
+    ok 3/3 err 0 cancelled 0  ttft p50/p95 0.1616182919824496/0.5645791916758753  agg 350.2613025391955 tok/s  jain 1.0
+[2/4] 1x16Ki homog:struct ...
+    ok 3/3 err 0 cancelled 0  ttft p50/p95 0.06986366701312363/0.07202974200481549  agg 341.9528904674755 tok/s  jain 1.0
+[3/4] 4x16Ki homog:coding ...
+    ok 12/12 err 0 cancelled 0  ttft p50/p95 0.17708999951719306/2.2116390418523224  agg 605.7006422127841 tok/s  jain 0.9979610100949282
+[4/4] 4x16Ki homog:struct ...
+    ok 12/12 err 0 cancelled 0  ttft p50/p95 0.18917641599546187/0.24084044387564063  agg 676.863973910677 tok/s  jain 0.9985924301986108
+fixtures rc=0
+inkling2-quality run plan: profile=full3 kv=nvfp4 seed=2000 max-context=144384
+token counter: exact
+  codeedit       32K x20, 128K x10  (30 prompt hashes)
+estimated wall time: 226 s (ESTIMATE from documented speeds, not a measurement)
+done in 263 s; results in results/ratfire2/af6/qual-codeedit-af6/results.json
+codeedit rc=0
