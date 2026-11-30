@@ -1,0 +1,114 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] Inkling 2 Mini  ctx=163840 kv=nvfp4 batch=4 spec=16 temp=1.0
+[server] engine log: /root/.cache/basalt/7d8d9b7ffc130ba5/engine.log
+[server] ready    http://127.0.0.1:18080/v1  openai+anthropic  stats http://127.0.0.1:18080/
+[server] planning weight allocation
+[server] placed   ram 1.0GiB 0.3s
+[server] placed   cuda0 16.0GiB 2.0s
+[server] loaded   17.0GiB 3.4s  cuda0=16.0GiB ram=1.0GiB
+[server] slots    slots 4 × up to 163840 ctx, others queue
+[server] weights  loaded, ctx=163840 images=off
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] live | s1 tg=1/12288 | total 0t/s
+[server] s1 done  pp=33187/0c 1.6s 20473t/s  tg=258 424.3t/s acc=72% dl=4.5  ttft=1.6s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] live | s2 tg=1/12288 | total 0t/s
+[server] s2 done  pp=65950/0c 3.5s 18802t/s  tg=260 386.4t/s acc=73% dl=4.2  ttft=3.5s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] live | s3 tg=1/12288 | total 0t/s
+[server] live | s3 tg=822/12288 410.6t/s | total 411t/s
+[server] live | s3 tg=1574/12288 391.7t/s | total 392t/s
+[server] live | s3 tg=2292/12288 380.6t/s | total 381t/s
+[server] live | s3 tg=3075/12288 382.9t/s | total 383t/s
+[server] live | s3 tg=3699/12288 368.5t/s | total 368t/s
+[server] live | s3 tg=4370/12288 363.0t/s | total 363t/s
+[server] live | s3 tg=4912/12288 349.6t/s | total 350t/s
+[server] live | s3 tg=5452/12288 339.6t/s | total 340t/s
+[server] s3 done  pp=65767/0c 3.5s 18706t/s  tg=5552 337.5t/s acc=63% dl=2.9  ttft=3.5s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] live | s4 tg=1/12288 | total 0t/s
+[server] live | s4 tg=693/12288 343.8t/s | total 344t/s
+[server] live | s4 tg=1805/12288 448.1t/s | total 448t/s
+[server] live | s4 tg=2839/12288 470.4t/s | total 470t/s
+[server] live | s4 tg=3809/12288 473.6t/s | total 474t/s
+[server] s4 done  pp=65765/0c 3.5s 18561t/s  tg=3921 473.3t/s acc=76% dl=4.6  ttft=3.6s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] s1 read  pp=87648/131458 17240t/s 5s
+[server] live | s1 tg=1/12288 | total 0t/s
+[server] live | s1 tg=608/12288 302.2t/s | total 302t/s
+[server] live | s1 tg=1395/12288 347.0t/s | total 347t/s
+[server] live | s1 tg=2069/12288 343.1t/s | total 343t/s
+[server] live | s1 tg=2816/12288 350.5t/s | total 350t/s
+[server] s1 done  pp=131458/0c 8.2s 15950t/s  tg=2851 350.2t/s acc=63% dl=3.6  ttft=8.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] s2 read  pp=87670/131476 17156t/s 5s
+[server] live | s2 tg=1/12288 | total 0t/s
+[server] live | s2 tg=669/12288 332.5t/s | total 332t/s
+[server] live | s2 tg=1402/12288 348.2t/s | total 348t/s
+[server] live | s2 tg=2244/12288 371.5t/s | total 372t/s
+[server] live | s2 tg=2920/12288 362.2t/s | total 362t/s
+[server] live | s2 tg=3893/12288 386.6t/s | total 387t/s
+[server] live | s2 tg=4592/12288 379.9t/s | total 380t/s
+[server] live | s2 tg=5353/12288 379.5t/s | total 379t/s
+[server] s2 done  pp=131476/0c 8.3s 15874t/s  tg=5683 380.7t/s acc=65% dl=4.0  ttft=8.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] s3 read  pp=87560/131309 17151t/s 5s
+[server] live | s3 tg=1/12288 | total 0t/s
+[server] s3 done  pp=131309/0c 8.3s 15871t/s  tg=411 324.8t/s acc=62% dl=3.5  ttft=8.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] s4 read  pp=87560/131310 17100t/s 5s
+[server] live | s4 tg=1/12288 | total 0t/s
+[server] live | s4 tg=662/12288 328.6t/s | total 329t/s
+[server] live | s4 tg=1467/12288 364.2t/s | total 364t/s
+[server] s4 done  pp=131310/0c 8.3s 15828t/s  tg=1474 364.4t/s acc=65% dl=3.8  ttft=8.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] s1 read  pp=87648/131468 17137t/s 5s
+[server] live | s1 tg=1/12288 | total 0t/s
+[server] live | s1 tg=741/12288 367.7t/s | total 368t/s
+[server] live | s1 tg=1814/12288 450.5t/s | total 451t/s
+[server] live | s1 tg=2766/12288 458.6t/s | total 459t/s
+[server] live | s1 tg=3661/12288 455.0t/s | total 455t/s
+[server] live | s1 tg=4585/12288 456.2t/s | total 456t/s
+[server] s1 done  pp=131468/0c 8.3s 15859t/s  tg=4826 446.7t/s acc=71% dl=4.9  ttft=8.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] live | s2 tg=1/12288 | total 0t/s
+[server] s2 done  pp=35182/0c 1.8s 20015t/s  tg=428 307.6t/s acc=61% dl=2.5  ttft=1.8s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] s3 read  pp=84714/137130 16557t/s 5s
+[server] live | s3 tg=1/12288 | total 0t/s
+[server] live | s3 tg=669/12288 332.2t/s | total 332t/s
+[server] live | s3 tg=1338/12288 332.4t/s | total 332t/s
+[server] live | s3 tg=1972/12288 326.2t/s | total 326t/s
+[server] live | s3 tg=2496/12288 310.2t/s | total 310t/s
+[server] s3 done  pp=137130/0c 9.2s 14857t/s  tg=2546 311.4t/s acc=57% dl=3.1  ttft=9.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 9216 tokens, output cap 12288 (answer-room auto)
+[server] s4 read  pp=88638/136957 17249t/s 5s
+[server] live | s4 tg=1/12288 | total 0t/s
+[server] s4 done  pp=136957/0c 8.7s 15810t/s  tg=303 355.1t/s acc=67% dl=3.7  ttft=8.7s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 6144 tokens, output cap 8192 (answer-room auto)
+[server] s1 read  pp=87406/131085 17143t/s 5s
+[server] live | s1 tg=1/8192 | total 0t/s
+[server] live | s1 tg=742/8192 370.1t/s | total 370t/s
+[server] live | s1 tg=1363/8192 339.2t/s | total 339t/s
+[server] live | s1 tg=1867/8192 309.8t/s | total 310t/s
+[server] live | s1 tg=2430/8192 302.3t/s | total 302t/s
+[server] live | s1 tg=3151/8192 313.5t/s | total 314t/s
+[server] live | s1 tg=3721/8192 308.5t/s | total 308t/s
+[server] live | s1 tg=4233/8192 300.9t/s | total 301t/s
+[server] live | s1 tg=4876/8192 303.4t/s | total 303t/s
+[server] live | s1 tg=5354/8192 296.1t/s | total 296t/s
+[server] s1 done  pp=131085/0c 8.3s 15870t/s  tg=5849 306.4t/s acc=60% dl=2.8  ttft=8.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 6144 tokens, output cap 8192 (answer-room auto)
+[server] s2 read  pp=87384/131076 17197t/s 5s
+[server] live | s2 tg=1/8192 | total 0t/s
+[server] live | s2 tg=659/8192 328.1t/s | total 328t/s
+[server] live | s2 tg=1227/8192 305.8t/s | total 306t/s
+[server] live | s2 tg=1774/8192 294.8t/s | total 295t/s
+[server] live | s2 tg=2284/8192 284.3t/s | total 284t/s
+[server] live | s2 tg=2832/8192 282.2t/s | total 282t/s
+[server] live | s2 tg=3342/8192 277.5t/s | total 278t/s
+[server] live | s2 tg=3866/8192 275.1t/s | total 275t/s
+[server] live | s2 tg=4394/8192 273.6t/s | total 274t/s
+[server] s2 done  pp=131076/0c 8.2s 15911t/s  tg=5047 282.8t/s acc=58% dl=2.5  ttft=8.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] stopping (Ctrl+C again to force)
+[server] stopped

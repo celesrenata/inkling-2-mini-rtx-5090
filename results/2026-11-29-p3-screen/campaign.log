@@ -1,0 +1,14 @@
+2026-11-29T19:21:54-08:00 p3 screen start (candidate /nix/store/as2m7anca6cg41grm2jncicfa5xvwi5v-basalt-inkling2-candidate-tests-0.5.7)
+2026-11-29T19:22:05-08:00 s1-greedy: start
+2026-11-29T19:26:20-08:00 s1-greedy: exit 0
+0 empty length-ended; 14 items
+2026-11-29T19:26:31-08:00 s1b-nospec: start
+2026-11-29T19:32:59-08:00 s1b-nospec: exit 0
+0 empty length-ended; 14 items
+2026-11-29T19:33:10-08:00 s2-default: start
+2026-11-29T19:38:01-08:00 s2-default: exit 0
+0 empty length-ended; 14 items
+2026-11-29T19:38:12-08:00 s3-toolcall: start
+2026-11-29T20:01:37-08:00 s3-toolcall: exit 0
+0 empty length-ended; 270 items
+2026-11-29T20:01:37-08:00 p3 screen done; compare against results/2026-11-29-full3/nvfp4-f6 (same hashes) with: /home/celes/inkling-repo-p2/tools/inkling2-quality/inkling2-quality compare-models

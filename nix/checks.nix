@@ -29,6 +29,8 @@ let
     && psvc.environment.BASALT_NVFP4_WRITER == "f6"
     && psvc.environment.BASALT_PROMPT_QUANTUM == "4096"
     && svcPlain.environment.BASALT_PROMPT_QUANTUM == "4096"
+    && lib.hasInfix "--alias inkling-2-mini" psvc.serviceConfig.ExecStart
+    && psvc.environment.HOME == "/var/lib/inkling2-rtx"
     && failed prof == [ ];
   sw = evalWith { services.inkling2-rtx = { enable = true; modelPath = "/var/lib/vllm/models/inkling.basalt"; profile = "nvfp4f6-4x160k";
                                             promptAttention = "f16";
