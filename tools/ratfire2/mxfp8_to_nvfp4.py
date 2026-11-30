@@ -10,7 +10,7 @@ Target format (checkpoint.nvfp4_rows): value = E2M1(code) * E4M3(block scale, 16
 expert and matrix group (gate and up share s_gu, down has s_d); blob = gate | up | down | FP32 {s_gu, s_gu, s_d, 0}.
 The result is a NEW numerical candidate (lossy, 4-bit): per-tensor relative L2 and cosine against the MXFP8 source are
 written to --stats. The output file holds the 128 experts' blobs back to back, for `pack_hybrid.py --blob-file`.
-Rules: amax6 = scale code e4m3(block_amax / 6 / s) (the checkpoint convention); mse = best of {c0-1, c0, c0+1, c4}
+Rules: f6 = best of {amax/6, amax/4} scale codes by block squared error (Four Over Six, as the f6 KV writer); amax6 = scale code e4m3(block_amax / 6 / s) (the checkpoint convention); mse = best of {c0-1, c0, c0+1, c4}
 by block squared error (c4 from amax/4), as in docs/nvfp4-accuracy.md.
 """
 from __future__ import annotations
@@ -75,6 +75,8 @@ def quantize_group(w: np.ndarray, s: np.float32, rule: str):
     cands = [c0]
     if rule == "mse":
         cands += [np.maximum(c0, 1) - 1, np.minimum(c0, 125) + 1, e4m3_nearest(amax / 4.0 / s)]
+    elif rule == "f6":   # Four Over Six (arXiv 2512.02010), as the f6 KV writer: best of {amax/6, amax/4} per block
+        cands += [e4m3_nearest(amax / 4.0 / s)]
     best_err = best_code = best_deq = None
     for c in cands:
         sc = E4[c] * s
@@ -99,7 +101,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--native", required=True); ap.add_argument("--layer", type=int, required=True)
     ap.add_argument("--out", required=True); ap.add_argument("--stats", required=True)
-    ap.add_argument("--rule", choices=["amax6", "mse"], default="amax6")
+    ap.add_argument("--rule", choices=["amax6", "mse", "f6"], default="amax6")
     ap.add_argument("--experts", default="0-127")
     a = ap.parse_args()
     sys.path.insert(0, TOOLS); sys.path.insert(0, TOOLS + "/convert")
