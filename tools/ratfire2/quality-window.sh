@@ -8,7 +8,9 @@ OUT=${1:?results dir}; mkdir -p "$OUT"
 BENCH=${BENCH:-/nix/store/x954bpfmmldh2rvzi7zcyb50wwdlfyrp-basalt-inkling2-ratfire-iq-0.5.7/bin/basalt-bench}
 R() { ssh -n -o BatchMode=yes "$HOST" "$@"; }
 put() { for _ in 1 2 3; do scp -q "$1" "$HOST:$2" && return 0; sleep 2; done; return 1; }
+PACKS=${PACKS:-"N:Inkling-2-Mini-NVFP4-MX8.basalt A-mse:ratfire2-A-mse-allnvfp4-dspark.basalt G2:ratfire2-G2-IQ3_S-nativedense-dspark.basalt G1:ratfire2-G1-IQ3_S-dspark.basalt"}
 put "$HERE/gpu-experiment.sh" /root/gpu-experiment.sh && put "$HERE/exp/quality.env" /root/quality.env || exit 1
+for p in $PACKS; do f=/var/lib/vllm/models/${p#*:}; R "head -c 8 $f 2>/dev/null | grep -q BASALTMF" || { echo "pack missing or not a .basalt file: $f; production untouched"; exit 1; }; done
 W=$(R "bash /root/gpu-experiment.sh begin /root/quality.env" | tail -1)
 case $W in /var/lib/inkling2-rtx/ratfire2/window-*) ;; *) echo "preflight failed, production untouched: $W"; exit 1;; esac
 echo "$W" > "$OUT/window-dir.txt"
@@ -17,7 +19,6 @@ restore() { trap - EXIT INT TERM; R "bash /root/gpu-experiment.sh restore $W" | 
 trap restore EXIT INT TERM
 R "bash /root/gpu-experiment.sh stop $W" || exit 1
 # the job script runs on the host under flock and a per-job timeout; one job cannot hold the card past its timeout
-PACKS=${PACKS:-"N:Inkling-2-Mini-NVFP4-MX8.basalt A-mse:ratfire2-A-mse-allnvfp4-dspark.basalt G2:ratfire2-G2-IQ3_S-nativedense-dspark.basalt G1:ratfire2-G1-IQ3_S-dspark.basalt"}
 NPACKS=$(echo $PACKS | wc -w)
 ssh -o BatchMode=yes "$HOST" "cat > /root/rf2-quality.sh" <<JOB
 #!/usr/bin/env bash
