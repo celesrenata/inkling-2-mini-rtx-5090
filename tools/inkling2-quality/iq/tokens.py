@@ -62,13 +62,16 @@ class TokenCounter:
 
         class _Remote:
             def encode(self, text: str) -> list[int]:
-                req = urllib.request.Request(base + "/tokenize", data=json.dumps({"prompt": text}).encode(),
-                                             headers={"Content-Type": "application/json"}, method="POST")
-                try:
-                    with urllib.request.urlopen(req, timeout=300) as r:
-                        return json.loads(r.read().decode("utf-8"))["tokens"]
-                except Exception as e:
-                    raise TokenizerUnavailable(f"remote tokenizer {base}/tokenize failed: {e!r}")
+                last = None
+                for field in ("prompt", "content"):   # vLLM-style servers take `prompt`, Basalt's serve takes `content`
+                    req = urllib.request.Request(base + "/tokenize", data=json.dumps({field: text}).encode(),
+                                                 headers={"Content-Type": "application/json"}, method="POST")
+                    try:
+                        with urllib.request.urlopen(req, timeout=300) as r:
+                            return json.loads(r.read().decode("utf-8"))["tokens"]
+                    except Exception as e:
+                        last = e
+                raise TokenizerUnavailable(f"remote tokenizer {base}/tokenize failed: {last!r}")
         c = cls(_Remote(), "remote:" + base)
         c.remote_url = base
         return c
