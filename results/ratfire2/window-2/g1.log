@@ -1,0 +1,14 @@
+run rf2win: 4 cells -> results/ratfire2/window-2/g1/rf2win
+  1x16Ki    mix=homog:coding     agents=1   ctx/agent=16384   total positions=16384
+  1x16Ki    mix=homog:struct     agents=1   ctx/agent=16384   total positions=16384
+  4x16Ki    mix=homog:coding     agents=4   ctx/agent=16384   total positions=65536
+  4x16Ki    mix=homog:struct     agents=4   ctx/agent=16384   total positions=65536
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/4] 1x16Ki homog:coding ...
+    ok 3/3 err 0 cancelled 0  ttft p50/p95 0.8095112920273095/0.8687036170100327  agg 284.24138729267816 tok/s  jain 1.0
+[2/4] 1x16Ki homog:struct ...
+    ok 3/3 err 0 cancelled 0  ttft p50/p95 0.08627349999733269/0.0918838371988386  agg 289.6946120806069 tok/s  jain 1.0
+[3/4] 4x16Ki homog:coding ...
+    ok 12/12 err 0 cancelled 0  ttft p50/p95 0.23502952099079266/3.390757416994893  agg 465.45058721184114 tok/s  jain 0.9988840711309374
+[4/4] 4x16Ki homog:struct ...
+    ok 12/12 err 0 cancelled 0  ttft p50/p95 0.28468372899806127/0.3141782161517767  agg 578.0877221006244 tok/s  jain 0.99815968492867
