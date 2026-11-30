@@ -1,0 +1,894 @@
+11-30 10:14:13 basalt serve: prompt 691 tokens = 0 reused + 691 read in 62 ms (11109.5 tok/s), 1 generated in 4 ms (244.6 tok/s), drafts accepted 0 of 0, 2 checkpoints
+11-30 10:14:14 basalt serve: prompt 2693 tokens = 12 reused + 2681 read in 150 ms (17884.8 tok/s), 1 generated in 4 ms (243.2 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:15 basalt serve: prompt 9856 tokens = 0 reused + 9856 read in 531 ms (18555.6 tok/s), 256 generated in 694 ms (368.9 tok/s), drafts accepted 162 of 265, 3 checkpoints
+11-30 10:14:15 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (8486.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:16 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 5 ms (405.7 tok/s), 254 generated in 670 ms (378.9 tok/s), drafts accepted 159 of 306, 3 checkpoints
+11-30 10:14:16 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 96 ms (17289.6 tok/s), 256 generated in 474 ms (539.9 tok/s), drafts accepted 199 of 262, 3 checkpoints
+11-30 10:14:16 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (16329.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:16 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 5 ms (435.2 tok/s), 4 generated in 12 ms (332.3 tok/s), drafts accepted 2 of 2, 3 checkpoints
+11-30 10:14:17 basalt serve: prompt 10121 tokens = 10117 reused + 4 read in 6 ms (685.2 tok/s), 247 generated in 575 ms (429.9 tok/s), drafts accepted 169 of 276, 3 checkpoints
+11-30 10:14:17 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 97 ms (17081.6 tok/s), 256 generated in 493 ms (519.3 tok/s), drafts accepted 196 of 272, 3 checkpoints
+11-30 10:14:17 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (17454.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:18 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 5 ms (403.6 tok/s), 254 generated in 492 ms (516.0 tok/s), drafts accepted 190 of 254, 3 checkpoints
+11-30 10:14:23 basalt serve: prompt 326 tokens = 37 reused + 289 read in 47 ms (6170.1 tok/s), 96 generated in 254 ms (378.0 tok/s), drafts accepted 64 of 89, 3 checkpoints
+11-30 10:14:23 basalt serve: prompt 422 tokens = 421 reused + 1 read in 0 ms (16801.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:23 basalt serve: prompt 424 tokens = 422 reused + 2 read in 4 ms (464.7 tok/s), 30 generated in 77 ms (387.2 tok/s), drafts accepted 22 of 33, 3 checkpoints
+11-30 10:14:24 basalt serve: prompt 322 tokens = 37 reused + 285 read in 44 ms (6489.8 tok/s), 96 generated in 212 ms (452.6 tok/s), drafts accepted 64 of 81, 3 checkpoints
+11-30 10:14:24 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (18768.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:24 basalt serve: prompt 420 tokens = 418 reused + 2 read in 4 ms (458.1 tok/s), 39 generated in 78 ms (497.4 tok/s), drafts accepted 31 of 41, 3 checkpoints
+11-30 10:14:24 basalt serve: prompt 323 tokens = 37 reused + 286 read in 45 ms (6407.5 tok/s), 96 generated in 245 ms (391.7 tok/s), drafts accepted 58 of 94, 3 checkpoints
+11-30 10:14:24 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (21285.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:24 basalt serve: prompt 421 tokens = 419 reused + 2 read in 4 ms (464.9 tok/s), 41 generated in 93 ms (439.1 tok/s), drafts accepted 31 of 61, 3 checkpoints
+11-30 10:14:30 basalt serve: prompt 9871 tokens = 0 reused + 9871 read in 534 ms (18491.6 tok/s), 1 generated in 5 ms (202.7 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:30 basalt serve: prompt 9872 tokens = 9871 reused + 1 read in 0 ms (18122.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:30 basalt serve: prompt 9899 tokens = 0 reused + 9899 read in 533 ms (18580.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:31 basalt serve: prompt 9913 tokens = 0 reused + 9913 read in 534 ms (18579.8 tok/s), 1 generated in 4 ms (234.8 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:31 basalt serve: prompt 9856 tokens = 37 reused + 9819 read in 493 ms (19917.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:32 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (9939.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:32 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (17235.4 tok/s), 1 generated in 15 ms (68.9 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 10:14:32 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (19510.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:32 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (26560.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:33 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (10649.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:33 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (27465.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:33 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (10239.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:33 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (18061.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:34 basalt serve: prompt 9899 tokens = 8192 reused + 1707 read in 99 ms (17273.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:34 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 100 ms (17244.1 tok/s), 1 generated in 5 ms (219.5 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:34 basalt serve: prompt 9871 tokens = 8192 reused + 1679 read in 98 ms (17136.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:35 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (15253.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:35 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 101 ms (16505.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:35 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (25862.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:35 basalt serve: prompt 10169 tokens = 10165 reused + 4 read in 0 ms (40625.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:35 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (10199.9 tok/s), 1 generated in 5 ms (221.2 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 10:14:35 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (21712.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:35 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (8276.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:35 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (21278.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:36 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (8356.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:36 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (22983.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:36 basalt serve: prompt 10123 tokens = 10119 reused + 4 read in 0 ms (37900.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:36 basalt serve: prompt 9899 tokens = 8192 reused + 1707 read in 99 ms (17220.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:37 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 99 ms (17371.6 tok/s), 1 generated in 5 ms (219.3 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:37 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (9021.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:37 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (20155.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:37 basalt serve: prompt 9871 tokens = 8192 reused + 1679 read in 98 ms (17175.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:38 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 98 ms (16897.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:38 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (8034.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:38 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (20999.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:38 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (13670.5 tok/s), 1 generated in 5 ms (184.9 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 10:14:38 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (18729.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:38 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (14226.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:39 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (16228.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 326 tokens = 37 reused + 289 read in 46 ms (6249.2 tok/s), 1 generated in 5 ms (207.1 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 327 tokens = 326 reused + 1 read in 0 ms (25766.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 326 tokens = 36 reused + 290 read in 47 ms (6130.7 tok/s), 1 generated in 14 ms (74.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 321 tokens = 34 reused + 287 read in 47 ms (6143.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 322 tokens = 35 reused + 287 read in 47 ms (6132.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (25893.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 422 tokens = 421 reused + 1 read in 0 ms (21645.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (24247.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 422 tokens = 421 reused + 1 read in 0 ms (27166.5 tok/s), 1 generated in 4 ms (234.1 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:45 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (47359.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:45 basalt serve: prompt 424 tokens = 422 reused + 2 read in 0 ms (38534.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (47674.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 424 tokens = 422 reused + 2 read in 0 ms (65984.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 427 tokens = 423 reused + 4 read in 0 ms (148148.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 427 tokens = 423 reused + 4 read in 0 ms (69167.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 321 tokens = 36 reused + 285 read in 44 ms (6515.1 tok/s), 1 generated in 4 ms (234.6 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 440 tokens = 439 reused + 1 read in 0 ms (12934.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 322 tokens = 37 reused + 285 read in 44 ms (6470.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:45 basalt serve: prompt 322 tokens = 35 reused + 287 read in 44 ms (6492.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 318 tokens = 34 reused + 284 read in 45 ms (6314.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (21294.7 tok/s), 1 generated in 5 ms (188.6 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:46 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (22487.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:46 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (49663.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 414 tokens = 413 reused + 1 read in 0 ms (26539.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 416 tokens = 414 reused + 2 read in 0 ms (28968.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (61143.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (20132.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (25806.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 325 tokens = 36 reused + 289 read in 44 ms (6558.1 tok/s), 1 generated in 4 ms (233.4 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 319 tokens = 34 reused + 285 read in 45 ms (6378.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 321 tokens = 35 reused + 286 read in 44 ms (6558.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:46 basalt serve: prompt 323 tokens = 37 reused + 286 read in 44 ms (6538.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (17736.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 415 tokens = 414 reused + 1 read in 0 ms (30138.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (42310.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 421 tokens = 420 reused + 1 read in 0 ms (28918.4 tok/s), 1 generated in 4 ms (232.8 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:47 basalt serve: prompt 417 tokens = 415 reused + 2 read in 0 ms (35580.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 10:14:47 basalt serve: prompt 423 tokens = 421 reused + 2 read in 0 ms (36376.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 425 tokens = 421 reused + 4 read in 0 ms (55186.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 429 tokens = 425 reused + 4 read in 0 ms (138026.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (35498.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 421 tokens = 419 reused + 2 read in 0 ms (34459.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:14:47 basalt serve: prompt 440 tokens = 439 reused + 1 read in 0 ms (18092.7 tok/s), 22 generated in 67 ms (328.2 tok/s), drafts accepted 16 of 49, 0 checkpoints
+11-30 10:16:54 basalt serve: prompt 32770 tokens = 0 reused + 32770 read in 1790 ms (18304.5 tok/s), 4801 generated in 8724 ms (550.3 tok/s), drafts accepted 3752 of 5248, 0 checkpoints
+11-30 10:16:57 basalt serve: prompt 32767 tokens = 12 reused + 32755 read in 1761 ms (18595.5 tok/s), 499 generated in 1046 ms (476.9 tok/s), drafts accepted 364 of 548, 0 checkpoints
+11-30 10:17:00 basalt serve: prompt 32783 tokens = 12 reused + 32771 read in 1774 ms (18475.0 tok/s), 395 generated in 668 ms (591.7 tok/s), drafts accepted 311 of 366, 0 checkpoints
+11-30 10:17:07 basalt serve: prompt 32753 tokens = 12 reused + 32741 read in 1767 ms (18526.0 tok/s), 3328 generated in 5322 ms (625.4 tok/s), drafts accepted 2710 of 3521, 0 checkpoints
+11-30 10:17:22 basalt serve: prompt 32776 tokens = 12 reused + 32764 read in 1778 ms (18430.1 tok/s), 6144 generated in 13109 ms (468.7 tok/s), drafts accepted 4408 of 6817, 0 checkpoints
+11-30 10:17:22 basalt serve: prompt 38920 tokens = 38919 reused + 1 read in 0 ms (5655.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:17:23 basalt serve: prompt 38922 tokens = 38920 reused + 2 read in 5 ms (404.2 tok/s), 404 generated in 383 ms (1053.6 tok/s), drafts accepted 372 of 406, 0 checkpoints
+11-30 10:17:26 basalt serve: prompt 32802 tokens = 12 reused + 32790 read in 1801 ms (18209.6 tok/s), 753 generated in 1267 ms (594.2 tok/s), drafts accepted 591 of 760, 0 checkpoints
+11-30 10:17:29 basalt serve: prompt 32755 tokens = 12 reused + 32743 read in 1770 ms (18502.5 tok/s), 865 generated in 1485 ms (582.4 tok/s), drafts accepted 680 of 877, 0 checkpoints
+11-30 10:17:44 basalt serve: prompt 32761 tokens = 12 reused + 32749 read in 1770 ms (18503.3 tok/s), 6144 generated in 12778 ms (480.8 tok/s), drafts accepted 4479 of 6720, 0 checkpoints
+11-30 10:17:44 basalt serve: prompt 38905 tokens = 38904 reused + 1 read in 0 ms (5803.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:17:45 basalt serve: prompt 38907 tokens = 38905 reused + 2 read in 5 ms (399.9 tok/s), 389 generated in 417 ms (933.4 tok/s), drafts accepted 353 of 404, 0 checkpoints
+11-30 10:17:48 basalt serve: prompt 32770 tokens = 12 reused + 32758 read in 1784 ms (18365.2 tok/s), 1019 generated in 1424 ms (715.5 tok/s), drafts accepted 860 of 1058, 0 checkpoints
+11-30 10:17:51 basalt serve: prompt 32794 tokens = 12 reused + 32782 read in 1802 ms (18192.0 tok/s), 714 generated in 890 ms (802.4 tok/s), drafts accepted 617 of 694, 0 checkpoints
+11-30 10:17:55 basalt serve: prompt 32771 tokens = 12 reused + 32759 read in 1787 ms (18329.0 tok/s), 1217 generated in 2077 ms (585.9 tok/s), drafts accepted 966 of 1334, 0 checkpoints
+11-30 10:18:01 basalt serve: prompt 32781 tokens = 12 reused + 32769 read in 1793 ms (18278.6 tok/s), 2273 generated in 3807 ms (597.0 tok/s), drafts accepted 1801 of 2367, 0 checkpoints
+11-30 10:18:03 basalt serve: prompt 32779 tokens = 12 reused + 32767 read in 1795 ms (18254.1 tok/s), 531 generated in 884 ms (600.7 tok/s), drafts accepted 424 of 559, 0 checkpoints
+11-30 10:18:07 basalt serve: prompt 32789 tokens = 12 reused + 32777 read in 1805 ms (18156.6 tok/s), 1297 generated in 2062 ms (629.1 tok/s), drafts accepted 1045 of 1279, 0 checkpoints
+11-30 10:18:18 basalt serve: prompt 32799 tokens = 12 reused + 32787 read in 1820 ms (18019.3 tok/s), 6144 generated in 8706 ms (705.7 tok/s), drafts accepted 5141 of 6137, 0 checkpoints
+11-30 10:18:18 basalt serve: prompt 38943 tokens = 38942 reused + 1 read in 0 ms (5329.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:18:18 basalt serve: prompt 38945 tokens = 38943 reused + 2 read in 5 ms (399.9 tok/s), 166 generated in 175 ms (949.7 tok/s), drafts accepted 151 of 166, 0 checkpoints
+11-30 10:18:24 basalt serve: prompt 32782 tokens = 12 reused + 32770 read in 1797 ms (18232.2 tok/s), 2195 generated in 4156 ms (528.2 tok/s), drafts accepted 1657 of 2211, 0 checkpoints
+11-30 10:18:29 basalt serve: prompt 32783 tokens = 12 reused + 32771 read in 1802 ms (18184.6 tok/s), 1385 generated in 2443 ms (567.0 tok/s), drafts accepted 1086 of 1448, 0 checkpoints
+11-30 10:18:33 basalt serve: prompt 32779 tokens = 12 reused + 32767 read in 1812 ms (18080.4 tok/s), 1563 generated in 2756 ms (567.2 tok/s), drafts accepted 1223 of 1681, 0 checkpoints
+11-30 10:18:37 basalt serve: prompt 32774 tokens = 12 reused + 32762 read in 1803 ms (18170.6 tok/s), 1247 generated in 1980 ms (629.6 tok/s), drafts accepted 1013 of 1317, 0 checkpoints
+11-30 10:18:44 basalt serve: prompt 32775 tokens = 12 reused + 32763 read in 1804 ms (18157.0 tok/s), 3510 generated in 5143 ms (682.5 tok/s), drafts accepted 2919 of 3507, 0 checkpoints
+11-30 10:18:57 basalt serve: prompt 131201 tokens = 12 reused + 131189 read in 9423 ms (13921.5 tok/s), 1755 generated in 3185 ms (551.1 tok/s), drafts accepted 1441 of 1850, 0 checkpoints
+11-30 10:19:08 basalt serve: prompt 131233 tokens = 12 reused + 131221 read in 9392 ms (13971.4 tok/s), 400 generated in 911 ms (439.1 tok/s), drafts accepted 298 of 408, 0 checkpoints
+11-30 10:19:19 basalt serve: prompt 131070 tokens = 12 reused + 131058 read in 9291 ms (14106.2 tok/s), 762 generated in 1494 ms (510.1 tok/s), drafts accepted 605 of 802, 0 checkpoints
+11-30 10:19:35 basalt serve: prompt 131068 tokens = 12 reused + 131056 read in 9284 ms (14115.6 tok/s), 3559 generated in 6554 ms (543.1 tok/s), drafts accepted 2881 of 3760, 0 checkpoints
+11-30 10:20:00 basalt serve: prompt 131078 tokens = 12 reused + 131066 read in 9283 ms (14119.3 tok/s), 6144 generated in 15830 ms (388.1 tok/s), drafts accepted 4298 of 6746, 0 checkpoints
+11-30 10:20:00 basalt serve: prompt 137222 tokens = 137221 reused + 1 read in 1 ms (1238.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 10:20:01 basalt serve: prompt 137224 tokens = 137222 reused + 2 read in 8 ms (247.2 tok/s), 354 generated in 393 ms (901.3 tok/s), drafts accepted 324 of 341, 0 checkpoints
+11-30 10:20:12 basalt serve: prompt 131169 tokens = 12 reused + 131157 read in 9357 ms (14017.5 tok/s), 730 generated in 1748 ms (417.6 tok/s), drafts accepted 526 of 756, 0 checkpoints
+11-30 10:20:25 basalt serve: prompt 131076 tokens = 12 reused + 131064 read in 9304 ms (14087.1 tok/s), 1432 generated in 3187 ms (449.4 tok/s), drafts accepted 1080 of 1514, 0 checkpoints
+11-30 10:20:44 basalt serve: prompt 131073 tokens = 12 reused + 131061 read in 9288 ms (14110.1 tok/s), 4391 generated in 10103 ms (434.6 tok/s), drafts accepted 3267 of 4876, 0 checkpoints
+11-30 10:20:55 basalt serve: prompt 131094 tokens = 12 reused + 131082 read in 9327 ms (14053.8 tok/s), 1049 generated in 1745 ms (601.3 tok/s), drafts accepted 876 of 1075, 0 checkpoints
+11-30 10:21:06 basalt serve: prompt 131085 tokens = 12 reused + 131073 read in 9324 ms (14057.4 tok/s), 911 generated in 1533 ms (594.1 tok/s), drafts accepted 758 of 905, 0 checkpoints
+11-30 10:40:24 basalt serve: prompt 32784 tokens = 0 reused + 32784 read in 1816 ms (18056.9 tok/s), 6144 generated in 12118 ms (507.0 tok/s), drafts accepted 4679 of 6872, 18 checkpoints
+11-30 10:40:24 basalt serve: prompt 38928 tokens = 38927 reused + 1 read in 0 ms (5951.6 tok/s), 1 generated in 5 ms (195.2 tok/s), drafts accepted 0 of 0, 18 checkpoints
+11-30 10:40:24 basalt serve: prompt 38930 tokens = 38928 reused + 2 read in 5 ms (386.1 tok/s), 367 generated in 439 ms (836.6 tok/s), drafts accepted 324 of 338, 18 checkpoints
+11-30 10:40:27 basalt serve: prompt 32764 tokens = 12 reused + 32752 read in 1785 ms (18345.1 tok/s), 259 generated in 534 ms (484.8 tok/s), drafts accepted 192 of 277, 17 checkpoints
+11-30 10:40:30 basalt serve: prompt 32770 tokens = 12 reused + 32758 read in 1796 ms (18236.2 tok/s), 511 generated in 810 ms (630.6 tok/s), drafts accepted 421 of 513, 18 checkpoints
+11-30 10:40:37 basalt serve: prompt 32775 tokens = 12 reused + 32763 read in 1806 ms (18144.7 tok/s), 3240 generated in 5204 ms (622.6 tok/s), drafts accepted 2630 of 3243, 18 checkpoints
+11-30 10:40:45 basalt serve: prompt 32782 tokens = 12 reused + 32770 read in 1808 ms (18121.7 tok/s), 3128 generated in 5871 ms (532.8 tok/s), drafts accepted 2403 of 3268, 18 checkpoints
+11-30 10:40:48 basalt serve: prompt 32778 tokens = 12 reused + 32766 read in 1814 ms (18066.1 tok/s), 895 generated in 1631 ms (548.6 tok/s), drafts accepted 691 of 903, 18 checkpoints
+11-30 10:40:53 basalt serve: prompt 32788 tokens = 12 reused + 32776 read in 1824 ms (17973.6 tok/s), 1320 generated in 2702 ms (488.6 tok/s), drafts accepted 977 of 1409, 18 checkpoints
+11-30 10:40:58 basalt serve: prompt 32778 tokens = 12 reused + 32766 read in 1822 ms (17984.4 tok/s), 1436 generated in 2994 ms (479.6 tok/s), drafts accepted 1048 of 1464, 18 checkpoints
+11-30 10:41:02 basalt serve: prompt 32766 tokens = 12 reused + 32754 read in 1813 ms (18069.6 tok/s), 1087 generated in 1770 ms (614.0 tok/s), drafts accepted 877 of 998, 17 checkpoints
+11-30 10:41:05 basalt serve: prompt 32778 tokens = 12 reused + 32766 read in 1822 ms (17983.9 tok/s), 816 generated in 1373 ms (594.4 tok/s), drafts accepted 653 of 763, 18 checkpoints
+11-30 10:41:11 basalt serve: prompt 32774 tokens = 12 reused + 32762 read in 1821 ms (17994.7 tok/s), 2521 generated in 4047 ms (622.9 tok/s), drafts accepted 2058 of 2588, 18 checkpoints
+11-30 10:41:22 basalt serve: prompt 32783 tokens = 12 reused + 32771 read in 1827 ms (17938.7 tok/s), 4660 generated in 8768 ms (531.5 tok/s), drafts accepted 3580 of 4937, 18 checkpoints
+11-30 10:41:25 basalt serve: prompt 32771 tokens = 12 reused + 32759 read in 1822 ms (17981.8 tok/s), 393 generated in 721 ms (545.3 tok/s), drafts accepted 306 of 426, 18 checkpoints
+11-30 10:41:28 basalt serve: prompt 32820 tokens = 12 reused + 32808 read in 1882 ms (17435.9 tok/s), 691 generated in 1166 ms (592.4 tok/s), drafts accepted 555 of 724, 18 checkpoints
+11-30 10:41:33 basalt serve: prompt 32758 tokens = 12 reused + 32746 read in 1819 ms (18003.0 tok/s), 1704 generated in 3546 ms (480.5 tok/s), drafts accepted 1257 of 1878, 17 checkpoints
+11-30 10:41:39 basalt serve: prompt 32774 tokens = 12 reused + 32762 read in 1836 ms (17846.8 tok/s), 1945 generated in 3514 ms (553.4 tok/s), drafts accepted 1515 of 1947, 18 checkpoints
+11-30 10:41:43 basalt serve: prompt 32784 tokens = 12 reused + 32772 read in 1839 ms (17820.3 tok/s), 1139 generated in 1800 ms (632.7 tok/s), drafts accepted 936 of 1131, 18 checkpoints
+11-30 10:41:48 basalt serve: prompt 32775 tokens = 12 reused + 32763 read in 1832 ms (17887.2 tok/s), 1452 generated in 2786 ms (521.2 tok/s), drafts accepted 1105 of 1518, 18 checkpoints
+11-30 10:41:51 basalt serve: prompt 32800 tokens = 12 reused + 32788 read in 1839 ms (17825.7 tok/s), 876 generated in 1515 ms (578.1 tok/s), drafts accepted 697 of 858, 18 checkpoints
+11-30 10:41:57 basalt serve: prompt 32768 tokens = 12 reused + 32756 read in 1817 ms (18027.8 tok/s), 2442 generated in 3699 ms (660.1 tok/s), drafts accepted 2027 of 2518, 17 checkpoints
+11-30 10:42:10 basalt serve: prompt 131075 tokens = 12 reused + 131063 read in 9397 ms (13947.5 tok/s), 1784 generated in 3633 ms (491.1 tok/s), drafts accepted 1425 of 1952, 24 checkpoints
+11-30 10:42:21 basalt serve: prompt 131091 tokens = 12 reused + 131079 read in 9394 ms (13954.1 tok/s), 260 generated in 561 ms (463.4 tok/s), drafts accepted 201 of 269, 24 checkpoints
+11-30 10:42:31 basalt serve: prompt 131104 tokens = 12 reused + 131092 read in 9393 ms (13957.0 tok/s), 492 generated in 930 ms (528.8 tok/s), drafts accepted 401 of 532, 24 checkpoints
+11-30 10:42:47 basalt serve: prompt 131086 tokens = 12 reused + 131074 read in 9353 ms (14013.8 tok/s), 3599 generated in 6974 ms (516.1 tok/s), drafts accepted 2883 of 4031, 24 checkpoints
+11-30 10:43:05 basalt serve: prompt 131149 tokens = 12 reused + 131137 read in 9408 ms (13938.7 tok/s), 3332 generated in 7793 ms (427.5 tok/s), drafts accepted 2453 of 3568, 24 checkpoints
+11-30 10:43:18 basalt serve: prompt 131102 tokens = 12 reused + 131090 read in 9366 ms (13996.5 tok/s), 1557 generated in 3581 ms (434.8 tok/s), drafts accepted 1160 of 1717, 24 checkpoints
+11-30 10:43:31 basalt serve: prompt 131139 tokens = 12 reused + 131127 read in 9412 ms (13931.4 tok/s), 1450 generated in 3421 ms (423.9 tok/s), drafts accepted 1069 of 1570, 24 checkpoints
+11-30 10:43:50 basalt serve: prompt 131075 tokens = 12 reused + 131063 read in 9367 ms (13991.9 tok/s), 4282 generated in 9680 ms (442.4 tok/s), drafts accepted 3222 of 4714, 24 checkpoints
+11-30 10:44:02 basalt serve: prompt 131126 tokens = 12 reused + 131114 read in 9418 ms (13921.3 tok/s), 1211 generated in 2307 ms (524.9 tok/s), drafts accepted 972 of 1289, 24 checkpoints
+11-30 10:44:14 basalt serve: prompt 131139 tokens = 12 reused + 131127 read in 9448 ms (13879.0 tok/s), 1182 generated in 2013 ms (587.3 tok/s), drafts accepted 983 of 1206, 24 checkpoints
+11-30 10:45:08 basalt serve: prompt 32763 tokens = 12 reused + 32751 read in 1797 ms (18227.0 tok/s), 1604 generated in 2775 ms (578.0 tok/s), drafts accepted 1274 of 1715, 17 checkpoints
+11-30 10:45:12 basalt serve: prompt 32774 tokens = 12 reused + 32762 read in 1800 ms (18199.1 tok/s), 747 generated in 1471 ms (507.7 tok/s), drafts accepted 570 of 842, 18 checkpoints
+11-30 10:45:15 basalt serve: prompt 32794 tokens = 12 reused + 32782 read in 1820 ms (18007.5 tok/s), 757 generated in 1262 ms (599.7 tok/s), drafts accepted 612 of 805, 18 checkpoints
+11-30 10:45:20 basalt serve: prompt 32805 tokens = 12 reused + 32793 read in 1834 ms (17882.3 tok/s), 1834 generated in 3056 ms (600.1 tok/s), drafts accepted 1468 of 1884, 18 checkpoints
+11-30 10:45:28 basalt serve: prompt 32754 tokens = 12 reused + 32742 read in 1806 ms (18131.0 tok/s), 3543 generated in 6351 ms (557.9 tok/s), drafts accepted 2779 of 3751, 17 checkpoints
+11-30 10:45:31 basalt serve: prompt 32785 tokens = 12 reused + 32773 read in 1820 ms (18006.7 tok/s), 835 generated in 1193 ms (700.0 tok/s), drafts accepted 698 of 853, 18 checkpoints
+11-30 10:45:35 basalt serve: prompt 32738 tokens = 12 reused + 32726 read in 1809 ms (18085.7 tok/s), 1071 generated in 2010 ms (532.9 tok/s), drafts accepted 818 of 1112, 17 checkpoints
+11-30 10:45:41 basalt serve: prompt 32779 tokens = 12 reused + 32767 read in 1823 ms (17973.0 tok/s), 1933 generated in 4075 ms (474.3 tok/s), drafts accepted 1407 of 2080, 18 checkpoints
+11-30 10:45:47 basalt serve: prompt 32773 tokens = 12 reused + 32761 read in 1828 ms (17917.7 tok/s), 2039 generated in 4117 ms (495.2 tok/s), drafts accepted 1503 of 2126, 18 checkpoints
+11-30 10:45:51 basalt serve: prompt 32752 tokens = 12 reused + 32740 read in 1817 ms (18015.2 tok/s), 864 generated in 1148 ms (752.4 tok/s), drafts accepted 741 of 836, 17 checkpoints
+11-30 10:45:55 basalt serve: prompt 32777 tokens = 12 reused + 32765 read in 1826 ms (17945.9 tok/s), 1543 generated in 2695 ms (572.6 tok/s), drafts accepted 1211 of 1548, 18 checkpoints
+11-30 10:46:01 basalt serve: prompt 32766 tokens = 12 reused + 32754 read in 1821 ms (17990.3 tok/s), 2149 generated in 3896 ms (551.5 tok/s), drafts accepted 1656 of 2156, 17 checkpoints
+11-30 10:46:04 basalt serve: prompt 32772 tokens = 12 reused + 32760 read in 1828 ms (17917.1 tok/s), 596 generated in 1145 ms (520.6 tok/s), drafts accepted 455 of 677, 18 checkpoints
+11-30 10:46:09 basalt serve: prompt 32784 tokens = 12 reused + 32772 read in 1836 ms (17854.4 tok/s), 1285 generated in 2103 ms (611.1 tok/s), drafts accepted 1040 of 1328, 18 checkpoints
+11-30 10:46:13 basalt serve: prompt 32766 tokens = 12 reused + 32754 read in 1822 ms (17978.8 tok/s), 1228 generated in 2618 ms (469.0 tok/s), drafts accepted 890 of 1344, 17 checkpoints
+11-30 10:46:20 basalt serve: prompt 32769 tokens = 12 reused + 32757 read in 1820 ms (17995.4 tok/s), 2533 generated in 4664 ms (543.1 tok/s), drafts accepted 1946 of 2572, 17 checkpoints
+11-30 10:46:24 basalt serve: prompt 32806 tokens = 12 reused + 32794 read in 1856 ms (17673.2 tok/s), 1338 generated in 2336 ms (572.8 tok/s), drafts accepted 1066 of 1479, 18 checkpoints
+11-30 10:46:28 basalt serve: prompt 32770 tokens = 12 reused + 32758 read in 1827 ms (17925.8 tok/s), 1140 generated in 1913 ms (595.8 tok/s), drafts accepted 909 of 1186, 18 checkpoints
+11-30 10:46:31 basalt serve: prompt 32762 tokens = 12 reused + 32750 read in 1823 ms (17965.0 tok/s), 831 generated in 1253 ms (663.0 tok/s), drafts accepted 686 of 811, 17 checkpoints
+11-30 10:46:39 basalt serve: prompt 32782 tokens = 12 reused + 32770 read in 1843 ms (17781.7 tok/s), 3680 generated in 5517 ms (667.0 tok/s), drafts accepted 3061 of 3781, 18 checkpoints
+11-30 10:46:53 basalt serve: prompt 131082 tokens = 12 reused + 131070 read in 9442 ms (13881.1 tok/s), 2226 generated in 4310 ms (516.5 tok/s), drafts accepted 1786 of 2470, 24 checkpoints
+11-30 10:47:03 basalt serve: prompt 131088 tokens = 12 reused + 131076 read in 9438 ms (13888.3 tok/s), 437 generated in 1090 ms (400.9 tok/s), drafts accepted 314 of 460, 24 checkpoints
+11-30 10:47:14 basalt serve: prompt 131138 tokens = 12 reused + 131126 read in 9472 ms (13842.8 tok/s), 454 generated in 857 ms (529.6 tok/s), drafts accepted 366 of 455, 24 checkpoints
+11-30 10:47:29 basalt serve: prompt 131311 tokens = 12 reused + 131299 read in 9486 ms (13841.6 tok/s), 3266 generated in 5926 ms (551.1 tok/s), drafts accepted 2683 of 3670, 24 checkpoints
+11-30 10:47:46 basalt serve: prompt 131082 tokens = 12 reused + 131070 read in 9392 ms (13955.3 tok/s), 3221 generated in 7421 ms (434.0 tok/s), drafts accepted 2399 of 3520, 24 checkpoints
+11-30 10:47:58 basalt serve: prompt 131097 tokens = 12 reused + 131085 read in 9383 ms (13969.8 tok/s), 985 generated in 1941 ms (507.4 tok/s), drafts accepted 772 of 965, 24 checkpoints
+11-30 10:48:11 basalt serve: prompt 131247 tokens = 12 reused + 131235 read in 9474 ms (13852.1 tok/s), 1394 generated in 2992 ms (466.0 tok/s), drafts accepted 1075 of 1501, 24 checkpoints
+11-30 10:48:25 basalt serve: prompt 131082 tokens = 12 reused + 131070 read in 9399 ms (13945.3 tok/s), 2156 generated in 5374 ms (401.2 tok/s), drafts accepted 1547 of 2379, 24 checkpoints
+11-30 10:48:37 basalt serve: prompt 131095 tokens = 12 reused + 131083 read in 9405 ms (13938.2 tok/s), 1136 generated in 2056 ms (552.6 tok/s), drafts accepted 925 of 1177, 24 checkpoints
+11-30 10:48:50 basalt serve: prompt 131299 tokens = 12 reused + 131287 read in 9469 ms (13864.8 tok/s), 1426 generated in 2722 ms (523.9 tok/s), drafts accepted 1140 of 1414, 24 checkpoints
+11-30 10:55:08 basalt grammar: 46 windows checked, 0 masked resamples, 0.240 ms in grammar code (5.23 us/window)
+11-30 10:55:08 basalt serve: prompt 35357 tokens = 0 reused + 35357 read in 2073 ms (17055.2 tok/s), 186 generated in 422 ms (440.5 tok/s), drafts accepted 142 of 189, 20 checkpoints
+11-30 10:55:11 basalt grammar: 35 windows checked, 0 masked resamples, 0.200 ms in grammar code (5.71 us/window)
+11-30 10:55:11 basalt serve: prompt 35113 tokens = 0 reused + 35113 read in 2076 ms (16913.4 tok/s), 169 generated in 362 ms (466.3 tok/s), drafts accepted 136 of 178, 20 checkpoints
+11-30 10:55:14 basalt grammar: 52 windows checked, 0 masked resamples, 0.345 ms in grammar code (6.64 us/window)
+11-30 10:55:14 basalt serve: prompt 35182 tokens = 0 reused + 35182 read in 2076 ms (16947.3 tok/s), 268 generated in 505 ms (530.5 tok/s), drafts accepted 218 of 247, 16 checkpoints
+11-30 10:55:17 basalt grammar: 32 windows checked, 0 masked resamples, 0.183 ms in grammar code (5.71 us/window)
+11-30 10:55:17 basalt serve: prompt 35084 tokens = 0 reused + 35084 read in 2072 ms (16931.2 tok/s), 148 generated in 315 ms (469.7 tok/s), drafts accepted 117 of 137, 1 checkpoints
+11-30 10:55:19 basalt grammar: 77 windows checked, 0 masked resamples, 0.541 ms in grammar code (7.03 us/window)
+11-30 10:55:19 basalt serve: prompt 35244 tokens = 0 reused + 35244 read in 2077 ms (16966.7 tok/s), 437 generated in 694 ms (629.4 tok/s), drafts accepted 362 of 420, 20 checkpoints
+11-30 10:55:22 basalt grammar: 104 windows checked, 0 masked resamples, 0.663 ms in grammar code (6.37 us/window)
+11-30 10:55:22 basalt serve: prompt 35146 tokens = 0 reused + 35146 read in 2073 ms (16957.1 tok/s), 517 generated in 908 ms (569.2 tok/s), drafts accepted 415 of 511, 20 checkpoints
+11-30 10:55:26 basalt grammar: 106 windows checked, 0 masked resamples, 0.662 ms in grammar code (6.25 us/window)
+11-30 10:55:26 basalt serve: prompt 35091 tokens = 0 reused + 35091 read in 2075 ms (16912.2 tok/s), 479 generated in 889 ms (538.9 tok/s), drafts accepted 374 of 477, 15 checkpoints
+11-30 10:55:28 basalt grammar: 59 windows checked, 0 masked resamples, 0.311 ms in grammar code (5.27 us/window)
+11-30 10:55:28 basalt serve: prompt 35231 tokens = 0 reused + 35231 read in 2084 ms (16905.5 tok/s), 225 generated in 494 ms (455.4 tok/s), drafts accepted 167 of 232, 1 checkpoints
+11-30 10:55:31 basalt grammar: 80 windows checked, 0 masked resamples, 0.469 ms in grammar code (5.86 us/window)
+11-30 10:55:31 basalt serve: prompt 35148 tokens = 0 reused + 35148 read in 2087 ms (16843.1 tok/s), 416 generated in 707 ms (588.0 tok/s), drafts accepted 337 of 419, 20 checkpoints
+11-30 10:55:34 basalt grammar: 39 windows checked, 0 masked resamples, 0.180 ms in grammar code (4.62 us/window)
+11-30 10:55:34 basalt serve: prompt 35132 tokens = 0 reused + 35132 read in 2090 ms (16807.3 tok/s), 166 generated in 312 ms (532.4 tok/s), drafts accepted 128 of 158, 20 checkpoints
+11-30 10:55:37 basalt grammar: 151 windows checked, 0 masked resamples, 0.727 ms in grammar code (4.82 us/window)
+11-30 10:55:37 basalt serve: prompt 35123 tokens = 0 reused + 35123 read in 2089 ms (16812.7 tok/s), 578 generated in 1196 ms (483.4 tok/s), drafts accepted 428 of 594, 15 checkpoints
+11-30 10:55:40 basalt grammar: 41 windows checked, 0 masked resamples, 0.186 ms in grammar code (4.54 us/window)
+11-30 10:55:40 basalt serve: prompt 35240 tokens = 0 reused + 35240 read in 2099 ms (16791.8 tok/s), 186 generated in 340 ms (546.7 tok/s), drafts accepted 146 of 187, 1 checkpoints
+11-30 10:55:42 basalt grammar: 64 windows checked, 0 masked resamples, 0.269 ms in grammar code (4.21 us/window)
+11-30 10:55:42 basalt serve: prompt 35174 tokens = 0 reused + 35174 read in 2100 ms (16745.6 tok/s), 227 generated in 488 ms (465.6 tok/s), drafts accepted 164 of 223, 20 checkpoints
+11-30 10:55:45 basalt grammar: 123 windows checked, 0 masked resamples, 0.783 ms in grammar code (6.37 us/window)
+11-30 10:55:45 basalt serve: prompt 35039 tokens = 0 reused + 35039 read in 2103 ms (16661.9 tok/s), 692 generated in 1082 ms (639.3 tok/s), drafts accepted 570 of 655, 20 checkpoints
+11-30 10:55:48 basalt grammar: 93 windows checked, 0 masked resamples, 0.517 ms in grammar code (5.56 us/window)
+11-30 10:55:48 basalt serve: prompt 35161 tokens = 0 reused + 35161 read in 2100 ms (16741.1 tok/s), 471 generated in 802 ms (587.4 tok/s), drafts accepted 380 of 466, 15 checkpoints
+11-30 10:55:51 basalt grammar: 40 windows checked, 0 masked resamples, 0.179 ms in grammar code (4.46 us/window)
+11-30 10:55:51 basalt serve: prompt 35146 tokens = 0 reused + 35146 read in 2104 ms (16708.0 tok/s), 178 generated in 327 ms (544.5 tok/s), drafts accepted 139 of 171, 1 checkpoints
+11-30 10:55:54 basalt grammar: 90 windows checked, 0 masked resamples, 0.613 ms in grammar code (6.81 us/window)
+11-30 10:55:54 basalt serve: prompt 35162 tokens = 0 reused + 35162 read in 2111 ms (16656.1 tok/s), 453 generated in 773 ms (586.1 tok/s), drafts accepted 365 of 459, 20 checkpoints
+11-30 10:55:57 basalt grammar: 96 windows checked, 0 masked resamples, 0.592 ms in grammar code (6.17 us/window)
+11-30 10:55:57 basalt serve: prompt 35118 tokens = 0 reused + 35118 read in 2108 ms (16661.6 tok/s), 495 generated in 816 ms (607.0 tok/s), drafts accepted 400 of 478, 20 checkpoints
+11-30 10:56:03 basalt grammar: 458 windows checked, 0 masked resamples, 1.919 ms in grammar code (4.19 us/window)
+11-30 10:56:03 basalt serve: prompt 35104 tokens = 0 reused + 35104 read in 2107 ms (16664.5 tok/s), 1514 generated in 3492 ms (433.6 tok/s), drafts accepted 1057 of 1586, 15 checkpoints
+11-30 10:56:06 basalt grammar: 95 windows checked, 0 masked resamples, 0.531 ms in grammar code (5.59 us/window)
+11-30 10:56:06 basalt serve: prompt 35122 tokens = 0 reused + 35122 read in 2112 ms (16632.6 tok/s), 474 generated in 823 ms (576.0 tok/s), drafts accepted 380 of 483, 1 checkpoints
+11-30 10:56:09 basalt grammar: 47 windows checked, 0 masked resamples, 0.275 ms in grammar code (5.84 us/window)
+11-30 10:56:09 basalt serve: prompt 35093 tokens = 0 reused + 35093 read in 2106 ms (16665.3 tok/s), 227 generated in 393 ms (578.3 tok/s), drafts accepted 182 of 217, 20 checkpoints
+11-30 10:56:12 basalt grammar: 97 windows checked, 0 masked resamples, 0.495 ms in grammar code (5.11 us/window)
+11-30 10:56:12 basalt serve: prompt 35164 tokens = 0 reused + 35164 read in 2120 ms (16589.2 tok/s), 445 generated in 818 ms (544.0 tok/s), drafts accepted 348 of 468, 20 checkpoints
+11-30 10:56:16 basalt grammar: 278 windows checked, 0 masked resamples, 1.376 ms in grammar code (4.95 us/window)
+11-30 10:56:16 basalt serve: prompt 35110 tokens = 0 reused + 35110 read in 2105 ms (16675.7 tok/s), 1076 generated in 2214 ms (485.9 tok/s), drafts accepted 800 of 1136, 15 checkpoints
+11-30 10:56:19 basalt grammar: 95 windows checked, 0 masked resamples, 0.556 ms in grammar code (5.85 us/window)
+11-30 10:56:19 basalt serve: prompt 35159 tokens = 0 reused + 35159 read in 2111 ms (16653.5 tok/s), 496 generated in 804 ms (616.7 tok/s), drafts accepted 401 of 467, 1 checkpoints
+11-30 10:56:22 basalt grammar: 74 windows checked, 0 masked resamples, 0.393 ms in grammar code (5.31 us/window)
+11-30 10:56:22 basalt serve: prompt 35212 tokens = 0 reused + 35212 read in 2108 ms (16700.4 tok/s), 406 generated in 645 ms (629.0 tok/s), drafts accepted 334 of 394, 20 checkpoints
+11-30 10:56:28 basalt grammar: 389 windows checked, 0 masked resamples, 2.070 ms in grammar code (5.32 us/window)
+11-30 10:56:28 basalt serve: prompt 35068 tokens = 0 reused + 35068 read in 2101 ms (16691.2 tok/s), 1501 generated in 3100 ms (484.2 tok/s), drafts accepted 1113 of 1604, 20 checkpoints
+11-30 10:56:30 basalt grammar: 45 windows checked, 0 masked resamples, 0.217 ms in grammar code (4.82 us/window)
+11-30 10:56:30 basalt serve: prompt 35132 tokens = 0 reused + 35132 read in 2115 ms (16613.6 tok/s), 228 generated in 389 ms (586.0 tok/s), drafts accepted 184 of 228, 15 checkpoints
+11-30 10:56:33 basalt grammar: 94 windows checked, 0 masked resamples, 0.486 ms in grammar code (5.17 us/window)
+11-30 10:56:33 basalt serve: prompt 35158 tokens = 0 reused + 35158 read in 2122 ms (16564.6 tok/s), 436 generated in 835 ms (522.2 tok/s), drafts accepted 343 of 498, 1 checkpoints
+11-30 10:56:36 basalt grammar: 81 windows checked, 0 masked resamples, 0.672 ms in grammar code (8.29 us/window)
+11-30 10:56:36 basalt serve: prompt 35157 tokens = 0 reused + 35157 read in 2112 ms (16642.8 tok/s), 482 generated in 740 ms (651.6 tok/s), drafts accepted 403 of 488, 20 checkpoints
+11-30 10:56:39 basalt grammar: 63 windows checked, 0 masked resamples, 0.307 ms in grammar code (4.87 us/window)
+11-30 10:56:39 basalt serve: prompt 35129 tokens = 0 reused + 35129 read in 2106 ms (16678.8 tok/s), 276 generated in 527 ms (523.5 tok/s), drafts accepted 213 of 290, 20 checkpoints
+11-30 10:56:42 basalt grammar: 32 windows checked, 0 masked resamples, 0.140 ms in grammar code (4.39 us/window)
+11-30 10:56:42 basalt serve: prompt 35126 tokens = 0 reused + 35126 read in 2109 ms (16652.9 tok/s), 140 generated in 264 ms (530.2 tok/s), drafts accepted 110 of 147, 15 checkpoints
+11-30 10:56:44 basalt grammar: 31 windows checked, 0 masked resamples, 0.194 ms in grammar code (6.24 us/window)
+11-30 10:56:44 basalt serve: prompt 35060 tokens = 0 reused + 35060 read in 2108 ms (16630.5 tok/s), 140 generated in 259 ms (541.2 tok/s), drafts accepted 110 of 144, 1 checkpoints
+11-30 10:56:47 basalt grammar: 83 windows checked, 0 masked resamples, 0.565 ms in grammar code (6.81 us/window)
+11-30 10:56:47 basalt serve: prompt 35067 tokens = 0 reused + 35067 read in 2105 ms (16662.5 tok/s), 383 generated in 706 ms (542.4 tok/s), drafts accepted 302 of 400, 20 checkpoints
+11-30 10:56:50 basalt grammar: 80 windows checked, 0 masked resamples, 0.412 ms in grammar code (5.15 us/window)
+11-30 10:56:50 basalt serve: prompt 35256 tokens = 0 reused + 35256 read in 2121 ms (16622.6 tok/s), 392 generated in 685 ms (572.7 tok/s), drafts accepted 312 of 403, 20 checkpoints
+11-30 10:56:53 basalt grammar: 110 windows checked, 0 masked resamples, 0.553 ms in grammar code (5.03 us/window)
+11-30 10:56:53 basalt serve: prompt 35153 tokens = 0 reused + 35153 read in 2110 ms (16656.8 tok/s), 470 generated in 887 ms (529.8 tok/s), drafts accepted 362 of 476, 15 checkpoints
+11-30 10:56:56 basalt grammar: 31 windows checked, 0 masked resamples, 0.101 ms in grammar code (3.25 us/window)
+11-30 10:56:56 basalt serve: prompt 35164 tokens = 0 reused + 35164 read in 2105 ms (16702.8 tok/s), 88 generated in 220 ms (400.3 tok/s), drafts accepted 59 of 84, 1 checkpoints
+11-30 10:56:59 basalt grammar: 112 windows checked, 0 masked resamples, 0.633 ms in grammar code (5.66 us/window)
+11-30 10:56:59 basalt serve: prompt 35198 tokens = 0 reused + 35198 read in 2101 ms (16755.1 tok/s), 494 generated in 912 ms (541.8 tok/s), drafts accepted 383 of 501, 20 checkpoints
+11-30 10:57:02 basalt grammar: 130 windows checked, 0 masked resamples, 0.741 ms in grammar code (5.70 us/window)
+11-30 10:57:02 basalt serve: prompt 35094 tokens = 0 reused + 35094 read in 2097 ms (16732.7 tok/s), 467 generated in 1029 ms (453.7 tok/s), drafts accepted 338 of 516, 20 checkpoints
+11-30 10:57:05 basalt grammar: 86 windows checked, 0 masked resamples, 0.700 ms in grammar code (8.14 us/window)
+11-30 10:57:05 basalt serve: prompt 35284 tokens = 0 reused + 35284 read in 2098 ms (16814.7 tok/s), 429 generated in 759 ms (565.3 tok/s), drafts accepted 344 of 477, 15 checkpoints
+11-30 10:57:08 basalt grammar: 39 windows checked, 0 masked resamples, 0.172 ms in grammar code (4.42 us/window)
+11-30 10:57:08 basalt serve: prompt 35137 tokens = 0 reused + 35137 read in 2097 ms (16759.4 tok/s), 173 generated in 319 ms (542.1 tok/s), drafts accepted 136 of 180, 1 checkpoints
+11-30 10:57:11 basalt grammar: 71 windows checked, 0 masked resamples, 0.478 ms in grammar code (6.73 us/window)
+11-30 10:57:11 basalt serve: prompt 35198 tokens = 0 reused + 35198 read in 2090 ms (16843.8 tok/s), 356 generated in 594 ms (598.8 tok/s), drafts accepted 287 of 370, 20 checkpoints
+11-30 10:57:13 basalt grammar: 79 windows checked, 0 masked resamples, 0.521 ms in grammar code (6.60 us/window)
+11-30 10:57:13 basalt serve: prompt 35163 tokens = 0 reused + 35163 read in 2092 ms (16808.4 tok/s), 382 generated in 682 ms (559.9 tok/s), drafts accepted 305 of 431, 20 checkpoints
+11-30 10:57:16 basalt grammar: 92 windows checked, 0 masked resamples, 0.624 ms in grammar code (6.79 us/window)
+11-30 10:57:16 basalt serve: prompt 35253 tokens = 0 reused + 35253 read in 2093 ms (16844.2 tok/s), 376 generated in 749 ms (502.0 tok/s), drafts accepted 286 of 424, 15 checkpoints
+11-30 10:57:19 basalt grammar: 34 windows checked, 0 masked resamples, 0.193 ms in grammar code (5.68 us/window)
+11-30 10:57:19 basalt serve: prompt 35140 tokens = 0 reused + 35140 read in 2087 ms (16834.9 tok/s), 165 generated in 274 ms (601.5 tok/s), drafts accepted 133 of 156, 1 checkpoints
+11-30 10:57:22 basalt grammar: 111 windows checked, 0 masked resamples, 0.608 ms in grammar code (5.48 us/window)
+11-30 10:57:22 basalt serve: prompt 35081 tokens = 0 reused + 35081 read in 2082 ms (16850.1 tok/s), 439 generated in 865 ms (507.8 tok/s), drafts accepted 330 of 447, 20 checkpoints
+11-30 10:57:24 basalt grammar: 26 windows checked, 0 masked resamples, 0.205 ms in grammar code (7.88 us/window)
+11-30 10:57:24 basalt serve: prompt 35108 tokens = 0 reused + 35108 read in 2091 ms (16787.1 tok/s), 144 generated in 222 ms (648.9 tok/s), drafts accepted 119 of 136, 20 checkpoints
+11-30 10:57:27 basalt grammar: 57 windows checked, 0 masked resamples, 0.356 ms in grammar code (6.25 us/window)
+11-30 10:57:27 basalt serve: prompt 35097 tokens = 0 reused + 35097 read in 2085 ms (16832.0 tok/s), 245 generated in 449 ms (545.4 tok/s), drafts accepted 189 of 236, 15 checkpoints
+11-30 10:57:29 basalt grammar: 44 windows checked, 0 masked resamples, 0.278 ms in grammar code (6.31 us/window)
+11-30 10:57:29 basalt serve: prompt 35259 tokens = 0 reused + 35259 read in 2091 ms (16864.0 tok/s), 219 generated in 372 ms (588.7 tok/s), drafts accepted 177 of 224, 1 checkpoints
+11-30 10:57:32 basalt grammar: 37 windows checked, 0 masked resamples, 0.208 ms in grammar code (5.63 us/window)
+11-30 10:57:32 basalt serve: prompt 35160 tokens = 0 reused + 35160 read in 2090 ms (16823.4 tok/s), 171 generated in 311 ms (550.7 tok/s), drafts accepted 137 of 183, 20 checkpoints
+11-30 10:57:35 basalt grammar: 91 windows checked, 0 masked resamples, 0.537 ms in grammar code (5.91 us/window)
+11-30 10:57:35 basalt serve: prompt 35253 tokens = 0 reused + 35253 read in 2092 ms (16852.0 tok/s), 412 generated in 756 ms (544.8 tok/s), drafts accepted 322 of 432, 20 checkpoints
+11-30 10:57:37 basalt grammar: 41 windows checked, 0 masked resamples, 0.268 ms in grammar code (6.53 us/window)
+11-30 10:57:37 basalt serve: prompt 35099 tokens = 0 reused + 35099 read in 2086 ms (16823.6 tok/s), 222 generated in 347 ms (640.5 tok/s), drafts accepted 183 of 219, 15 checkpoints
+11-30 10:57:40 basalt grammar: 33 windows checked, 0 masked resamples, 0.221 ms in grammar code (6.70 us/window)
+11-30 10:57:40 basalt serve: prompt 35119 tokens = 0 reused + 35119 read in 2085 ms (16843.9 tok/s), 153 generated in 269 ms (568.3 tok/s), drafts accepted 121 of 152, 1 checkpoints
+11-30 10:57:43 basalt grammar: 85 windows checked, 0 masked resamples, 0.513 ms in grammar code (6.04 us/window)
+11-30 10:57:43 basalt serve: prompt 35028 tokens = 0 reused + 35028 read in 2091 ms (16750.7 tok/s), 483 generated in 745 ms (647.9 tok/s), drafts accepted 399 of 489, 20 checkpoints
+11-30 10:57:46 basalt grammar: 130 windows checked, 0 masked resamples, 0.589 ms in grammar code (4.53 us/window)
+11-30 10:57:46 basalt serve: prompt 35310 tokens = 0 reused + 35310 read in 2102 ms (16797.7 tok/s), 507 generated in 1020 ms (497.3 tok/s), drafts accepted 378 of 528, 20 checkpoints
+11-30 10:57:49 basalt grammar: 76 windows checked, 0 masked resamples, 0.589 ms in grammar code (7.75 us/window)
+11-30 10:57:49 basalt serve: prompt 35227 tokens = 0 reused + 35227 read in 2088 ms (16875.0 tok/s), 378 generated in 627 ms (602.6 tok/s), drafts accepted 303 of 361, 15 checkpoints
+11-30 10:57:52 basalt grammar: 111 windows checked, 0 masked resamples, 0.463 ms in grammar code (4.17 us/window)
+11-30 10:57:52 basalt serve: prompt 35166 tokens = 0 reused + 35166 read in 2089 ms (16831.1 tok/s), 399 generated in 842 ms (473.7 tok/s), drafts accepted 290 of 399, 1 checkpoints
+11-30 10:57:55 basalt grammar: 85 windows checked, 0 masked resamples, 0.469 ms in grammar code (5.51 us/window)
+11-30 10:57:55 basalt serve: prompt 35147 tokens = 0 reused + 35147 read in 2082 ms (16883.4 tok/s), 357 generated in 687 ms (519.7 tok/s), drafts accepted 274 of 372, 20 checkpoints
+11-30 10:57:57 basalt grammar: 67 windows checked, 0 masked resamples, 0.248 ms in grammar code (3.70 us/window)
+11-30 10:57:57 basalt serve: prompt 35194 tokens = 0 reused + 35194 read in 2096 ms (16792.4 tok/s), 264 generated in 533 ms (495.4 tok/s), drafts accepted 198 of 274, 20 checkpoints
+11-30 10:58:01 basalt grammar: 196 windows checked, 0 masked resamples, 1.172 ms in grammar code (5.98 us/window)
+11-30 10:58:01 basalt serve: prompt 35189 tokens = 0 reused + 35189 read in 2096 ms (16789.3 tok/s), 828 generated in 1570 ms (527.4 tok/s), drafts accepted 632 of 842, 15 checkpoints
+11-30 10:58:04 basalt grammar: 40 windows checked, 0 masked resamples, 0.223 ms in grammar code (5.58 us/window)
+11-30 10:58:04 basalt serve: prompt 35492 tokens = 0 reused + 35492 read in 2114 ms (16790.9 tok/s), 196 generated in 344 ms (570.4 tok/s), drafts accepted 158 of 215, 1 checkpoints
+11-30 10:58:07 basalt grammar: 96 windows checked, 0 masked resamples, 0.510 ms in grammar code (5.31 us/window)
+11-30 10:58:07 basalt serve: prompt 35240 tokens = 0 reused + 35240 read in 2101 ms (16769.2 tok/s), 441 generated in 798 ms (552.4 tok/s), drafts accepted 347 of 469, 20 checkpoints
+11-30 10:58:09 basalt grammar: 46 windows checked, 0 masked resamples, 0.345 ms in grammar code (7.50 us/window)
+11-30 10:58:09 basalt serve: prompt 35185 tokens = 0 reused + 35185 read in 2112 ms (16658.8 tok/s), 274 generated in 413 ms (663.1 tok/s), drafts accepted 229 of 282, 20 checkpoints
+11-30 10:58:12 basalt grammar: 91 windows checked, 0 masked resamples, 0.486 ms in grammar code (5.34 us/window)
+11-30 10:58:12 basalt serve: prompt 35262 tokens = 0 reused + 35262 read in 2119 ms (16641.4 tok/s), 471 generated in 789 ms (597.2 tok/s), drafts accepted 382 of 511, 15 checkpoints
+11-30 10:58:15 basalt grammar: 82 windows checked, 0 masked resamples, 0.391 ms in grammar code (4.77 us/window)
+11-30 10:58:15 basalt serve: prompt 35107 tokens = 0 reused + 35107 read in 2104 ms (16689.6 tok/s), 380 generated in 676 ms (562.3 tok/s), drafts accepted 299 of 380, 1 checkpoints
+11-30 10:58:18 basalt grammar: 87 windows checked, 0 masked resamples, 0.626 ms in grammar code (7.19 us/window)
+11-30 10:58:18 basalt serve: prompt 35130 tokens = 0 reused + 35130 read in 2107 ms (16673.1 tok/s), 474 generated in 769 ms (616.3 tok/s), drafts accepted 389 of 524, 20 checkpoints
+11-30 10:58:22 basalt grammar: 194 windows checked, 0 masked resamples, 1.120 ms in grammar code (5.77 us/window)
+11-30 10:58:22 basalt serve: prompt 35139 tokens = 0 reused + 35139 read in 2110 ms (16653.5 tok/s), 739 generated in 1509 ms (489.6 tok/s), drafts accepted 545 of 770, 20 checkpoints
+11-30 10:58:25 basalt grammar: 84 windows checked, 0 masked resamples, 0.449 ms in grammar code (5.34 us/window)
+11-30 10:58:25 basalt serve: prompt 35172 tokens = 0 reused + 35172 read in 2111 ms (16660.6 tok/s), 383 generated in 696 ms (550.1 tok/s), drafts accepted 300 of 403, 15 checkpoints
+11-30 10:58:27 basalt grammar: 29 windows checked, 0 masked resamples, 0.178 ms in grammar code (6.14 us/window)
+11-30 10:58:27 basalt serve: prompt 35177 tokens = 0 reused + 35177 read in 2103 ms (16727.3 tok/s), 142 generated in 238 ms (595.6 tok/s), drafts accepted 114 of 139, 1 checkpoints
+11-30 10:58:30 basalt grammar: 107 windows checked, 0 masked resamples, 0.570 ms in grammar code (5.32 us/window)
+11-30 10:58:30 basalt serve: prompt 35085 tokens = 0 reused + 35085 read in 2092 ms (16772.6 tok/s), 467 generated in 885 ms (527.8 tok/s), drafts accepted 361 of 507, 20 checkpoints
+11-30 10:58:33 basalt grammar: 100 windows checked, 0 masked resamples, 0.559 ms in grammar code (5.59 us/window)
+11-30 10:58:33 basalt serve: prompt 35126 tokens = 0 reused + 35126 read in 2099 ms (16734.6 tok/s), 362 generated in 777 ms (466.2 tok/s), drafts accepted 262 of 388, 20 checkpoints
+11-30 10:58:36 basalt grammar: 77 windows checked, 0 masked resamples, 0.424 ms in grammar code (5.51 us/window)
+11-30 10:58:36 basalt serve: prompt 35080 tokens = 0 reused + 35080 read in 2089 ms (16794.9 tok/s), 323 generated in 626 ms (516.3 tok/s), drafts accepted 249 of 340, 15 checkpoints
+11-30 10:58:40 basalt grammar: 199 windows checked, 0 masked resamples, 1.217 ms in grammar code (6.12 us/window)
+11-30 10:58:40 basalt serve: prompt 35264 tokens = 0 reused + 35264 read in 2098 ms (16810.9 tok/s), 942 generated in 1679 ms (560.9 tok/s), drafts accepted 744 of 1004, 1 checkpoints
+11-30 10:58:42 basalt grammar: 73 windows checked, 0 masked resamples, 0.386 ms in grammar code (5.29 us/window)
+11-30 10:58:43 basalt serve: prompt 35097 tokens = 0 reused + 35097 read in 2088 ms (16811.6 tok/s), 303 generated in 595 ms (509.4 tok/s), drafts accepted 231 of 339, 20 checkpoints
+11-30 10:58:45 basalt grammar: 86 windows checked, 0 masked resamples, 0.499 ms in grammar code (5.80 us/window)
+11-30 10:58:45 basalt serve: prompt 35138 tokens = 0 reused + 35138 read in 2093 ms (16787.2 tok/s), 448 generated in 753 ms (594.9 tok/s), drafts accepted 364 of 470, 20 checkpoints
+11-30 10:58:48 basalt grammar: 106 windows checked, 0 masked resamples, 0.514 ms in grammar code (4.85 us/window)
+11-30 10:58:48 basalt serve: prompt 35169 tokens = 0 reused + 35169 read in 2101 ms (16737.3 tok/s), 475 generated in 858 ms (553.9 tok/s), drafts accepted 371 of 473, 15 checkpoints
+11-30 10:58:51 basalt grammar: 63 windows checked, 0 masked resamples, 0.315 ms in grammar code (5.00 us/window)
+11-30 10:58:51 basalt serve: prompt 35174 tokens = 0 reused + 35174 read in 2098 ms (16765.3 tok/s), 234 generated in 476 ms (491.1 tok/s), drafts accepted 172 of 226, 1 checkpoints
+11-30 10:58:55 basalt grammar: 148 windows checked, 0 masked resamples, 0.823 ms in grammar code (5.56 us/window)
+11-30 10:58:55 basalt serve: prompt 35216 tokens = 0 reused + 35216 read in 2094 ms (16815.1 tok/s), 804 generated in 1300 ms (618.5 tok/s), drafts accepted 658 of 860, 20 checkpoints
+11-30 10:58:58 basalt grammar: 105 windows checked, 0 masked resamples, 0.574 ms in grammar code (5.47 us/window)
+11-30 10:58:58 basalt serve: prompt 35100 tokens = 0 reused + 35100 read in 2091 ms (16784.3 tok/s), 476 generated in 863 ms (551.7 tok/s), drafts accepted 372 of 501, 20 checkpoints
+11-30 10:59:00 basalt grammar: 34 windows checked, 0 masked resamples, 0.232 ms in grammar code (6.82 us/window)
+11-30 10:59:00 basalt serve: prompt 35136 tokens = 0 reused + 35136 read in 2097 ms (16757.7 tok/s), 171 generated in 282 ms (605.5 tok/s), drafts accepted 138 of 164, 15 checkpoints
+11-30 10:59:03 basalt grammar: 84 windows checked, 0 masked resamples, 0.508 ms in grammar code (6.04 us/window)
+11-30 10:59:03 basalt serve: prompt 35113 tokens = 0 reused + 35113 read in 2095 ms (16761.3 tok/s), 459 generated in 747 ms (614.2 tok/s), drafts accepted 375 of 491, 1 checkpoints
+11-30 10:59:07 basalt grammar: 183 windows checked, 0 masked resamples, 1.162 ms in grammar code (6.35 us/window)
+11-30 10:59:07 basalt serve: prompt 35163 tokens = 0 reused + 35163 read in 2090 ms (16826.1 tok/s), 751 generated in 1457 ms (515.5 tok/s), drafts accepted 569 of 786, 20 checkpoints
+11-30 10:59:10 basalt grammar: 116 windows checked, 0 masked resamples, 0.586 ms in grammar code (5.05 us/window)
+11-30 10:59:10 basalt serve: prompt 35097 tokens = 0 reused + 35097 read in 2098 ms (16727.5 tok/s), 545 generated in 976 ms (558.6 tok/s), drafts accepted 431 of 589, 20 checkpoints
+11-30 10:59:12 basalt grammar: 46 windows checked, 0 masked resamples, 0.187 ms in grammar code (4.06 us/window)
+11-30 10:59:12 basalt serve: prompt 35155 tokens = 0 reused + 35155 read in 2090 ms (16817.1 tok/s), 180 generated in 358 ms (502.5 tok/s), drafts accepted 135 of 189, 15 checkpoints
+11-30 10:59:15 basalt grammar: 37 windows checked, 0 masked resamples, 0.245 ms in grammar code (6.61 us/window)
+11-30 10:59:15 basalt serve: prompt 35328 tokens = 0 reused + 35328 read in 2095 ms (16865.7 tok/s), 187 generated in 313 ms (596.6 tok/s), drafts accepted 151 of 188, 1 checkpoints
+11-30 10:59:17 basalt grammar: 46 windows checked, 0 masked resamples, 0.309 ms in grammar code (6.73 us/window)
+11-30 10:59:17 basalt serve: prompt 35183 tokens = 0 reused + 35183 read in 2098 ms (16769.7 tok/s), 203 generated in 373 ms (543.7 tok/s), drafts accepted 160 of 225, 20 checkpoints
+11-30 10:59:20 basalt grammar: 65 windows checked, 0 masked resamples, 0.435 ms in grammar code (6.69 us/window)
+11-30 10:59:20 basalt serve: prompt 35192 tokens = 0 reused + 35192 read in 2101 ms (16746.3 tok/s), 329 generated in 547 ms (601.9 tok/s), drafts accepted 266 of 323, 20 checkpoints
+11-30 10:59:23 basalt grammar: 98 windows checked, 0 masked resamples, 0.648 ms in grammar code (6.61 us/window)
+11-30 10:59:23 basalt serve: prompt 35348 tokens = 0 reused + 35348 read in 2101 ms (16823.3 tok/s), 493 generated in 841 ms (586.0 tok/s), drafts accepted 396 of 510, 15 checkpoints
+11-30 10:59:29 basalt grammar: 507 windows checked, 0 masked resamples, 2.308 ms in grammar code (4.55 us/window)
+11-30 10:59:29 basalt serve: prompt 35281 tokens = 0 reused + 35281 read in 2101 ms (16790.6 tok/s), 2018 generated in 4016 ms (502.5 tok/s), drafts accepted 1512 of 2170, 1 checkpoints
+11-30 10:59:32 basalt grammar: 63 windows checked, 0 masked resamples, 0.292 ms in grammar code (4.64 us/window)
+11-30 10:59:32 basalt serve: prompt 35181 tokens = 0 reused + 35181 read in 2091 ms (16821.0 tok/s), 315 generated in 519 ms (606.7 tok/s), drafts accepted 252 of 318, 20 checkpoints
+11-30 10:59:35 basalt grammar: 115 windows checked, 0 masked resamples, 0.560 ms in grammar code (4.87 us/window)
+11-30 10:59:35 basalt serve: prompt 35185 tokens = 0 reused + 35185 read in 2089 ms (16840.5 tok/s), 590 generated in 987 ms (597.9 tok/s), drafts accepted 475 of 643, 20 checkpoints
+11-30 10:59:39 basalt grammar: 163 windows checked, 0 masked resamples, 0.690 ms in grammar code (4.23 us/window)
+11-30 10:59:39 basalt serve: prompt 35166 tokens = 0 reused + 35166 read in 2092 ms (16813.0 tok/s), 618 generated in 1240 ms (498.4 tok/s), drafts accepted 457 of 603, 15 checkpoints
+11-30 10:59:41 basalt grammar: 37 windows checked, 0 masked resamples, 0.234 ms in grammar code (6.33 us/window)
+11-30 10:59:41 basalt serve: prompt 35089 tokens = 0 reused + 35089 read in 2087 ms (16815.2 tok/s), 165 generated in 304 ms (543.4 tok/s), drafts accepted 130 of 178, 1 checkpoints
+11-30 10:59:45 basalt grammar: 161 windows checked, 0 masked resamples, 0.712 ms in grammar code (4.42 us/window)
+11-30 10:59:45 basalt serve: prompt 35118 tokens = 0 reused + 35118 read in 2090 ms (16800.1 tok/s), 637 generated in 1273 ms (500.5 tok/s), drafts accepted 477 of 676, 20 checkpoints
+11-30 10:59:47 basalt grammar: 38 windows checked, 0 masked resamples, 0.225 ms in grammar code (5.93 us/window)
+11-30 10:59:47 basalt serve: prompt 35168 tokens = 0 reused + 35168 read in 2094 ms (16792.6 tok/s), 183 generated in 316 ms (579.3 tok/s), drafts accepted 146 of 186, 20 checkpoints
+11-30 10:59:51 basalt grammar: 214 windows checked, 0 masked resamples, 1.220 ms in grammar code (5.70 us/window)
+11-30 10:59:51 basalt serve: prompt 35130 tokens = 0 reused + 35130 read in 2086 ms (16843.2 tok/s), 865 generated in 1675 ms (516.3 tok/s), drafts accepted 653 of 889, 15 checkpoints
+11-30 10:59:54 basalt grammar: 103 windows checked, 0 masked resamples, 0.573 ms in grammar code (5.57 us/window)
+11-30 10:59:54 basalt serve: prompt 35206 tokens = 0 reused + 35206 read in 2090 ms (16845.5 tok/s), 530 generated in 874 ms (606.4 tok/s), drafts accepted 429 of 536, 1 checkpoints
+11-30 10:59:58 basalt grammar: 184 windows checked, 0 masked resamples, 1.215 ms in grammar code (6.61 us/window)
+11-30 10:59:58 basalt serve: prompt 35161 tokens = 0 reused + 35161 read in 2088 ms (16837.9 tok/s), 716 generated in 1450 ms (493.6 tok/s), drafts accepted 533 of 778, 20 checkpoints
+11-30 11:00:00 basalt grammar: 64 windows checked, 0 masked resamples, 0.348 ms in grammar code (5.44 us/window)
+11-30 11:00:00 basalt serve: prompt 35156 tokens = 0 reused + 35156 read in 2089 ms (16830.1 tok/s), 250 generated in 505 ms (495.4 tok/s), drafts accepted 187 of 258, 20 checkpoints
+11-30 11:00:03 basalt grammar: 85 windows checked, 0 masked resamples, 0.417 ms in grammar code (4.91 us/window)
+11-30 11:00:03 basalt serve: prompt 35158 tokens = 0 reused + 35158 read in 2099 ms (16752.6 tok/s), 420 generated in 701 ms (599.1 tok/s), drafts accepted 337 of 419, 15 checkpoints
+11-30 11:00:06 basalt grammar: 81 windows checked, 0 masked resamples, 0.369 ms in grammar code (4.56 us/window)
+11-30 11:00:06 basalt serve: prompt 35197 tokens = 0 reused + 35197 read in 2093 ms (16812.9 tok/s), 363 generated in 678 ms (535.7 tok/s), drafts accepted 284 of 389, 1 checkpoints
+11-30 11:00:09 basalt grammar: 46 windows checked, 0 masked resamples, 0.275 ms in grammar code (5.98 us/window)
+11-30 11:00:09 basalt serve: prompt 35177 tokens = 0 reused + 35177 read in 2107 ms (16693.5 tok/s), 250 generated in 408 ms (613.1 tok/s), drafts accepted 204 of 272, 20 checkpoints
+11-30 11:00:12 basalt grammar: 156 windows checked, 0 masked resamples, 0.959 ms in grammar code (6.15 us/window)
+11-30 11:00:12 basalt serve: prompt 35166 tokens = 0 reused + 35166 read in 2102 ms (16726.3 tok/s), 730 generated in 1283 ms (568.8 tok/s), drafts accepted 574 of 764, 20 checkpoints
+11-30 11:00:15 basalt grammar: 71 windows checked, 0 masked resamples, 0.333 ms in grammar code (4.68 us/window)
+11-30 11:00:15 basalt serve: prompt 35135 tokens = 0 reused + 35135 read in 2093 ms (16786.5 tok/s), 339 generated in 597 ms (568.1 tok/s), drafts accepted 269 of 358, 15 checkpoints
+11-30 11:00:18 basalt grammar: 107 windows checked, 0 masked resamples, 0.499 ms in grammar code (4.67 us/window)
+11-30 11:00:18 basalt serve: prompt 35216 tokens = 0 reused + 35216 read in 2098 ms (16789.0 tok/s), 514 generated in 878 ms (585.5 tok/s), drafts accepted 408 of 508, 1 checkpoints
+11-30 11:00:21 basalt grammar: 79 windows checked, 0 masked resamples, 0.342 ms in grammar code (4.33 us/window)
+11-30 11:00:21 basalt serve: prompt 35114 tokens = 0 reused + 35114 read in 2089 ms (16805.0 tok/s), 389 generated in 679 ms (573.2 tok/s), drafts accepted 310 of 425, 20 checkpoints
+11-30 11:00:24 basalt grammar: 59 windows checked, 0 masked resamples, 0.258 ms in grammar code (4.38 us/window)
+11-30 11:00:24 basalt serve: prompt 35083 tokens = 0 reused + 35083 read in 2107 ms (16647.7 tok/s), 251 generated in 482 ms (520.7 tok/s), drafts accepted 193 of 270, 20 checkpoints
+11-30 11:00:27 basalt grammar: 136 windows checked, 0 masked resamples, 0.715 ms in grammar code (5.26 us/window)
+11-30 11:00:27 basalt serve: prompt 35154 tokens = 0 reused + 35154 read in 2098 ms (16759.0 tok/s), 614 generated in 1136 ms (540.5 tok/s), drafts accepted 479 of 687, 15 checkpoints
+11-30 11:00:31 basalt grammar: 203 windows checked, 0 masked resamples, 0.875 ms in grammar code (4.31 us/window)
+11-30 11:00:31 basalt serve: prompt 35121 tokens = 0 reused + 35121 read in 2089 ms (16811.6 tok/s), 813 generated in 1616 ms (503.1 tok/s), drafts accepted 612 of 873, 1 checkpoints
+11-30 11:00:34 basalt grammar: 49 windows checked, 0 masked resamples, 0.204 ms in grammar code (4.16 us/window)
+11-30 11:00:34 basalt serve: prompt 35183 tokens = 0 reused + 35183 read in 2094 ms (16800.6 tok/s), 203 generated in 392 ms (517.3 tok/s), drafts accepted 154 of 219, 20 checkpoints
+11-30 11:00:36 basalt grammar: 32 windows checked, 0 masked resamples, 0.187 ms in grammar code (5.84 us/window)
+11-30 11:00:36 basalt serve: prompt 35206 tokens = 0 reused + 35206 read in 2099 ms (16774.5 tok/s), 173 generated in 281 ms (616.1 tok/s), drafts accepted 142 of 172, 20 checkpoints
+11-30 11:00:39 basalt grammar: 46 windows checked, 0 masked resamples, 0.227 ms in grammar code (4.93 us/window)
+11-30 11:00:39 basalt serve: prompt 35130 tokens = 0 reused + 35130 read in 2096 ms (16762.5 tok/s), 224 generated in 379 ms (591.5 tok/s), drafts accepted 179 of 223, 15 checkpoints
+11-30 11:00:41 basalt grammar: 41 windows checked, 0 masked resamples, 0.223 ms in grammar code (5.44 us/window)
+11-30 11:00:41 basalt serve: prompt 35155 tokens = 0 reused + 35155 read in 2098 ms (16758.1 tok/s), 211 generated in 340 ms (620.6 tok/s), drafts accepted 171 of 194, 1 checkpoints
+11-30 11:00:44 basalt grammar: 78 windows checked, 0 masked resamples, 0.365 ms in grammar code (4.68 us/window)
+11-30 11:00:44 basalt serve: prompt 35255 tokens = 0 reused + 35255 read in 2099 ms (16797.7 tok/s), 371 generated in 644 ms (575.7 tok/s), drafts accepted 294 of 390, 20 checkpoints
+11-30 11:00:47 basalt grammar: 53 windows checked, 0 masked resamples, 0.239 ms in grammar code (4.51 us/window)
+11-30 11:00:47 basalt serve: prompt 35116 tokens = 0 reused + 35116 read in 2091 ms (16795.2 tok/s), 244 generated in 435 ms (561.3 tok/s), drafts accepted 192 of 255, 20 checkpoints
+11-30 11:00:50 basalt grammar: 136 windows checked, 0 masked resamples, 0.713 ms in grammar code (5.24 us/window)
+11-30 11:00:50 basalt serve: prompt 35128 tokens = 0 reused + 35128 read in 2093 ms (16781.4 tok/s), 599 generated in 1086 ms (551.6 tok/s), drafts accepted 465 of 595, 15 checkpoints
+11-30 11:00:53 basalt grammar: 113 windows checked, 0 masked resamples, 0.533 ms in grammar code (4.71 us/window)
+11-30 11:00:53 basalt serve: prompt 35129 tokens = 0 reused + 35129 read in 2094 ms (16776.1 tok/s), 464 generated in 890 ms (521.1 tok/s), drafts accepted 351 of 481, 1 checkpoints
+11-30 11:00:57 basalt grammar: 191 windows checked, 0 masked resamples, 0.794 ms in grammar code (4.16 us/window)
+11-30 11:00:57 basalt serve: prompt 35130 tokens = 0 reused + 35130 read in 2095 ms (16768.0 tok/s), 737 generated in 1484 ms (496.6 tok/s), drafts accepted 547 of 759, 20 checkpoints
+11-30 11:00:59 basalt grammar: 60 windows checked, 0 masked resamples, 0.443 ms in grammar code (7.38 us/window)
+11-30 11:00:59 basalt serve: prompt 35102 tokens = 0 reused + 35102 read in 2094 ms (16759.3 tok/s), 294 generated in 506 ms (581.1 tok/s), drafts accepted 235 of 301, 20 checkpoints
+11-30 11:01:03 basalt grammar: 274 windows checked, 0 masked resamples, 1.383 ms in grammar code (5.05 us/window)
+11-30 11:01:03 basalt serve: prompt 35132 tokens = 0 reused + 35132 read in 2091 ms (16798.3 tok/s), 904 generated in 2040 ms (443.2 tok/s), drafts accepted 631 of 921, 15 checkpoints
+11-30 11:01:06 basalt grammar: 41 windows checked, 0 masked resamples, 0.247 ms in grammar code (6.02 us/window)
+11-30 11:01:06 basalt serve: prompt 35298 tokens = 0 reused + 35298 read in 2095 ms (16847.3 tok/s), 195 generated in 347 ms (561.9 tok/s), drafts accepted 155 of 212, 1 checkpoints
+11-30 11:01:09 basalt grammar: 68 windows checked, 0 masked resamples, 0.323 ms in grammar code (4.75 us/window)
+11-30 11:01:09 basalt serve: prompt 35166 tokens = 0 reused + 35166 read in 2092 ms (16806.4 tok/s), 263 generated in 529 ms (497.1 tok/s), drafts accepted 196 of 266, 20 checkpoints
+11-30 11:01:12 basalt grammar: 90 windows checked, 0 masked resamples, 0.470 ms in grammar code (5.22 us/window)
+11-30 11:01:12 basalt serve: prompt 35178 tokens = 0 reused + 35178 read in 2094 ms (16796.2 tok/s), 450 generated in 767 ms (587.0 tok/s), drafts accepted 361 of 477, 20 checkpoints
+11-30 11:01:22 basalt grammar: 610 windows checked, 0 masked resamples, 7.712 ms in grammar code (12.64 us/window)
+11-30 11:01:22 basalt serve: prompt 35168 tokens = 0 reused + 35168 read in 2097 ms (16767.5 tok/s), 9216 generated in 7866 ms (1171.6 tok/s), drafts accepted 8616 of 8691, 15 checkpoints
+11-30 11:01:22 basalt grammar: 3 windows checked, 0 masked resamples, 5.580 ms in grammar code (1860.08 us/window)
+11-30 11:01:22 basalt serve: prompt 44384 tokens = 44383 reused + 1 read in 0 ms (4192.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 15 checkpoints
+11-30 11:01:22 basalt grammar: 2 windows checked, 0 masked resamples, 0.004 ms in grammar code (1.95 us/window)
+11-30 11:01:22 basalt serve: prompt 44386 tokens = 44384 reused + 2 read in 5 ms (366.1 tok/s), 4 generated in 12 ms (339.0 tok/s), drafts accepted 2 of 2, 15 checkpoints
+11-30 11:01:22 basalt grammar: 44 windows checked, 0 masked resamples, 0.161 ms in grammar code (3.67 us/window)
+11-30 11:01:22 basalt serve: prompt 44393 tokens = 44389 reused + 4 read in 7 ms (607.7 tok/s), 134 generated in 309 ms (433.9 tok/s), drafts accepted 91 of 111, 15 checkpoints
+11-30 11:01:26 basalt grammar: 210 windows checked, 0 masked resamples, 0.937 ms in grammar code (4.46 us/window)
+11-30 11:01:26 basalt serve: prompt 35177 tokens = 0 reused + 35177 read in 2096 ms (16786.6 tok/s), 782 generated in 1605 ms (487.1 tok/s), drafts accepted 573 of 775, 1 checkpoints
+11-30 11:01:29 basalt grammar: 131 windows checked, 0 masked resamples, 0.916 ms in grammar code (6.99 us/window)
+11-30 11:01:29 basalt serve: prompt 35361 tokens = 0 reused + 35361 read in 2094 ms (16885.6 tok/s), 645 generated in 1104 ms (584.0 tok/s), drafts accepted 515 of 684, 20 checkpoints
+11-30 11:01:41 basalt grammar: 160 windows checked, 0 masked resamples, 0.907 ms in grammar code (5.67 us/window)
+11-30 11:01:41 basalt serve: prompt 136942 tokens = 0 reused + 136942 read in 10091 ms (13570.2 tok/s), 629 generated in 1522 ms (413.2 tok/s), drafts accepted 470 of 639, 20 checkpoints
+11-30 11:02:03 basalt grammar: 1009 windows checked, 0 masked resamples, 10.006 ms in grammar code (9.92 us/window)
+11-30 11:02:03 basalt serve: prompt 137079 tokens = 0 reused + 137079 read in 10127 ms (13535.4 tok/s), 9216 generated in 12036 ms (765.7 tok/s), drafts accepted 8217 of 9075, 7 checkpoints
+11-30 11:02:03 basalt grammar: 3 windows checked, 0 masked resamples, 5.505 ms in grammar code (1835.12 us/window)
+11-30 11:02:03 basalt serve: prompt 146295 tokens = 146294 reused + 1 read in 1 ms (1271.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 11:02:03 basalt grammar: 2 windows checked, 0 masked resamples, 0.004 ms in grammar code (2.17 us/window)
+11-30 11:02:03 basalt serve: prompt 146297 tokens = 146295 reused + 2 read in 7 ms (298.6 tok/s), 4 generated in 14 ms (290.8 tok/s), drafts accepted 2 of 2, 7 checkpoints
+11-30 11:02:04 basalt grammar: 16 windows checked, 0 masked resamples, 0.089 ms in grammar code (5.58 us/window)
+11-30 11:02:04 basalt serve: prompt 146304 tokens = 146300 reused + 4 read in 8 ms (503.8 tok/s), 59 generated in 139 ms (424.8 tok/s), drafts accepted 44 of 55, 7 checkpoints
+11-30 11:02:16 basalt grammar: 170 windows checked, 0 masked resamples, 0.876 ms in grammar code (5.15 us/window)
+11-30 11:02:16 basalt serve: prompt 136740 tokens = 0 reused + 136740 read in 10083 ms (13561.7 tok/s), 756 generated in 1669 ms (453.0 tok/s), drafts accepted 587 of 788, 1 checkpoints
+11-30 11:02:26 basalt grammar: 37 windows checked, 0 masked resamples, 0.235 ms in grammar code (6.36 us/window)
+11-30 11:02:26 basalt serve: prompt 136960 tokens = 0 reused + 136960 read in 10116 ms (13538.8 tok/s), 158 generated in 402 ms (393.1 tok/s), drafts accepted 122 of 154, 24 checkpoints
+11-30 11:02:37 basalt grammar: 93 windows checked, 0 masked resamples, 0.739 ms in grammar code (7.95 us/window)
+11-30 11:02:37 basalt serve: prompt 137119 tokens = 0 reused + 137119 read in 10151 ms (13508.5 tok/s), 492 generated in 940 ms (523.4 tok/s), drafts accepted 400 of 540, 24 checkpoints
+11-30 11:02:55 basalt grammar: 782 windows checked, 0 masked resamples, 4.359 ms in grammar code (5.57 us/window)
+11-30 11:02:55 basalt serve: prompt 136988 tokens = 0 reused + 136988 read in 10158 ms (13485.7 tok/s), 3528 generated in 7724 ms (456.8 tok/s), drafts accepted 2747 of 4344, 7 checkpoints
+11-30 11:03:06 basalt grammar: 39 windows checked, 0 masked resamples, 0.155 ms in grammar code (3.98 us/window)
+11-30 11:03:06 basalt serve: prompt 136873 tokens = 0 reused + 136873 read in 10094 ms (13560.1 tok/s), 137 generated in 345 ms (397.6 tok/s), drafts accepted 100 of 145, 1 checkpoints
+11-30 11:03:17 basalt grammar: 100 windows checked, 0 masked resamples, 0.571 ms in grammar code (5.71 us/window)
+11-30 11:03:17 basalt serve: prompt 137238 tokens = 0 reused + 137238 read in 10175 ms (13487.3 tok/s), 405 generated in 981 ms (412.8 tok/s), drafts accepted 307 of 464, 24 checkpoints
+11-30 11:03:29 basalt grammar: 122 windows checked, 0 masked resamples, 0.686 ms in grammar code (5.63 us/window)
+11-30 11:03:29 basalt serve: prompt 137005 tokens = 0 reused + 137005 read in 10157 ms (13489.0 tok/s), 516 generated in 1154 ms (447.0 tok/s), drafts accepted 395 of 559, 24 checkpoints
+11-30 11:03:40 basalt grammar: 54 windows checked, 0 masked resamples, 0.270 ms in grammar code (5.01 us/window)
+11-30 11:03:40 basalt serve: prompt 137217 tokens = 0 reused + 137217 read in 10204 ms (13448.0 tok/s), 204 generated in 488 ms (418.3 tok/s), drafts accepted 150 of 212, 7 checkpoints
+11-30 11:04:05 basalt grammar: 1399 windows checked, 0 masked resamples, 12.172 ms in grammar code (8.70 us/window)
+11-30 11:04:05 basalt serve: prompt 136964 tokens = 0 reused + 136964 read in 10204 ms (13422.0 tok/s), 9216 generated in 15120 ms (609.5 tok/s), drafts accepted 7821 of 9165, 1 checkpoints
+11-30 11:04:05 basalt grammar: 3 windows checked, 0 masked resamples, 6.313 ms in grammar code (2104.18 us/window)
+11-30 11:04:05 basalt serve: prompt 146180 tokens = 146179 reused + 1 read in 1 ms (1208.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 1 checkpoints
+11-30 11:04:05 basalt grammar: 11 windows checked, 0 masked resamples, 0.059 ms in grammar code (5.32 us/window)
+11-30 11:04:05 basalt serve: prompt 146182 tokens = 146180 reused + 2 read in 7 ms (294.5 tok/s), 40 generated in 97 ms (413.5 tok/s), drafts accepted 30 of 39, 1 checkpoints
+11-30 11:04:16 basalt grammar: 42 windows checked, 0 masked resamples, 0.207 ms in grammar code (4.93 us/window)
+11-30 11:04:16 basalt serve: prompt 137088 tokens = 0 reused + 137088 read in 10190 ms (13453.5 tok/s), 176 generated in 393 ms (447.3 tok/s), drafts accepted 135 of 184, 24 checkpoints
+11-30 11:04:27 basalt grammar: 60 windows checked, 0 masked resamples, 0.261 ms in grammar code (4.35 us/window)
+11-30 11:04:27 basalt serve: prompt 137296 tokens = 0 reused + 137296 read in 10233 ms (13417.4 tok/s), 211 generated in 537 ms (393.1 tok/s), drafts accepted 152 of 226, 24 checkpoints
+11-30 11:04:39 basalt grammar: 158 windows checked, 0 masked resamples, 0.868 ms in grammar code (5.49 us/window)
+11-30 11:04:39 basalt serve: prompt 137141 tokens = 0 reused + 137141 read in 10225 ms (13411.8 tok/s), 700 generated in 1492 ms (469.2 tok/s), drafts accepted 543 of 704, 7 checkpoints
+11-30 11:04:50 basalt grammar: 135 windows checked, 0 masked resamples, 0.964 ms in grammar code (7.14 us/window)
+11-30 11:04:50 basalt serve: prompt 136990 tokens = 0 reused + 136990 read in 10219 ms (13405.5 tok/s), 649 generated in 1300 ms (499.1 tok/s), drafts accepted 515 of 663, 1 checkpoints
+11-30 11:05:11 basalt grammar: 755 windows checked, 0 masked resamples, 9.925 ms in grammar code (13.15 us/window)
+11-30 11:05:11 basalt serve: prompt 136841 tokens = 0 reused + 136841 read in 10226 ms (13382.0 tok/s), 9216 generated in 10675 ms (863.3 tok/s), drafts accepted 8474 of 8773, 24 checkpoints
+11-30 11:05:12 basalt grammar: 4 windows checked, 0 masked resamples, 5.316 ms in grammar code (1328.99 us/window)
+11-30 11:05:12 basalt serve: prompt 146057 tokens = 146056 reused + 1 read in 1 ms (1112.1 tok/s), 1 generated in 6 ms (166.3 tok/s), drafts accepted 0 of 0, 24 checkpoints
+11-30 11:05:12 basalt grammar: 2 windows checked, 0 masked resamples, 0.003 ms in grammar code (1.67 us/window)
+11-30 11:05:12 basalt serve: prompt 146059 tokens = 146057 reused + 2 read in 7 ms (302.6 tok/s), 3 generated in 14 ms (214.8 tok/s), drafts accepted 1 of 2, 24 checkpoints
+11-30 11:05:12 basalt grammar: 23 windows checked, 0 masked resamples, 0.123 ms in grammar code (5.33 us/window)
+11-30 11:05:12 basalt serve: prompt 146065 tokens = 146061 reused + 4 read in 8 ms (521.9 tok/s), 101 generated in 209 ms (482.3 tok/s), drafts accepted 79 of 88, 24 checkpoints
+11-30 11:05:23 basalt grammar: 98 windows checked, 0 masked resamples, 0.619 ms in grammar code (6.32 us/window)
+11-30 11:05:23 basalt serve: prompt 137034 tokens = 0 reused + 137034 read in 10201 ms (13433.5 tok/s), 512 generated in 972 ms (526.6 tok/s), drafts accepted 416 of 521, 24 checkpoints
+11-30 11:05:35 basalt grammar: 107 windows checked, 0 masked resamples, 0.585 ms in grammar code (5.47 us/window)
+11-30 11:05:35 basalt serve: prompt 136848 tokens = 0 reused + 136848 read in 10207 ms (13407.5 tok/s), 471 generated in 1032 ms (456.6 tok/s), drafts accepted 366 of 524, 7 checkpoints
+11-30 11:05:47 basalt grammar: 233 windows checked, 0 masked resamples, 1.266 ms in grammar code (5.43 us/window)
+11-30 11:05:47 basalt serve: prompt 137074 tokens = 0 reused + 137074 read in 10233 ms (13395.8 tok/s), 1037 generated in 2203 ms (470.6 tok/s), drafts accepted 806 of 1060, 1 checkpoints
+11-30 11:06:08 basalt grammar: 801 windows checked, 0 masked resamples, 8.496 ms in grammar code (10.61 us/window)
+11-30 11:06:08 basalt serve: prompt 137060 tokens = 0 reused + 137060 read in 10218 ms (13413.4 tok/s), 9216 generated in 10988 ms (838.8 tok/s), drafts accepted 8417 of 8882, 24 checkpoints
+11-30 11:06:09 basalt grammar: 4 windows checked, 0 masked resamples, 5.299 ms in grammar code (1324.66 us/window)
+11-30 11:06:09 basalt serve: prompt 146276 tokens = 146275 reused + 1 read in 1 ms (1155.1 tok/s), 1 generated in 7 ms (150.0 tok/s), drafts accepted 0 of 0, 24 checkpoints
+11-30 11:06:09 basalt grammar: 2 windows checked, 0 masked resamples, 0.005 ms in grammar code (2.68 us/window)
+11-30 11:06:09 basalt serve: prompt 146278 tokens = 146276 reused + 2 read in 7 ms (293.7 tok/s), 4 generated in 15 ms (268.8 tok/s), drafts accepted 2 of 2, 24 checkpoints
+11-30 11:06:09 basalt grammar: 18 windows checked, 0 masked resamples, 0.081 ms in grammar code (4.49 us/window)
+11-30 11:06:09 basalt serve: prompt 146285 tokens = 146281 reused + 4 read in 14 ms (280.9 tok/s), 53 generated in 145 ms (365.4 tok/s), drafts accepted 36 of 41, 24 checkpoints
+11-30 12:29:34 basalt serve: prompt 28 tokens = 0 reused + 28 read in 27 ms (1022.8 tok/s), 100 generated in 256 ms (390.5 tok/s), drafts accepted 68 of 105, 2 checkpoints
+11-30 12:29:34 basalt serve: prompt 128 tokens = 127 reused + 1 read in 0 ms (26881.0 tok/s), 1 generated in 4 ms (256.2 tok/s), drafts accepted 0 of 0, 2 checkpoints
+11-30 12:29:34 basalt serve: prompt 130 tokens = 128 reused + 2 read in 4 ms (498.2 tok/s), 98 generated in 195 ms (503.2 tok/s), drafts accepted 75 of 102, 2 checkpoints
+11-30 12:31:49 basalt serve: prompt 32918 tokens = 0 reused + 32918 read in 1852 ms (17777.7 tok/s), 1169 generated in 2852 ms (409.9 tok/s), drafts accepted 799 of 1270, 2 checkpoints
+11-30 12:31:52 basalt serve: prompt 32911 tokens = 12 reused + 32899 read in 1840 ms (17876.2 tok/s), 487 generated in 1060 ms (459.5 tok/s), drafts accepted 354 of 515, 2 checkpoints
+11-30 12:31:56 basalt serve: prompt 32931 tokens = 12 reused + 32919 read in 1826 ms (18029.3 tok/s), 936 generated in 1989 ms (470.6 tok/s), drafts accepted 683 of 998, 2 checkpoints
+11-30 12:31:59 basalt serve: prompt 32931 tokens = 12 reused + 32919 read in 1824 ms (18045.8 tok/s), 709 generated in 1470 ms (482.3 tok/s), drafts accepted 524 of 726, 2 checkpoints
+11-30 12:32:02 basalt serve: prompt 32943 tokens = 12 reused + 32931 read in 1832 ms (17973.4 tok/s), 456 generated in 1024 ms (445.4 tok/s), drafts accepted 323 of 464, 2 checkpoints
+11-30 12:32:05 basalt serve: prompt 32932 tokens = 12 reused + 32920 read in 1833 ms (17958.2 tok/s), 347 generated in 740 ms (468.7 tok/s), drafts accepted 254 of 372, 2 checkpoints
+11-30 12:32:20 basalt serve: prompt 131245 tokens = 12 reused + 131233 read in 9294 ms (14120.3 tok/s), 2176 generated in 6398 ms (340.1 tok/s), drafts accepted 1440 of 2488, 2 checkpoints
+11-30 12:32:32 basalt serve: prompt 131247 tokens = 12 reused + 131235 read in 9353 ms (14031.4 tok/s), 919 generated in 2336 ms (393.4 tok/s), drafts accepted 658 of 984, 2 checkpoints
+11-30 12:32:46 basalt serve: prompt 131312 tokens = 12 reused + 131300 read in 9400 ms (13968.6 tok/s), 1773 generated in 4141 ms (428.2 tok/s), drafts accepted 1317 of 1853, 2 checkpoints
+11-30 12:32:58 basalt serve: prompt 131256 tokens = 12 reused + 131244 read in 9429 ms (13919.7 tok/s), 1219 generated in 2534 ms (481.0 tok/s), drafts accepted 957 of 1339, 2 checkpoints
+11-30 12:33:01 basalt serve: prompt 33030 tokens = 12 reused + 33018 read in 1878 ms (17585.0 tok/s), 972 generated in 1600 ms (607.5 tok/s), drafts accepted 794 of 1096, 2 checkpoints
+11-30 12:33:04 basalt serve: prompt 33170 tokens = 12 reused + 33158 read in 1874 ms (17689.2 tok/s), 197 generated in 389 ms (507.0 tok/s), drafts accepted 151 of 219, 2 checkpoints
+11-30 12:33:06 basalt serve: prompt 33001 tokens = 12 reused + 32989 read in 1870 ms (17637.5 tok/s), 271 generated in 474 ms (571.4 tok/s), drafts accepted 217 of 284, 2 checkpoints
+11-30 12:33:11 basalt serve: prompt 33152 tokens = 12 reused + 33140 read in 1872 ms (17698.7 tok/s), 1527 generated in 2786 ms (548.2 tok/s), drafts accepted 1187 of 1640, 2 checkpoints
+11-30 12:33:13 basalt serve: prompt 33002 tokens = 12 reused + 32990 read in 1869 ms (17650.9 tok/s), 126 generated in 248 ms (507.5 tok/s), drafts accepted 97 of 128, 2 checkpoints
+11-30 12:33:15 basalt serve: prompt 33158 tokens = 12 reused + 33146 read in 1875 ms (17678.1 tok/s), 141 generated in 277 ms (509.7 tok/s), drafts accepted 108 of 145, 2 checkpoints
+11-30 12:33:18 basalt serve: prompt 32972 tokens = 12 reused + 32960 read in 1873 ms (17593.5 tok/s), 164 generated in 387 ms (423.6 tok/s), drafts accepted 115 of 176, 2 checkpoints
+11-30 12:33:23 basalt serve: prompt 33380 tokens = 12 reused + 33368 read in 1882 ms (17732.4 tok/s), 1614 generated in 2844 ms (567.4 tok/s), drafts accepted 1274 of 1711, 2 checkpoints
+11-30 12:33:25 basalt serve: prompt 32995 tokens = 12 reused + 32983 read in 1866 ms (17673.1 tok/s), 108 generated in 209 ms (516.0 tok/s), drafts accepted 83 of 109, 2 checkpoints
+11-30 12:33:27 basalt serve: prompt 33169 tokens = 12 reused + 33157 read in 1874 ms (17693.5 tok/s), 453 generated in 826 ms (548.5 tok/s), drafts accepted 358 of 509, 2 checkpoints
+11-30 12:33:30 basalt serve: prompt 32988 tokens = 12 reused + 32976 read in 1870 ms (17637.7 tok/s), 121 generated in 235 ms (514.4 tok/s), drafts accepted 94 of 124, 2 checkpoints
+11-30 12:33:32 basalt serve: prompt 33183 tokens = 12 reused + 33171 read in 1875 ms (17695.5 tok/s), 125 generated in 254 ms (493.0 tok/s), drafts accepted 95 of 136, 2 checkpoints
+11-30 12:33:34 basalt serve: prompt 33050 tokens = 12 reused + 33038 read in 1872 ms (17649.7 tok/s), 233 generated in 458 ms (508.7 tok/s), drafts accepted 180 of 262, 2 checkpoints
+11-30 12:33:37 basalt serve: prompt 33173 tokens = 12 reused + 33161 read in 1874 ms (17697.4 tok/s), 703 generated in 1193 ms (589.2 tok/s), drafts accepted 571 of 825, 2 checkpoints
+11-30 12:33:42 basalt serve: prompt 33010 tokens = 12 reused + 32998 read in 1868 ms (17663.3 tok/s), 1727 generated in 2964 ms (582.6 tok/s), drafts accepted 1370 of 1833, 2 checkpoints
+11-30 12:33:45 basalt serve: prompt 33187 tokens = 12 reused + 33175 read in 1867 ms (17769.9 tok/s), 390 generated in 634 ms (615.6 tok/s), drafts accepted 317 of 415, 2 checkpoints
+11-30 12:33:49 basalt serve: prompt 33009 tokens = 12 reused + 32997 read in 1853 ms (17811.8 tok/s), 772 generated in 1574 ms (490.6 tok/s), drafts accepted 574 of 844, 2 checkpoints
+11-30 12:33:51 basalt serve: prompt 33167 tokens = 12 reused + 33155 read in 1864 ms (17790.9 tok/s), 172 generated in 322 ms (534.6 tok/s), drafts accepted 134 of 179, 2 checkpoints
+11-30 12:33:54 basalt serve: prompt 33000 tokens = 12 reused + 32988 read in 1859 ms (17745.6 tok/s), 303 generated in 568 ms (533.1 tok/s), drafts accepted 237 of 358, 2 checkpoints
+11-30 12:33:56 basalt serve: prompt 33182 tokens = 12 reused + 33170 read in 1861 ms (17824.8 tok/s), 296 generated in 449 ms (658.6 tok/s), drafts accepted 249 of 329, 2 checkpoints
+11-30 12:34:03 basalt serve: prompt 32995 tokens = 12 reused + 32983 read in 1860 ms (17729.3 tok/s), 3756 generated in 4692 ms (800.6 tok/s), drafts accepted 3263 of 3857, 2 checkpoints
+11-30 12:34:07 basalt serve: prompt 33160 tokens = 12 reused + 33148 read in 1862 ms (17801.1 tok/s), 1470 generated in 2618 ms (561.4 tok/s), drafts accepted 1154 of 1627, 2 checkpoints
+11-30 12:34:09 basalt serve: prompt 33000 tokens = 12 reused + 32988 read in 1856 ms (17772.1 tok/s), 200 generated in 363 ms (551.4 tok/s), drafts accepted 159 of 217, 2 checkpoints
+11-30 12:34:12 basalt serve: prompt 33171 tokens = 12 reused + 33159 read in 1859 ms (17833.9 tok/s), 269 generated in 442 ms (608.5 tok/s), drafts accepted 218 of 279, 2 checkpoints
+11-30 12:34:17 basalt serve: prompt 33006 tokens = 12 reused + 32994 read in 1860 ms (17743.4 tok/s), 2184 generated in 3609 ms (605.2 tok/s), drafts accepted 1757 of 2358, 2 checkpoints
+11-30 12:34:20 basalt serve: prompt 33166 tokens = 12 reused + 33154 read in 1854 ms (17878.7 tok/s), 140 generated in 254 ms (551.7 tok/s), drafts accepted 110 of 141, 2 checkpoints
+11-30 12:34:22 basalt serve: prompt 32995 tokens = 12 reused + 32983 read in 1858 ms (17753.6 tok/s), 153 generated in 289 ms (530.1 tok/s), drafts accepted 119 of 167, 2 checkpoints
+11-30 12:34:24 basalt serve: prompt 33175 tokens = 12 reused + 33163 read in 1857 ms (17859.9 tok/s), 300 generated in 593 ms (506.3 tok/s), drafts accepted 231 of 352, 2 checkpoints
+11-30 12:34:26 basalt serve: prompt 33000 tokens = 12 reused + 32988 read in 1859 ms (17748.1 tok/s), 114 generated in 210 ms (543.4 tok/s), drafts accepted 88 of 109, 2 checkpoints
+11-30 12:34:29 basalt serve: prompt 33182 tokens = 12 reused + 33170 read in 1860 ms (17830.0 tok/s), 279 generated in 608 ms (459.2 tok/s), drafts accepted 203 of 328, 2 checkpoints
+11-30 12:34:31 basalt serve: prompt 33026 tokens = 12 reused + 33014 read in 1854 ms (17810.1 tok/s), 146 generated in 294 ms (496.3 tok/s), drafts accepted 109 of 146, 2 checkpoints
+11-30 12:34:34 basalt serve: prompt 33182 tokens = 12 reused + 33170 read in 1864 ms (17798.4 tok/s), 151 generated in 341 ms (443.1 tok/s), drafts accepted 108 of 156, 2 checkpoints
+11-30 12:34:37 basalt serve: prompt 33068 tokens = 12 reused + 33056 read in 1854 ms (17828.1 tok/s), 794 generated in 1259 ms (630.8 tok/s), drafts accepted 654 of 918, 2 checkpoints
+11-30 12:34:39 basalt serve: prompt 33194 tokens = 12 reused + 33182 read in 1861 ms (17828.6 tok/s), 184 generated in 390 ms (472.4 tok/s), drafts accepted 136 of 201, 2 checkpoints
+11-30 12:34:42 basalt serve: prompt 33002 tokens = 12 reused + 32990 read in 1851 ms (17819.4 tok/s), 538 generated in 983 ms (547.5 tok/s), drafts accepted 414 of 560, 2 checkpoints
+11-30 12:34:45 basalt serve: prompt 33175 tokens = 12 reused + 33163 read in 1861 ms (17820.3 tok/s), 533 generated in 891 ms (598.4 tok/s), drafts accepted 432 of 599, 2 checkpoints
+11-30 12:34:47 basalt serve: prompt 32989 tokens = 12 reused + 32977 read in 1853 ms (17792.1 tok/s), 159 generated in 317 ms (502.1 tok/s), drafts accepted 118 of 161, 2 checkpoints
+11-30 12:34:50 basalt serve: prompt 33230 tokens = 12 reused + 33218 read in 1857 ms (17886.0 tok/s), 173 generated in 337 ms (512.8 tok/s), drafts accepted 135 of 197, 2 checkpoints
+11-30 12:34:52 basalt serve: prompt 33003 tokens = 12 reused + 32991 read in 1851 ms (17823.5 tok/s), 145 generated in 282 ms (514.8 tok/s), drafts accepted 112 of 167, 2 checkpoints
+11-30 12:36:17 basalt serve: prompt 131360 tokens = 12 reused + 131348 read in 9288 ms (14141.4 tok/s), 106 generated in 277 ms (382.7 tok/s), drafts accepted 76 of 116, 2 checkpoints
+11-30 12:36:29 basalt serve: prompt 131556 tokens = 12 reused + 131544 read in 9360 ms (14054.2 tok/s), 1377 generated in 3161 ms (435.6 tok/s), drafts accepted 1037 of 1557, 2 checkpoints
+11-30 12:36:39 basalt serve: prompt 131352 tokens = 12 reused + 131340 read in 9411 ms (13956.2 tok/s), 135 generated in 346 ms (390.2 tok/s), drafts accepted 97 of 142, 2 checkpoints
+11-30 12:36:50 basalt serve: prompt 131494 tokens = 12 reused + 131482 read in 9450 ms (13913.3 tok/s), 561 generated in 939 ms (597.6 tok/s), drafts accepted 475 of 610, 2 checkpoints
+11-30 12:37:00 basalt serve: prompt 131465 tokens = 12 reused + 131453 read in 9471 ms (13879.9 tok/s), 273 generated in 565 ms (483.2 tok/s), drafts accepted 216 of 303, 2 checkpoints
+11-30 12:37:12 basalt serve: prompt 131501 tokens = 12 reused + 131489 read in 9484 ms (13863.6 tok/s), 920 generated in 1838 ms (500.5 tok/s), drafts accepted 744 of 1125, 2 checkpoints
+11-30 12:37:21 basalt serve: prompt 131309 tokens = 12 reused + 131297 read in 9423 ms (13933.2 tok/s), 161 generated in 381 ms (422.6 tok/s), drafts accepted 122 of 185, 2 checkpoints
+11-30 12:37:32 basalt serve: prompt 131494 tokens = 12 reused + 131482 read in 9436 ms (13933.6 tok/s), 598 generated in 1298 ms (460.8 tok/s), drafts accepted 465 of 702, 2 checkpoints
+11-30 12:37:42 basalt serve: prompt 131313 tokens = 12 reused + 131301 read in 9426 ms (13929.2 tok/s), 221 generated in 429 ms (515.2 tok/s), drafts accepted 177 of 237, 2 checkpoints
+11-30 12:37:52 basalt serve: prompt 131482 tokens = 12 reused + 131470 read in 9424 ms (13950.9 tok/s), 274 generated in 594 ms (461.1 tok/s), drafts accepted 212 of 298, 2 checkpoints
+11-30 12:38:03 basalt serve: prompt 131385 tokens = 12 reused + 131373 read in 9399 ms (13977.6 tok/s), 329 generated in 732 ms (449.3 tok/s), drafts accepted 257 of 413, 2 checkpoints
+11-30 12:38:13 basalt serve: prompt 131514 tokens = 12 reused + 131502 read in 9403 ms (13985.4 tok/s), 370 generated in 707 ms (523.2 tok/s), drafts accepted 299 of 388, 2 checkpoints
+11-30 12:38:27 basalt serve: prompt 131458 tokens = 12 reused + 131446 read in 9416 ms (13960.4 tok/s), 2392 generated in 4740 ms (504.7 tok/s), drafts accepted 1902 of 2645, 2 checkpoints
+11-30 12:38:41 basalt serve: prompt 131459 tokens = 12 reused + 131447 read in 9414 ms (13963.3 tok/s), 1877 generated in 4024 ms (466.4 tok/s), drafts accepted 1460 of 2254, 2 checkpoints
+11-30 12:38:51 basalt serve: prompt 131343 tokens = 12 reused + 131331 read in 9415 ms (13949.1 tok/s), 245 generated in 473 ms (518.2 tok/s), drafts accepted 196 of 258, 2 checkpoints
+11-30 12:39:01 basalt serve: prompt 131493 tokens = 12 reused + 131481 read in 9425 ms (13950.4 tok/s), 546 generated in 1141 ms (478.6 tok/s), drafts accepted 429 of 591, 2 checkpoints
+11-30 12:39:11 basalt serve: prompt 131325 tokens = 12 reused + 131313 read in 9450 ms (13895.9 tok/s), 238 generated in 462 ms (515.4 tok/s), drafts accepted 192 of 241, 2 checkpoints
+11-30 12:39:22 basalt serve: prompt 131463 tokens = 12 reused + 131451 read in 9487 ms (13856.4 tok/s), 287 generated in 628 ms (457.1 tok/s), drafts accepted 221 of 305, 2 checkpoints
+11-30 12:39:32 basalt serve: prompt 131302 tokens = 12 reused + 131290 read in 9494 ms (13828.5 tok/s), 133 generated in 380 ms (349.7 tok/s), drafts accepted 92 of 168, 2 checkpoints
+11-30 12:39:42 basalt serve: prompt 131488 tokens = 12 reused + 131476 read in 9511 ms (13823.3 tok/s), 298 generated in 616 ms (483.8 tok/s), drafts accepted 235 of 314, 2 checkpoints
+11-30 12:39:52 basalt serve: prompt 131338 tokens = 12 reused + 131326 read in 9508 ms (13812.5 tok/s), 347 generated in 715 ms (485.5 tok/s), drafts accepted 275 of 385, 2 checkpoints
+11-30 12:40:03 basalt serve: prompt 131492 tokens = 12 reused + 131480 read in 9507 ms (13829.9 tok/s), 331 generated in 784 ms (422.4 tok/s), drafts accepted 250 of 383, 2 checkpoints
+11-30 12:40:12 basalt serve: prompt 131311 tokens = 12 reused + 131299 read in 9499 ms (13823.1 tok/s), 127 generated in 312 ms (407.6 tok/s), drafts accepted 94 of 132, 2 checkpoints
+11-30 12:40:24 basalt serve: prompt 131466 tokens = 12 reused + 131454 read in 9501 ms (13836.5 tok/s), 1036 generated in 2186 ms (473.9 tok/s), drafts accepted 818 of 1230, 2 checkpoints
+11-30 12:40:34 basalt serve: prompt 131308 tokens = 12 reused + 131296 read in 9515 ms (13799.0 tok/s), 126 generated in 300 ms (419.5 tok/s), drafts accepted 92 of 116, 2 checkpoints
+11-30 12:40:44 basalt serve: prompt 131483 tokens = 12 reused + 131471 read in 9490 ms (13853.9 tok/s), 276 generated in 532 ms (518.4 tok/s), drafts accepted 224 of 292, 2 checkpoints
+11-30 12:40:55 basalt serve: prompt 131312 tokens = 12 reused + 131300 read in 9502 ms (13817.9 tok/s), 450 generated in 896 ms (502.2 tok/s), drafts accepted 360 of 509, 2 checkpoints
+11-30 12:41:05 basalt serve: prompt 131626 tokens = 12 reused + 131614 read in 9501 ms (13853.0 tok/s), 253 generated in 552 ms (458.1 tok/s), drafts accepted 197 of 264, 2 checkpoints
+11-30 12:41:15 basalt serve: prompt 131308 tokens = 12 reused + 131296 read in 9487 ms (13839.7 tok/s), 355 generated in 786 ms (451.8 tok/s), drafts accepted 273 of 391, 2 checkpoints
+11-30 12:41:40 basalt serve: prompt 131471 tokens = 12 reused + 131459 read in 9498 ms (13840.6 tok/s), 9216 generated in 15062 ms (611.9 tok/s), drafts accepted 7784 of 9752, 2 checkpoints
+11-30 12:41:40 basalt serve: prompt 140687 tokens = 140686 reused + 1 read in 1 ms (1198.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 2 checkpoints
+11-30 12:41:40 basalt serve: prompt 140689 tokens = 140687 reused + 2 read in 7 ms (285.6 tok/s), 4 generated in 14 ms (286.7 tok/s), drafts accepted 2 of 2, 2 checkpoints
+11-30 12:41:40 basalt serve: prompt 140696 tokens = 140692 reused + 4 read in 9 ms (467.8 tok/s), 4 generated in 13 ms (297.5 tok/s), drafts accepted 2 of 2, 2 checkpoints
+11-30 12:41:55 basalt serve: prompt 131311 tokens = 12 reused + 131299 read in 9465 ms (13871.5 tok/s), 2435 generated in 5244 ms (464.3 tok/s), drafts accepted 1870 of 2615, 2 checkpoints
+11-30 12:42:11 basalt serve: prompt 131548 tokens = 12 reused + 131536 read in 9461 ms (13902.9 tok/s), 3458 generated in 6679 ms (517.8 tok/s), drafts accepted 2774 of 3774, 2 checkpoints
+11-30 12:42:24 basalt serve: prompt 131285 tokens = 12 reused + 131273 read in 9481 ms (13845.4 tok/s), 1524 generated in 3207 ms (475.2 tok/s), drafts accepted 1190 of 1695, 2 checkpoints
+11-30 12:42:34 basalt serve: prompt 131482 tokens = 12 reused + 131470 read in 9476 ms (13874.1 tok/s), 240 generated in 559 ms (429.4 tok/s), drafts accepted 180 of 253, 2 checkpoints
+11-30 12:42:47 basalt serve: prompt 131356 tokens = 12 reused + 131344 read in 9488 ms (13843.3 tok/s), 1339 generated in 2826 ms (473.7 tok/s), drafts accepted 1046 of 1541, 2 checkpoints
+11-30 12:42:57 basalt serve: prompt 131515 tokens = 12 reused + 131503 read in 9486 ms (13863.1 tok/s), 159 generated in 357 ms (446.0 tok/s), drafts accepted 123 of 170, 2 checkpoints
+11-30 12:43:22 basalt serve: prompt 131324 tokens = 12 reused + 131312 read in 9486 ms (13843.3 tok/s), 9216 generated in 15503 ms (594.5 tok/s), drafts accepted 7692 of 9462, 2 checkpoints
+11-30 12:43:22 basalt serve: prompt 140540 tokens = 140539 reused + 1 read in 1 ms (1086.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 2 checkpoints
+11-30 12:43:22 basalt serve: prompt 140542 tokens = 140540 reused + 2 read in 7 ms (296.7 tok/s), 6 generated in 22 ms (271.4 tok/s), drafts accepted 4 of 5, 2 checkpoints
+11-30 12:43:35 basalt serve: prompt 131510 tokens = 12 reused + 131498 read in 9441 ms (13928.0 tok/s), 1376 generated in 2975 ms (462.5 tok/s), drafts accepted 1059 of 1525, 2 checkpoints
+11-30 12:43:45 basalt serve: prompt 131326 tokens = 12 reused + 131314 read in 9468 ms (13869.6 tok/s), 299 generated in 634 ms (471.3 tok/s), drafts accepted 235 of 348, 2 checkpoints
+11-30 12:43:55 basalt serve: prompt 131586 tokens = 12 reused + 131574 read in 9477 ms (13883.0 tok/s), 406 generated in 874 ms (464.7 tok/s), drafts accepted 313 of 424, 2 checkpoints
+11-30 12:43:56 basalt serve: prompt 691 tokens = 12 reused + 679 read in 54 ms (12664.1 tok/s), 1 generated in 5 ms (219.1 tok/s), drafts accepted 0 of 0, 2 checkpoints
+11-30 12:43:56 basalt serve: prompt 2693 tokens = 12 reused + 2681 read in 154 ms (17410.3 tok/s), 1 generated in 4 ms (241.4 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:44:17 basalt serve: prompt 228450 tokens = 0 reused + 228450 read in 20025 ms (11408.2 tok/s), 1 generated in 8 ms (129.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:44:17 basalt serve: prompt 228451 tokens = 228450 reused + 1 read in 1 ms (782.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:44:37 basalt serve: prompt 228312 tokens = 0 reused + 228312 read in 20045 ms (11389.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:44:57 basalt serve: prompt 228489 tokens = 0 reused + 228489 read in 20105 ms (11364.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 1 checkpoints
+11-30 12:45:18 basalt serve: prompt 228467 tokens = 0 reused + 228467 read in 20108 ms (11361.7 tok/s), 1 generated in 6 ms (166.6 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:19 basalt serve: prompt 228745 tokens = 228744 reused + 1 read in 2 ms (639.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:19 basalt serve: prompt 228747 tokens = 228745 reused + 2 read in 2 ms (1232.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:20 basalt serve: prompt 228706 tokens = 228705 reused + 1 read in 1 ms (1811.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:20 basalt serve: prompt 228810 tokens = 228809 reused + 1 read in 1 ms (754.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:20 basalt serve: prompt 228708 tokens = 228706 reused + 2 read in 0 ms (8196.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:20 basalt serve: prompt 228848 tokens = 228847 reused + 1 read in 1 ms (735.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:20 basalt serve: prompt 228723 tokens = 228722 reused + 1 read in 1 ms (841.6 tok/s), 1 generated in 14 ms (71.4 tok/s), drafts accepted 0 of 0, 24 checkpoints
+11-30 12:45:20 basalt serve: prompt 228568 tokens = 228567 reused + 1 read in 1 ms (1654.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 24 checkpoints
+11-30 12:45:20 basalt serve: prompt 228725 tokens = 228723 reused + 2 read in 1 ms (1554.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:21 basalt serve: prompt 228570 tokens = 228568 reused + 2 read in 1 ms (3643.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:21 basalt serve: prompt 228733 tokens = 228732 reused + 1 read in 1 ms (781.8 tok/s), 1 generated in 7 ms (150.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:45:21 basalt serve: prompt 228803 tokens = 228802 reused + 1 read in 1 ms (775.9 tok/s), 176 generated in 590 ms (298.5 tok/s), drafts accepted 128 of 205, 24 checkpoints
+11-30 12:52:11 basalt grammar: 1 windows checked, 0 masked resamples, 0.001 ms in grammar code (0.56 us/window)
+11-30 12:52:11 basalt serve: prompt 8074 tokens = 0 reused + 8074 read in 426 ms (18936.0 tok/s), 1 generated in 5 ms (195.8 tok/s), drafts accepted 0 of 0, 6 checkpoints
+11-30 12:52:11 basalt grammar: 2 windows checked, 0 masked resamples, 0.001 ms in grammar code (0.32 us/window)
+11-30 12:52:11 basalt serve: prompt 8075 tokens = 8074 reused + 1 read in 0 ms (18031.0 tok/s), 1 generated in 8 ms (123.3 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:52:11 basalt serve: prompt 487 tokens = 0 reused + 487 read in 57 ms (8495.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:52:11 basalt grammar: 4 windows checked, 0 masked resamples, 0.044 ms in grammar code (11.00 us/window)
+11-30 12:52:11 basalt serve: prompt 8137 tokens = 8136 reused + 1 read in 0 ms (17250.0 tok/s), 5 generated in 18 ms (284.9 tok/s), drafts accepted 3 of 5, 6 checkpoints
+11-30 12:52:28 basalt grammar: 335 windows checked, 0 masked resamples, 1.051 ms in grammar code (3.14 us/window)
+11-30 12:52:28 basalt serve: prompt 8095 tokens = 8073 reused + 22 read in 26 ms (833.5 tok/s), 537 generated in 2201 ms (244.0 tok/s), drafts accepted 203 of 579, 9 checkpoints
+11-30 12:54:50 basalt serve: prompt 691 tokens = 0 reused + 691 read in 63 ms (10918.8 tok/s), 1 generated in 4 ms (241.1 tok/s), drafts accepted 0 of 0, 2 checkpoints
+11-30 12:54:50 basalt serve: prompt 2693 tokens = 12 reused + 2681 read in 152 ms (17612.5 tok/s), 1 generated in 4 ms (243.2 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:51 basalt serve: prompt 9871 tokens = 0 reused + 9871 read in 538 ms (18331.8 tok/s), 1 generated in 5 ms (206.5 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:51 basalt serve: prompt 9872 tokens = 9871 reused + 1 read in 0 ms (18850.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:51 basalt serve: prompt 9899 tokens = 0 reused + 9899 read in 540 ms (18331.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:52 basalt serve: prompt 9913 tokens = 0 reused + 9913 read in 540 ms (18366.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:53 basalt serve: prompt 9856 tokens = 0 reused + 9856 read in 539 ms (18292.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:53 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (7408.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:53 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (17508.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:53 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (9753.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:53 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (21199.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:54 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (7463.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:54 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (17744.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:54 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (8663.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:54 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (18078.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:55 basalt serve: prompt 9899 tokens = 8192 reused + 1707 read in 100 ms (17061.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:55 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 101 ms (17074.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:55 basalt serve: prompt 9871 tokens = 8192 reused + 1679 read in 99 ms (16897.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:56 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (8561.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:56 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (18050.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:56 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 99 ms (16864.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:56 basalt serve: prompt 10169 tokens = 10165 reused + 4 read in 0 ms (37986.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:56 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (8444.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:56 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (18634.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:57 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (9107.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:57 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (24554.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:57 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (8730.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:57 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (18521.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:57 basalt serve: prompt 10123 tokens = 10119 reused + 4 read in 0 ms (41076.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:57 basalt serve: prompt 9899 tokens = 8192 reused + 1707 read in 100 ms (17049.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:58 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (7747.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:58 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (21927.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:58 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 100 ms (17242.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:58 basalt serve: prompt 9871 tokens = 8192 reused + 1679 read in 100 ms (16873.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:59 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 99 ms (16888.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:54:59 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (10520.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:00 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (19058.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:00 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (8563.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:00 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (13910.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:00 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (14279.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:00 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (23534.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:01 basalt serve: prompt 10392 tokens = 10391 reused + 1 read in 0 ms (11112.2 tok/s), 33 generated in 134 ms (246.3 tok/s), drafts accepted 16 of 25, 3 checkpoints
+11-30 12:55:06 basalt serve: prompt 326 tokens = 36 reused + 290 read in 47 ms (6108.1 tok/s), 1 generated in 4 ms (227.5 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:06 basalt serve: prompt 327 tokens = 326 reused + 1 read in 0 ms (29154.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:06 basalt serve: prompt 322 tokens = 35 reused + 287 read in 48 ms (6013.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:06 basalt serve: prompt 326 tokens = 37 reused + 289 read in 47 ms (6135.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:06 basalt serve: prompt 321 tokens = 34 reused + 287 read in 47 ms (6067.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (18490.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 422 tokens = 421 reused + 1 read in 0 ms (22306.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (32519.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (27427.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 422 tokens = 421 reused + 1 read in 0 ms (25106.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 424 tokens = 422 reused + 2 read in 0 ms (53689.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (32273.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 424 tokens = 422 reused + 2 read in 0 ms (68657.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 426 tokens = 422 reused + 4 read in 0 ms (52881.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 427 tokens = 423 reused + 4 read in 0 ms (59798.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 322 tokens = 37 reused + 285 read in 44 ms (6439.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 318 tokens = 34 reused + 284 read in 45 ms (6304.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 321 tokens = 36 reused + 285 read in 45 ms (6378.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 322 tokens = 35 reused + 287 read in 45 ms (6428.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 414 tokens = 413 reused + 1 read in 0 ms (16246.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 416 tokens = 414 reused + 2 read in 0 ms (49321.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (15422.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (19506.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (13036.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (23242.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (24925.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 319 tokens = 34 reused + 285 read in 46 ms (6232.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:07 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (32760.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 323 tokens = 37 reused + 286 read in 45 ms (6369.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 325 tokens = 36 reused + 289 read in 46 ms (6296.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 321 tokens = 35 reused + 286 read in 44 ms (6484.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 415 tokens = 414 reused + 1 read in 0 ms (15501.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 417 tokens = 415 reused + 2 read in 0 ms (28731.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 424 tokens = 420 reused + 4 read in 0 ms (74597.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (27593.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (16215.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 421 tokens = 420 reused + 1 read in 0 ms (26595.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 421 tokens = 419 reused + 2 read in 0 ms (34506.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (28065.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 423 tokens = 421 reused + 2 read in 0 ms (54200.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 432 tokens = 428 reused + 4 read in 0 ms (39478.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:08 basalt serve: prompt 444 tokens = 443 reused + 1 read in 0 ms (19087.6 tok/s), 25 generated in 77 ms (324.4 tok/s), drafts accepted 20 of 30, 3 checkpoints
+11-30 12:55:14 basalt serve: prompt 9899 tokens = 35 reused + 9864 read in 499 ms (19782.0 tok/s), 1 generated in 5 ms (197.1 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:14 basalt serve: prompt 9900 tokens = 9899 reused + 1 read in 0 ms (19535.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:15 basalt serve: prompt 9856 tokens = 37 reused + 9819 read in 500 ms (19618.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:15 basalt serve: prompt 9913 tokens = 36 reused + 9877 read in 500 ms (19754.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:16 basalt serve: prompt 9871 tokens = 34 reused + 9837 read in 502 ms (19595.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:16 basalt serve: prompt 9913 tokens = 0 reused + 9913 read in 542 ms (18306.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:17 basalt serve: prompt 9909 tokens = 0 reused + 9909 read in 543 ms (18259.4 tok/s), 1 generated in 4 ms (234.3 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (8440.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10165 tokens = 10164 reused + 1 read in 0 ms (18399.3 tok/s), 1 generated in 13 ms (75.8 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 12:55:18 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (16736.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 12:55:18 basalt serve: prompt 10167 tokens = 10165 reused + 2 read in 0 ms (24697.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (39207.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (42444.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (20555.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (17287.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (8293.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (20725.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:18 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (9414.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:19 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (22229.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:19 basalt serve: prompt 9899 tokens = 8192 reused + 1707 read in 100 ms (17066.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:20 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 103 ms (16688.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:20 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 102 ms (16796.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:20 basalt serve: prompt 9909 tokens = 8192 reused + 1717 read in 101 ms (16929.8 tok/s), 1 generated in 5 ms (218.1 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:20 basalt serve: prompt 9871 tokens = 8192 reused + 1679 read in 100 ms (16832.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:21 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (11626.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:21 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (20523.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:21 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 99 ms (16735.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:21 basalt serve: prompt 10169 tokens = 10165 reused + 4 read in 0 ms (36383.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (11615.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (19123.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10165 tokens = 10164 reused + 1 read in 0 ms (11349.4 tok/s), 1 generated in 5 ms (220.0 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 12:55:22 basalt serve: prompt 10167 tokens = 10165 reused + 2 read in 0 ms (24224.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (12224.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (21417.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (18814.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (25195.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (9930.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (23015.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:22 basalt serve: prompt 10123 tokens = 10119 reused + 4 read in 0 ms (49627.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:23 basalt serve: prompt 9899 tokens = 8192 reused + 1707 read in 100 ms (17042.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:23 basalt serve: prompt 9909 tokens = 8192 reused + 1717 read in 101 ms (17061.2 tok/s), 1 generated in 5 ms (218.1 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:24 basalt serve: prompt 10155 tokens = 10154 reused + 1 read in 0 ms (12259.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:24 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 101 ms (17116.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:24 basalt serve: prompt 10157 tokens = 10155 reused + 2 read in 0 ms (28200.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:24 basalt serve: prompt 9913 tokens = 8192 reused + 1721 read in 100 ms (17247.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:24 basalt serve: prompt 9871 tokens = 8192 reused + 1679 read in 99 ms (16895.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:25 basalt serve: prompt 9856 tokens = 8192 reused + 1664 read in 100 ms (16720.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:25 basalt serve: prompt 10165 tokens = 10164 reused + 1 read in 0 ms (11135.7 tok/s), 1 generated in 6 ms (174.2 tok/s), drafts accepted 0 of 0, 7 checkpoints
+11-30 12:55:25 basalt serve: prompt 10167 tokens = 10165 reused + 2 read in 0 ms (23860.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:25 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (9684.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:25 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (21607.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:26 basalt serve: prompt 10169 tokens = 10168 reused + 1 read in 0 ms (8758.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:26 basalt serve: prompt 10127 tokens = 10126 reused + 1 read in 0 ms (15105.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:26 basalt serve: prompt 10171 tokens = 10169 reused + 2 read in 0 ms (19667.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:26 basalt serve: prompt 10129 tokens = 10127 reused + 2 read in 0 ms (15069.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:26 basalt serve: prompt 10112 tokens = 10111 reused + 1 read in 0 ms (9704.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:26 basalt serve: prompt 10114 tokens = 10112 reused + 2 read in 0 ms (16371.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:32 basalt serve: prompt 321 tokens = 34 reused + 287 read in 46 ms (6172.2 tok/s), 1 generated in 10 ms (95.8 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:32 basalt serve: prompt 322 tokens = 321 reused + 1 read in 0 ms (22935.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:32 basalt serve: prompt 326 tokens = 36 reused + 290 read in 47 ms (6177.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 326 tokens = 37 reused + 289 read in 46 ms (6285.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 322 tokens = 35 reused + 287 read in 46 ms (6207.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 322 tokens = 35 reused + 287 read in 49 ms (5823.1 tok/s), 1 generated in 13 ms (74.8 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 323 tokens = 37 reused + 286 read in 48 ms (5918.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (27647.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 422 tokens = 421 reused + 1 read in 0 ms (4647.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 422 tokens = 421 reused + 1 read in 0 ms (19131.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (21177.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (49505.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (18559.8 tok/s), 1 generated in 4 ms (234.1 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:33 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (22113.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:33 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (35391.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 424 tokens = 422 reused + 2 read in 0 ms (55756.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 421 tokens = 419 reused + 2 read in 0 ms (49566.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (57061.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 424 tokens = 422 reused + 2 read in 0 ms (54555.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 427 tokens = 423 reused + 4 read in 0 ms (111731.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 427 tokens = 423 reused + 4 read in 0 ms (37965.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 320 tokens = 35 reused + 285 read in 45 ms (6321.8 tok/s), 1 generated in 6 ms (181.1 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:33 basalt serve: prompt 322 tokens = 37 reused + 285 read in 45 ms (6316.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 323 tokens = 37 reused + 286 read in 44 ms (6437.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 322 tokens = 35 reused + 287 read in 45 ms (6360.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 321 tokens = 36 reused + 285 read in 44 ms (6420.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 318 tokens = 34 reused + 284 read in 45 ms (6323.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (20916.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (20366.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 414 tokens = 413 reused + 1 read in 0 ms (22701.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (43620.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (35945.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 416 tokens = 414 reused + 2 read in 0 ms (30907.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 421 tokens = 419 reused + 2 read in 0 ms (59808.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (74043.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 418 tokens = 417 reused + 1 read in 0 ms (36088.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 420 tokens = 418 reused + 2 read in 0 ms (32722.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 416 tokens = 415 reused + 1 read in 0 ms (24509.8 tok/s), 1 generated in 5 ms (214.1 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:34 basalt serve: prompt 418 tokens = 416 reused + 2 read in 0 ms (49776.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 321 tokens = 35 reused + 286 read in 44 ms (6428.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 319 tokens = 34 reused + 285 read in 45 ms (6293.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:34 basalt serve: prompt 323 tokens = 37 reused + 286 read in 44 ms (6496.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 325 tokens = 36 reused + 289 read in 45 ms (6478.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 323 tokens = 37 reused + 286 read in 46 ms (6198.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 323 tokens = 35 reused + 288 read in 46 ms (6227.7 tok/s), 1 generated in 5 ms (199.1 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 417 tokens = 416 reused + 1 read in 0 ms (27122.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 415 tokens = 414 reused + 1 read in 0 ms (18932.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 419 tokens = 417 reused + 2 read in 0 ms (56415.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 417 tokens = 415 reused + 2 read in 0 ms (28228.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 421 tokens = 420 reused + 1 read in 0 ms (32092.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (28876.7 tok/s), 1 generated in 4 ms (228.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:35 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (34482.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 3 checkpoints
+11-30 12:55:35 basalt serve: prompt 421 tokens = 419 reused + 2 read in 0 ms (39424.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 423 tokens = 421 reused + 2 read in 0 ms (57142.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 421 tokens = 419 reused + 2 read in 0 ms (62674.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 424 tokens = 420 reused + 4 read in 0 ms (112076.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 419 tokens = 418 reused + 1 read in 0 ms (9123.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 421 tokens = 419 reused + 2 read in 0 ms (55081.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:35 basalt serve: prompt 431 tokens = 427 reused + 4 read in 0 ms (115770.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:36 basalt serve: prompt 691 tokens = 0 reused + 691 read in 64 ms (10874.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:36 basalt serve: prompt 2693 tokens = 12 reused + 2681 read in 152 ms (17588.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:48 basalt serve: prompt 153474 tokens = 0 reused + 153474 read in 11448 ms (13406.6 tok/s), 1 generated in 7 ms (148.6 tok/s), drafts accepted 0 of 0, 24 checkpoints
+11-30 12:55:48 basalt serve: prompt 153475 tokens = 153474 reused + 1 read in 1 ms (1379.7 tok/s), 1 generated in 10 ms (98.1 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:55:59 basalt serve: prompt 153562 tokens = 0 reused + 153562 read in 11564 ms (13279.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:11 basalt serve: prompt 153616 tokens = 0 reused + 153616 read in 11554 ms (13295.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:23 basalt serve: prompt 153656 tokens = 0 reused + 153656 read in 11602 ms (13243.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:34 basalt serve: prompt 153573 tokens = 0 reused + 153573 read in 11652 ms (13180.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:46 basalt serve: prompt 153663 tokens = 0 reused + 153663 read in 11586 ms (13263.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153744 tokens = 153743 reused + 1 read in 0 ms (3932.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153746 tokens = 153744 reused + 2 read in 6 ms (357.4 tok/s), 13 generated in 50 ms (259.5 tok/s), drafts accepted 8 of 10, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153759 tokens = 153758 reused + 1 read in 0 ms (4925.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153784 tokens = 153783 reused + 1 read in 1 ms (1888.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153690 tokens = 153689 reused + 1 read in 1 ms (1687.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153769 tokens = 153768 reused + 1 read in 0 ms (2758.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153786 tokens = 153784 reused + 2 read in 1 ms (2630.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153701 tokens = 153700 reused + 1 read in 1 ms (1173.2 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153692 tokens = 153690 reused + 2 read in 0 ms (8174.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:50 basalt serve: prompt 153791 tokens = 153790 reused + 1 read in 1 ms (986.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:51 basalt serve: prompt 153602 tokens = 153601 reused + 1 read in 0 ms (3982.0 tok/s), 1 generated in 6 ms (172.9 tok/s), drafts accepted 0 of 0, 1 checkpoints
+11-30 12:56:51 basalt serve: prompt 153604 tokens = 153602 reused + 2 read in 0 ms (12357.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:51 basalt serve: prompt 153703 tokens = 153701 reused + 2 read in 1 ms (1732.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:51 basalt serve: prompt 153793 tokens = 153791 reused + 2 read in 1 ms (2220.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:51 basalt serve: prompt 153830 tokens = 153826 reused + 4 read in 1 ms (4173.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:52 basalt serve: prompt 691 tokens = 0 reused + 691 read in 98 ms (7018.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:56:52 basalt serve: prompt 2693 tokens = 12 reused + 2681 read in 152 ms (17640.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:57:07 basalt serve: prompt 183280 tokens = 0 reused + 183280 read in 14578 ms (12572.6 tok/s), 1 generated in 6 ms (155.3 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:57:07 basalt serve: prompt 183281 tokens = 183280 reused + 1 read in 1 ms (841.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:57:22 basalt serve: prompt 183436 tokens = 0 reused + 183436 read in 14639 ms (12530.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:57:36 basalt serve: prompt 183449 tokens = 0 reused + 183449 read in 14668 ms (12506.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:57:51 basalt serve: prompt 183357 tokens = 0 reused + 183357 read in 14648 ms (12518.0 tok/s), 1 generated in 6 ms (163.8 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:58:06 basalt serve: prompt 183360 tokens = 0 reused + 183360 read in 14664 ms (12503.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:58:25 basalt serve: prompt 183393 tokens = 0 reused + 183393 read in 16472 ms (11133.9 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:58:41 basalt serve: prompt 183485 tokens = 0 reused + 183485 read in 14806 ms (12392.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:58:57 basalt serve: prompt 183408 tokens = 0 reused + 183408 read in 14858 ms (12344.3 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:59:13 basalt serve: prompt 183564 tokens = 0 reused + 183564 read in 14682 ms (12502.7 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:59:28 basalt serve: prompt 183488 tokens = 0 reused + 183488 read in 14918 ms (12299.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:59:43 basalt serve: prompt 183487 tokens = 0 reused + 183487 read in 14712 ms (12472.0 tok/s), 1 generated in 6 ms (165.4 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:59:58 basalt serve: prompt 183410 tokens = 0 reused + 183410 read in 14723 ms (12457.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 12:59:58 basalt serve: prompt 183566 tokens = 183564 reused + 2 read in 0 ms (7550.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 13:00:14 basalt serve: prompt 183577 tokens = 0 reused + 183577 read in 14907 ms (12315.0 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 13:00:29 basalt serve: prompt 183490 tokens = 0 reused + 183490 read in 14746 ms (12443.1 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 13:00:29 basalt serve: prompt 183579 tokens = 183577 reused + 2 read in 1 ms (1891.6 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 13:00:29 basalt serve: prompt 183580 tokens = 183579 reused + 1 read in 1 ms (824.0 tok/s), 29 generated in 119 ms (242.8 tok/s), drafts accepted 17 of 27, 0 checkpoints
+11-30 13:00:29 basalt serve: prompt 183609 tokens = 183608 reused + 1 read in 1 ms (876.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 13:00:29 basalt serve: prompt 183521 tokens = 183520 reused + 1 read in 0 ms (4043.5 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 13:00:29 basalt serve: prompt 183610 tokens = 183609 reused + 1 read in 1 ms (833.8 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints
+11-30 13:00:29 basalt serve: prompt 183523 tokens = 183521 reused + 2 read in 0 ms (5661.4 tok/s), 0 generated in 0 ms (0.0 tok/s), drafts accepted 0 of 0, 0 checkpoints

@@ -1,0 +1,6 @@
+{"t": 0.018, "gpu": "0", "power.draw": 117.3, "memory.used": 19210.0, "memory.total": 32607.0, "utilization.gpu": 82.0, "temperature.gpu": 50.92, "clocks.sm": 2677.0}
+{"t": 2.225, "gpu": "0", "power.draw": 548.65, "memory.used": 19648.0, "memory.total": 32607.0, "utilization.gpu": 100.0, "temperature.gpu": 58.27, "clocks.sm": 2760.0}
+{"t": 4.427, "gpu": "0", "power.draw": 441.75, "memory.used": 19740.0, "memory.total": 32607.0, "utilization.gpu": 99.0, "temperature.gpu": 55.36, "clocks.sm": 2805.0}
+{"t": 6.627, "gpu": "0", "power.draw": 433.73, "memory.used": 19802.0, "memory.total": 32607.0, "utilization.gpu": 99.0, "temperature.gpu": 58.92, "clocks.sm": 2835.0}
+{"t": 8.82, "gpu": "0", "power.draw": 459.67, "memory.used": 19842.0, "memory.total": 32607.0, "utilization.gpu": 100.0, "temperature.gpu": 57.34, "clocks.sm": 2842.0}
+{"t": 10.432, "gpu": "0", "power.draw": 423.05, "memory.used": 19950.0, "memory.total": 32607.0, "utilization.gpu": 69.0, "temperature.gpu": 55.82, "clocks.sm": 2850.0}
