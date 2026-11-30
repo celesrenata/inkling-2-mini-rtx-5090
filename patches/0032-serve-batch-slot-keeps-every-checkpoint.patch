@@ -1,4 +1,4 @@
-From d8d098a8a7ba0db286bb89e6d6d68b035e9839be Mon Sep 17 00:00:00 2001
+From 76b7de285353511513aa1706cd63064c4580b9aa Mon Sep 17 00:00:00 2001
 From: celes <c@x>
 Date: Sun, 29 Nov 2026 22:04:10 -0800
 Subject: [PATCH] serve: a batch slot keeps every checkpoint of its
@@ -10,7 +10,7 @@ Subject: [PATCH] serve: a batch slot keeps every checkpoint of its
  2 files changed, 31 insertions(+), 2 deletions(-)
 
 diff --git a/src/program/serve/prompt_parts.hpp b/src/program/serve/prompt_parts.hpp
-index e9d233d9..e22e8ce9 100644
+index e9d233d9..d22cf7cf 100644
 --- a/src/program/serve/prompt_parts.hpp
 +++ b/src/program/serve/prompt_parts.hpp
 @@ -1,6 +1,7 @@
@@ -21,18 +21,22 @@ index e9d233d9..e22e8ce9 100644
  #include <algorithm>
  #include <cstddef>
  #include <cstdint>
-@@ -12,7 +13,14 @@ namespace basalt::program::serve {
- /// The chain's root of a prompt read from token 0: its first turn boundary below `below` (the end of the system prompt,
- /// with the tools), when at least `min_tokens` precede it; -1 for none.  A boundary whose role is `reply_role` opens
- /// the model's own reply: that is the new turn's header (a prompt with no system turn), which no other chat shares, so
--/// it is no root and the read is not cut there.  `reply_role` -1: the template's turn token opens no reply.
-+/// it is no root and the read is not cut there.  `reply_role` -1: the /// BASALT_CKPT_SLOT_ALL=1: a batch slot keeps every checkpoint of its conversation (stride and message ones too), not
+@@ -8,11 +9,18 @@
+ #include <vector>
+ 
+ namespace basalt::program::serve {
++/// BASALT_CKPT_SLOT_ALL=1: a batch slot keeps every checkpoint of its conversation (stride and message ones too), not
 +/// only its shortest and longest, and a new turn checkpoint no longer replaces the longest one.
 +inline bool slot_keeps_all_checkpoints() {
 +    static const bool v = [] { const char* e = std::getenv("BASALT_CKPT_SLOT_ALL"); return e != nullptr && e[0] == '1'; }();
 +    return v;
 +}
-+
+ 
+ /// The chain's root of a prompt read from token 0: its first turn boundary below `below` (the end of the system prompt,
+ /// with the tools), when at least `min_tokens` precede it; -1 for none.  A boundary whose role is `reply_role` opens
+ /// the model's own reply: that is the new turn's header (a prompt with no system turn), which no other chat shares, so
+-/// it is no root and the read is not cut there.  `reply_role` -1: the template's turn token opens no reply.
++/// it is no root and the read is not cut there.  `reply_role` -1: the 
 +template's turn token opens no reply.
  inline int64_t root_boundary(const std::vector<int64_t>& ids, int64_t below, int64_t turn_token, int64_t reply_role,
                               int64_t min_tokens) {
