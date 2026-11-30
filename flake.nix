@@ -42,12 +42,16 @@
       basaltTests = mk { withTests = true; pname = "basalt-inkling2-tests"; };
       wrappers = pkgs.callPackage ./nix/wrappers.nix { basalt = basaltPkg; inherit basaltTests; };
       inkling2 = pkgs.symlinkJoin { name = "inkling2"; paths = [ wrappers basaltPkg ]; };
+      # the frozen canary candidate (nix/kivi.nix): the whole patch series plus FP8 prompt attention, with its own wrappers
+      kiviSet = import ./nix/kivi.nix { inherit lib mk patchPick; };
+      wrappersCandidate = pkgs.callPackage ./nix/wrappers.nix { basalt = kiviSet.basalt-candidate; basaltTests = kiviSet.basalt-candidate-tests; };
+      inkling2-candidate = pkgs.symlinkJoin { name = "inkling2-candidate"; paths = [ wrappersCandidate kiviSet.basalt-candidate ]; };
     in
     {
       # decode-fuse block (nix/fuse.nix): basalt-fuse, basalt-fuse-tests (whole series), basalt-fuse-0201, -0202, -0203 (+ -tests: the series up to that patch); BASALT_INK_FUSE mask 1, 2, 4
-      packages.${system} = (import ./nix/k8v4.nix { inherit lib mk patchPick; }) // (import ./nix/kivi.nix { inherit lib mk patchPick; }) // (import ./nix/fuse.nix { inherit lib mk patchSet; patchesDir = ./patches-fuse; }) // {
+      packages.${system} = (import ./nix/k8v4.nix { inherit lib mk patchPick; }) // kiviSet // (import ./nix/fuse.nix { inherit lib mk patchSet; patchesDir = ./patches-fuse; }) // {
         default = inkling2;
-        inherit inkling2 wrappers;
+        inherit inkling2 inkling2-candidate wrappers;
         basalt = basaltPkg;
         basalt-tests = basaltTests;
         basalt-nvfp4kv = mk { patches = patchSet "0002"; pname = "basalt-inkling2-nvfp4kv"; };

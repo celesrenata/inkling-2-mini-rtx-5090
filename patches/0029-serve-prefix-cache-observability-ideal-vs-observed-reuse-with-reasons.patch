@@ -1,0 +1,618 @@
+From 5d7b2c5952b998bbba082ea5757b2c94471e12ca Mon Sep 17 00:00:00 2001
+From: inkling <a@b>
+Date: Sun, 29 Nov 2026 18:36:18 -0800
+Subject: [PATCH] serve: prefix-cache observability (ideal vs observed reuse
+ with reasons, engine cache event counters)
+
+serve/cachestats.py: EngineEvents turns the engine's cache stderr lines into counters and keeps each request's lookup line; PrefixStats keeps unbounded and capacity-bounded ledgers of hashed 256-token prompt blocks (ids are never stored or logged) and compares every finished request with both under one denominator, naming the reason for a loss (capacity, restore failure, incompatible state, slot displaced, scheduler, checkpoint gap, unattributed). Exposed on /metrics as basalt_prefix_* and basalt_cache_* ; BASALT_PREFIX_LEDGER=0 turns it off, BASALT_PREFIX_CAPACITY_TOKENS overrides the bound.
+---
+ serve/cachestats.py            | 265 +++++++++++++++++++++++++++++++++
+ serve/prometheus.py            |  24 +++
+ serve/server.py                |  12 +-
+ serve/service.py               |  28 +++-
+ serve/tests/test_cachestats.py | 182 ++++++++++++++++++++++
+ 5 files changed, 508 insertions(+), 3 deletions(-)
+ create mode 100644 serve/cachestats.py
+ create mode 100644 serve/tests/test_cachestats.py
+
+diff --git a/serve/cachestats.py b/serve/cachestats.py
+new file mode 100644
+index 00000000..f7e56730
+--- /dev/null
++++ b/serve/cachestats.py
+@@ -0,0 +1,265 @@
++"""Prefix-cache observability: what the engine reused of each prompt against what an exact-prefix cache could have.
++
++Two parts, both content-free (token ids are hashed in blocks and never stored, logged or exported):
++
++* EngineEvents reads the engine's `cache ...` and `conversation cache:` stderr lines into counters and keeps each
++  request's lookup line (what every source held of the prompt) until the request finishes.
++* PrefixStats keeps two ledgers of the prompts it has seen, as chains of hashed 256-token blocks: an unbounded one
++  (the exact-prefix ideal over the whole run) and one bounded to the cache's capacity in tokens (the ideal a cache of
++  that size can reach).  Each finished request is compared with both with the same denominator (its prompt tokens), and
++  a request that reused less than the ideal says why: no matching prefix, capacity, a restore failure, an incompatible
++  state, a slot displaced, the scheduler (another slot held the prefix), a checkpoint missing at the divergence point,
++  or unattributed.  The ideal is block-granular (a lower bound by under one block a request).
++"""
++from __future__ import annotations
++
++import array
++import hashlib
++import os
++import re
++import threading
++import time
++from collections import OrderedDict, deque
++
++BLOCK = 256
++LEDGER_MAX_BLOCKS = 2_000_000          # the unbounded ledger's memory cap (8-byte keys): ~512M tokens of history
++LOOKUP_KEEP = 256                      # lookup lines waiting for their request
++REASONS = ("capacity", "restore_failure", "incompatible", "slot_displaced", "scheduler", "checkpoint_gap",
++           "unattributed")
++_LOOKUP = re.compile(r"cache lookup: prompt=(\d+) resume=(\d+) source=(\w+) own_slot=(-?\d+) live_lcp=(\d+) "
++                     r"other_slot_lcp=(\d+) other_slot=(-?\d+) checkpoints=(\d+) ram_match=(\d+) disk_match=(\d+)")
++_COUNT_LINES = (   # (pattern, event name): each engine line that is one cache event
++    (re.compile(r"cache: checkpoint kept"), "checkpoint_kept"),
++    (re.compile(r"cache: checkpoint evicted"), "checkpoint_evicted"),
++    (re.compile(r"cache: slot \d+ turn checkpoint kept"), "slot_checkpoint_kept"),
++    (re.compile(r"cache: slot \d+ turn checkpoint replaces"), "slot_checkpoint_replaced"),
++    (re.compile(r"cache: slot \d+ conversation of \d+ tokens displaced .*\(parked\)"), "slot_displaced_parked"),
++    (re.compile(r"cache: slot \d+ conversation of \d+ tokens displaced .*\(dropped\)"), "slot_displaced_dropped"),
++    (re.compile(r"conversation cache: restored \d+ tokens"), "restore_ok"),
++    (re.compile(r"conversation cache: read \d+ tokens from disk"), "restore_disk_ok"),
++    (re.compile(r"conversation cache: restoring a parked conversation failed"), "restore_failed"),
++    (re.compile(r"conversation cache: reading from disk failed"), "restore_failed"),
++    (re.compile(r"restoring slot \d+ failed"), "restore_failed"),
++    (re.compile(r"conversation cache: .* dropped \("), "incompatible"),
++    (re.compile(r"conversation cache: discard"), "incompatible"),
++    (re.compile(r"slot \d+ gave back \d+ tokens"), "slot_copy"),
++    (re.compile(r"KV pool: .* idle conversation of \d+ tokens left VRAM"), "kv_idle_captured"),
++    (re.compile(r"KV pool short"), "kv_pool_short"),
++    (re.compile(r"KV pool: slot \d+ waits"), "kv_pool_wait"),
++    (re.compile(r"KV pool: every running slot waits"), "kv_pool_exhausted"),
++    (re.compile(r"KV pool: a request of \d+ tokens waits"), "kv_pool_admission_wait"),
++    (re.compile(r"RAM guard: freed .* checkpoint blocks"), "ram_guard_freed_checkpoints"),
++    (re.compile(r"RAM guard: \d+ parked conversations"), "ram_guard_shed_parked"),
++)
++_INVALIDATED = re.compile(r"cache: (\d+) checkpoints? invalidated")
++# which counted events explain a loss, in the order they are tried
++_EXPLAIN = (("restore_failure", ("restore_failed",)), ("incompatible", ("incompatible",)),
++            ("slot_displaced", ("slot_displaced_dropped", "slot_displaced_parked")))
++
++
++def block_chain(ids, block: int = BLOCK) -> list[int]:
++    """Chained 8-byte hashes of the prompt's whole `block`-token blocks: entry k stands for the first (k+1)*block ids."""
++    out, h = [], b"\0" * 8
++    for i in range(0, len(ids) - len(ids) % block, block):
++        h = hashlib.blake2b(h + array.array("i", ids[i:i + block]).tobytes(), digest_size=8).digest()
++        out.append(int.from_bytes(h, "little"))
++    return out
++
++
++class _BlockSet:
++    """An LRU set of chain hashes; the longest prefix of a chain it still holds is what a cache of that size keeps."""
++
++    def __init__(self, cap_blocks: int):
++        self.cap = max(1, int(cap_blocks))
++        self.items: OrderedDict[int, None] = OrderedDict()
++
++    def match(self, chain: list[int]) -> int:
++        k = 0
++        for h in chain:
++            if h not in self.items:
++                break
++            k += 1
++        return k
++
++    def add(self, chain: list[int]) -> None:
++        for h in chain:
++            if h in self.items:
++                self.items.move_to_end(h)
++            else:
++                self.items[h] = None
++        while len(self.items) > self.cap:
++            self.items.popitem(last=False)
++
++
++class EngineEvents:
++    """Counters over the engine's stderr lines, and each request's lookup line."""
++
++    def __init__(self):
++        self.lock = threading.Lock()
++        self.counts: dict[str, int] = {}
++        self.lookups: dict[str, int] = {}            # lookup source -> requests
++        self.invalidated = 0
++        self.pending: deque = deque(maxlen=LOOKUP_KEEP)   # (monotonic time, parsed lookup) not yet taken by a request
++        self.recent: deque = deque(maxlen=4096)      # (monotonic time, event name)
++
++    def line(self, text: str) -> None:
++        if "cache" not in text and "KV pool" not in text and "RAM guard" not in text and "restoring slot" not in text \
++                and "gave back" not in text:
++            return
++        now = time.monotonic()
++        m = _LOOKUP.search(text)
++        if m:
++            f = m.groups()
++            rec = {"prompt": int(f[0]), "resume": int(f[1]), "source": f[2], "own_slot": int(f[3]),
++                   "live_lcp": int(f[4]), "other_lcp": int(f[5]), "other_slot": int(f[6]), "checkpoints": int(f[7]),
++                   "ram": int(f[8]), "disk": int(f[9])}
++            with self.lock:
++                self.lookups[rec["source"]] = self.lookups.get(rec["source"], 0) + 1
++                self.pending.append((now, rec))
++            return
++        inv = _INVALIDATED.search(text)
++        with self.lock:
++            if inv:
++                self.invalidated += int(inv.group(1))
++                self.recent.append((now, "checkpoints_invalidated"))
++                return
++            for pat, name in _COUNT_LINES:
++                if pat.search(text):
++                    self.counts[name] = self.counts.get(name, 0) + 1
++                    self.recent.append((now, name))
++                    return
++
++    def take_lookup(self, prompt: int, resume: int):
++        """This request's lookup line (prompt and resume as the finished request reports them), removed once taken."""
++        with self.lock:
++            for i in range(len(self.pending) - 1, -1, -1):
++                rec = self.pending[i][1]
++                if rec["prompt"] == prompt and rec["resume"] == resume:
++                    del self.pending[i]
++                    return rec
++        return None
++
++    def since(self, t0: float) -> set[str]:
++        with self.lock:
++            return {name for t, name in self.recent if t >= t0}
++
++    def snapshot(self) -> dict:
++        with self.lock:
++            return {"counts": dict(self.counts), "lookups": dict(self.lookups), "invalidated": self.invalidated}
++
++
++ENGINE_EVENTS = EngineEvents()      # fed by the server's engine stderr sink (serve.server)
++
++
++class PrefixStats:
++    def __init__(self, capacity_tokens: int | None = None, events: EngineEvents | None = None, block: int = BLOCK):
++        self.block = block
++        self.events = events or ENGINE_EVENTS
++        self.lock = threading.Lock()
++        self.unbounded = _BlockSet(LEDGER_MAX_BLOCKS)
++        self.bounded = _BlockSet((capacity_tokens or 0) // block) if capacity_tokens else None
++        self.capacity_tokens = capacity_tokens or 0
++        self.capacity_fixed = bool(capacity_tokens)     # set by the environment: not replaced by the engine's slots
++        self.requests = 0
++        self.prompt_tokens = 0
++        self.reused_tokens = 0
++        self.ideal_tokens = 0            # unbounded exact-prefix ideal
++        self.ideal_capacity_tokens = 0   # the same under the capacity bound
++        self.outcomes: dict[str, int] = {}
++        self.lost: dict[str, int] = {}   # tokens of ideal reuse not reused, by reason
++        self.session_requests = {"same": 0, "other": 0, "none": 0}
++        self.sessions: OrderedDict[str, None] = OrderedDict()
++
++    def set_capacity(self, tokens: int) -> None:
++        """The bounded ledger's capacity once the engine's slots are known (an environment value wins)."""
++        with self.lock:
++            if self.capacity_fixed or tokens <= 0:
++                return
++            self.capacity_tokens = int(tokens)
++            self.bounded = _BlockSet(self.capacity_tokens // self.block)
++            for h in self.unbounded.items:               # seeded with what is known: the newest history fills it
++                self.bounded.items[h] = None
++            while len(self.bounded.items) > self.bounded.cap:
++                self.bounded.items.popitem(last=False)
++
++    def observe(self, ids, reused: int, started: float, session: str | None = None) -> dict:
++        """Account one finished request: `ids` its prompt tokens, `reused` what the engine took from its caches, `started`
++        the monotonic time it arrived (engine events since then may explain a loss).  Returns the classification."""
++        n = len(ids)
++        if n < 1:
++            return {}
++        chain = block_chain(ids, self.block)
++        reused = max(0, min(int(reused), n - 1))
++        lookup = self.events.take_lookup(n, reused)
++        window = self.events.since(started)
++        with self.lock:
++            matched = self.unbounded.match(chain)
++            ideal = min(max(matched * self.block, reused), n - 1)
++            capped = self.bounded.match(chain) * self.block if self.bounded is not None else matched * self.block
++            ideal_cap = min(max(min(capped, ideal), reused), n - 1)
++            lost = max(0, ideal - reused)
++            if ideal < self.block:
++                outcome = "no_prefix"
++            elif lost < self.block:
++                outcome = "hit"
++            else:
++                outcome = "miss"
++            reason = None
++            if outcome == "miss":
++                cap_loss = max(0, ideal - max(ideal_cap, reused))      # what a cache of this size would have lost too
++                other = max(0, ideal_cap - reused)
++                if cap_loss:
++                    self.lost["capacity"] = self.lost.get("capacity", 0) + cap_loss
++                    reason = "capacity"
++                if other >= self.block:
++                    reason = self._reason(ideal, reused, lookup, window)
++                    self.lost[reason] = self.lost.get(reason, 0) + other
++            self.outcomes[outcome] = self.outcomes.get(outcome, 0) + 1
++            self.requests += 1
++            self.prompt_tokens += n
++            self.reused_tokens += reused
++            self.ideal_tokens += ideal
++            self.ideal_capacity_tokens += ideal_cap
++            self.unbounded.add(chain)
++            if self.bounded is not None:
++                self.bounded.add(chain)
++            if session:
++                key = hashlib.blake2b(session.encode(), digest_size=8).hexdigest()   # a session is never kept as sent
++                kind = "same" if key in self.sessions else "other"
++                self.sessions[key] = None
++                self.sessions.move_to_end(key)
++                while len(self.sessions) > 4096:
++                    self.sessions.popitem(last=False)
++                self.session_requests[kind] += 1
++            else:
++                self.session_requests["none"] += 1
++        return {"outcome": outcome, "reason": reason, "prompt": n, "reused": reused, "ideal": ideal,
++                "ideal_capacity": ideal_cap}
++
++    def _reason(self, ideal: int, reused: int, lookup: dict | None, window: set[str]) -> str:
++        for reason, names in _EXPLAIN:
++            if any(n in window for n in names):
++                return reason
++        if lookup:
++            if lookup["other_lcp"] >= ideal - self.block and lookup["other_lcp"] > reused + self.block \
++                    and lookup["source"] not in ("slot", "slot_checkpoint"):
++                return "scheduler"                  # another slot held the prefix and was not used
++            if lookup["live_lcp"] > reused + self.block:
++                return "checkpoint_gap"             # the slot's own conversation shares more than any checkpoint kept
++        return "unattributed"
++
++    def snapshot(self) -> dict:
++        with self.lock:
++            return {"requests": self.requests, "prompt_tokens": self.prompt_tokens, "reused_tokens": self.reused_tokens,
++                    "ideal_tokens": self.ideal_tokens, "ideal_capacity_tokens": self.ideal_capacity_tokens,
++                    "outcomes": dict(self.outcomes), "lost_tokens": dict(self.lost),
++                    "sessions": dict(self.session_requests), "ledger_blocks": len(self.unbounded.items),
++                    "capacity_tokens": self.capacity_tokens, "block": self.block, "engine": self.events.snapshot()}
++
++
++def capacity_from_env(default: int | None) -> int | None:
++    """BASALT_PREFIX_CAPACITY_TOKENS: the cache's capacity in tokens for the bounded ledger (0: unbounded only)."""
++    v = os.environ.get("BASALT_PREFIX_CAPACITY_TOKENS")
++    if v is None:
++        return default
++    return int(v) if v.strip().isdigit() and int(v) > 0 else None
+diff --git a/serve/prometheus.py b/serve/prometheus.py
+index 1c1cefee..5e608713 100644
+--- a/serve/prometheus.py
++++ b/serve/prometheus.py
+@@ -208,6 +208,30 @@ def render_prometheus(entries: list[tuple[dict, dict]]) -> str:
+         for name, count in sorted((p.get("events") or {}).items()):
+             b.add("basalt_server_events_total", "counter", "Server protocol and engine events by name.",
+                   ml + [("event", name)], count)
++        pre = p.get("prefix")
++        if pre:
++            b.add("basalt_prefix_requests_total", "counter", "Requests seen by the prefix ledger.", ml, int(pre["requests"]))
++            b.add("basalt_prefix_prompt_tokens_total", "counter", "Prompt tokens of those requests.", ml, int(pre["prompt_tokens"]))
++            b.add("basalt_prefix_reused_tokens_total", "counter", "Prompt tokens the engine reused.", ml, int(pre["reused_tokens"]))
++            help_ideal = "Prompt tokens an exact-prefix cache of the stated bound would reuse (256-token blocks)."
++            b.add("basalt_prefix_ideal_tokens_total", "counter", help_ideal, ml + [("bound", "unbounded")], int(pre["ideal_tokens"]))
++            b.add("basalt_prefix_ideal_tokens_total", "counter", help_ideal, ml + [("bound", "capacity")], int(pre["ideal_capacity_tokens"]))
++            for outcome, count in sorted(pre["outcomes"].items()):
++                b.add("basalt_prefix_outcomes_total", "counter", "Requests by prefix outcome.", ml + [("outcome", outcome)], count)
++            for reason, tokens in sorted(pre["lost_tokens"].items()):
++                b.add("basalt_prefix_lost_tokens_total", "counter", "Ideal reuse not achieved, by reason.",
++                      ml + [("reason", reason)], tokens)
++            for kind, count in sorted(pre["sessions"].items()):
++                b.add("basalt_prefix_session_requests_total", "counter", "Requests by session continuity.",
++                      ml + [("session", kind)], count)
++            b.add("basalt_prefix_ledger_blocks", "gauge", "Hashed 256-token blocks in the unbounded ledger.", ml, int(pre["ledger_blocks"]))
++            b.add("basalt_prefix_capacity_tokens", "gauge", "Capacity of the bounded ledger in tokens.", ml, int(pre["capacity_tokens"]))
++            eng = pre["engine"]
++            for name, count in sorted(eng["counts"].items()):
++                b.add("basalt_cache_engine_events_total", "counter", "Engine cache events by name.", ml + [("event", name)], count)
++            for src, count in sorted(eng["lookups"].items()):
++                b.add("basalt_cache_lookups_total", "counter", "Engine prompt lookups by source.", ml + [("source", src)], count)
++            b.add("basalt_cache_checkpoints_invalidated_total", "counter", "Checkpoints invalidated by a request.", ml, int(eng["invalidated"]))
+         b.add("basalt_draft_tokens_total", "counter",
+               "Total number of speculative draft tokens proposed.", ml, int(p.get("drafts_offered") or 0))
+         b.add("basalt_draft_tokens_accepted_total", "counter",
+diff --git a/serve/server.py b/serve/server.py
+index b33f1adf..150655c9 100644
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -23,6 +23,7 @@ from pathlib import Path
+ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # also runnable as a script
+ from serve import ROOT, service  # noqa: E402
++from serve.cachestats import ENGINE_EVENTS
+ from serve.config import (build_parser, check_engine_flags,  # noqa: E402
+                           engine_flags_of, grammar_words, model_line, model_settings, sampling_defaults_from_config,
+                           sampling_items, shared_line, slots_text, start_items, with_spec)
+@@ -283,12 +284,19 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
+         engine = ProcessEngine(cfg["engine_bin"], engine_args(cfg) + gwords, log=cfg.get("log"), env=env, lazy=True)
+         if cfg.get("log"):                              # follow the engine's log file
+             print(f"[server] engine log: {cfg['log']}", flush=True)
+-            echo_engine_line = engine_echo(engine)
++            echo_engine = engine_echo(engine)
++
++            def echo_engine_line(text: str, end_pos: int) -> None:
++                ENGINE_EVENTS.line(text)                # cache lines count whether or not they are echoed
++                echo_engine(text, end_pos)
+             threading.Thread(target=tail_file, args=(logs, cfg["log"], "eng"),
+                              kwargs={"on_line": echo_engine_line,
+                                      "skip": lambda line: load_progress(line) is not None}, daemon=True).start()
+         else:
+-            ProcessEngine.stderr_sink = lambda line: logs.add("eng", line)
++            def engine_line(line: str) -> None:
++                ENGINE_EVENTS.line(line)
++                logs.add("eng", line)
++            ProcessEngine.stderr_sink = engine_line
+         if isinstance(vision, EngineVision):
+             vision.attach(engine)
+     else:
+diff --git a/serve/service.py b/serve/service.py
+index 81079ff8..2492c977 100644
+--- a/serve/service.py
++++ b/serve/service.py
+@@ -2,9 +2,11 @@
+ from __future__ import annotations
+ 
+ import collections
++import concurrent.futures
+ import contextlib
+ import ctypes
+ import inspect
++import os
+ import subprocess
+ import threading
+ import time
+@@ -151,6 +153,10 @@ class Service:
+         self.totals = {"prompt": 0, "reused": 0, "written": 0, "prompt_ms": 0.0, "decode_ms": 0.0}   # their sums
+         from serve.prometheus import PromStats
+         self.prom = PromStats()                          # latency histograms & finish/draft totals for /metrics
++        from serve import cachestats
++        self.cache_stats = cachestats.PrefixStats(cachestats.capacity_from_env(None)) if os.environ.get("BASALT_PREFIX_LEDGER", "1") != "0" else None
++        self._cache_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="prefix-ledger") \
++            if self.cache_stats is not None else None     # in request order; tokenizing a long prompt stays off the reply
+         self.totals_path = None                          # persistent counters file (None: this start only)
+         self.cost_input_per_million = 0.0                # what a million input tokens costs (US dollars)
+         self.cost_output_per_million = 0.0               # what a million output tokens costs
+@@ -1018,7 +1024,25 @@ class Service:
+     def prom_snapshot(self) -> dict:
+         """Thread-safe snapshot of Prometheus counters and latency histograms."""
+         with self.status_lock:
+-            return self.prom.snapshot()
++            snap = self.prom.snapshot()
++        if self.cache_stats is not None:
++            snap["prefix"] = self.cache_stats.snapshot()
++        return snap
++    def _observe_prefix(self, ids, reused, mono0, session, finish) -> None:
++        """Hand a finished request to the prefix ledger (content-free: hashed blocks of its token ids)."""
++        if self._cache_pool is None or finish in ("cancel", "error") or reused is None:
++            return
++        if self.cache_stats.capacity_tokens == 0 and not self.cache_stats.capacity_fixed:
++            ctx = getattr(self.engine, "max_context", 0) or 0       # known once the engine has started
++            if ctx > 0:                  # the slots' own positions: parked conversations would add to it
++                self.cache_stats.set_capacity((getattr(self.engine, "batch", 0) or 1) * ctx)
++        def work():
++            try:
++                tokens = ids.ids() if isinstance(ids, PromptText) else ids
++                self.cache_stats.observe(tokens, reused, mono0, session if isinstance(session, str) else None)
++            except Exception as e:        # telemetry never fails a request
++                print(f"[server] prefix ledger: {type(e).__name__}: {e}", flush=True)
++        self._cache_pool.submit(work)
+ 
+     def _drop_stale_best(self) -> None:
+         """A best is a fact about the engine that produced it: a restarted engine (another model, other flags, a
+@@ -1515,6 +1539,7 @@ class Service:
+         rate = collections.deque(maxlen=RATE_SAMPLES) if par else self.rate
+         wait_key = object()                             # this request's entry in self.waiting
+         arrived = getattr(self.request_ctx, "arrived", None) or time.time()
++        mono0 = time.monotonic()
+         with self.status_lock:
+             self.status["queued"] += 1
+             if not par:
+@@ -2000,6 +2025,7 @@ class Service:
+                                 decode_ms=last.get("decode_ms"), output_tokens=n,
+                                 drafts_offered=last.get("drafts_offered"), drafts_accepted=last.get("drafts_accepted"),
+                             )
++                            self._observe_prefix(ids, last.get("reused"), mono0, session, finish)
+                             windows, window_tokens = st.get("windows") or 0, st.get("window_tokens") or 0
+                             dl = window_tokens / windows if windows else None
+                             self.history.append({
+diff --git a/serve/tests/test_cachestats.py b/serve/tests/test_cachestats.py
+new file mode 100644
+index 00000000..30eae654
+--- /dev/null
++++ b/serve/tests/test_cachestats.py
+@@ -0,0 +1,182 @@
++"""Prefix-cache observability: the engine's cache lines become counters, and each finished request is compared with the
++exact-prefix ideal of the prompts before it (content-free: hashed token blocks only)."""
++from __future__ import annotations
++
++import time
++import unittest
++
++from serve.cachestats import BLOCK, EngineEvents, PrefixStats, block_chain
++from serve.prometheus import PromStats, render_prometheus
++
++LOOKUP = ("[basalt serve] cache lookup: prompt={prompt} resume={resume} source={source} own_slot=1 live_lcp={live} "
++          "other_slot_lcp={other} other_slot={oslot} checkpoints=2 ram_match=0 disk_match=0")
++
++
++def prompt(seed: int, blocks: int, tail: int = 10) -> list[int]:
++    return [(seed * 7919 + i * 31) % 50000 for i in range(blocks * BLOCK + tail)]
++
++
++class Chain(unittest.TestCase):
++    def test_a_chain_names_whole_blocks_and_each_entry_its_whole_prefix(self):
++        a = prompt(1, 3)
++        b = a[:2 * BLOCK] + [7] * BLOCK
++        ca, cb = block_chain(a), block_chain(b)
++        self.assertEqual(len(ca), 3)
++        self.assertEqual(ca[:2], cb[:2])
++        self.assertNotEqual(ca[2], cb[2])
++        self.assertEqual(block_chain(a[:BLOCK - 1]), [])
++
++
++class Engine(unittest.TestCase):
++    def test_cache_lines_count_and_a_lookup_is_taken_once_by_its_request(self):
++        ev = EngineEvents()
++        for line in ("cache: checkpoint kept: 4096 tokens (source 2), 3 of 6",
++                     "cache: checkpoint evicted (lru): 4096 tokens, 5 of 6 left",
++                     "cache: slot 2 conversation of 90000 tokens displaced by a request that does not continue it (dropped)",
++                     "cache: 2 checkpoints invalidated (past the resume point or off this prompt)",
++                     "conversation cache: restoring a parked conversation failed (x); reading the prompt from the start",
++                     "slot 1 gave back 5000 tokens of this conversation (all it holds) in 3.0 ms",
++                     "KV pool: slot 3 waits at 100 positions for room (x)", "unrelated engine line"):
++            ev.line(line)
++        ev.line(LOOKUP.format(prompt=9000, resume=4096, source="checkpoint", live=5000, other=0, oslot=-1))
++        snap = ev.snapshot()
++        self.assertEqual(snap["counts"]["checkpoint_kept"], 1)
++        self.assertEqual(snap["counts"]["checkpoint_evicted"], 1)
++        self.assertEqual(snap["counts"]["slot_displaced_dropped"], 1)
++        self.assertEqual(snap["counts"]["restore_failed"], 1)
++        self.assertEqual(snap["counts"]["slot_copy"], 1)
++        self.assertEqual(snap["counts"]["kv_pool_wait"], 1)
++        self.assertEqual(snap["invalidated"], 2)
++        self.assertEqual(snap["lookups"], {"checkpoint": 1})
++        self.assertIsNone(ev.take_lookup(9000, 0))
++        self.assertEqual(ev.take_lookup(9000, 4096)["live_lcp"], 5000)
++        self.assertIsNone(ev.take_lookup(9000, 4096))
++
++
++class Ledger(unittest.TestCase):
++    def stats(self, capacity=None):
++        self.ev = EngineEvents()
++        return PrefixStats(capacity, events=self.ev)
++
++    def test_the_first_prompt_has_no_prefix_and_a_full_reuse_is_a_hit(self):
++        st = self.stats()
++        base = prompt(1, 8)
++        self.assertEqual(st.observe(base, 0, time.monotonic())["outcome"], "no_prefix")
++        r = st.observe(base + prompt(2, 1), len(base), time.monotonic())
++        self.assertEqual((r["outcome"], r["reused"], r["ideal"]), ("hit", len(base), len(base)))
++        snap = st.snapshot()
++        self.assertEqual(snap["requests"], 2)
++        self.assertEqual(snap["reused_tokens"], len(base))
++
++    def test_a_lost_prefix_without_other_evidence_is_unattributed(self):
++        st = self.stats()
++        base = prompt(1, 8)
++        st.observe(base, 0, time.monotonic())
++        t0 = time.monotonic()
++        r = st.observe(base + prompt(2, 1), 0, t0)
++        self.assertEqual((r["outcome"], r["reason"]), ("miss", "unattributed"))
++        self.assertEqual(st.snapshot()["lost_tokens"], {"unattributed": 8 * BLOCK})
++
++    def test_engine_evidence_names_the_reason(self):
++        for line, reason in (("conversation cache: restoring a parked conversation failed (x)", "restore_failure"),
++                             ("cache: slot 0 conversation of 9 tokens displaced by a request that does not continue it (dropped)",
++                              "slot_displaced")):
++            with self.subTest(reason):
++                st = self.stats()
++                base = prompt(1, 8)
++                st.observe(base, 0, time.monotonic())
++                t0 = time.monotonic()
++                self.ev.line(line)
++                self.assertEqual(st.observe(base + prompt(2, 1), 0, t0)["reason"], reason)
++
++    def test_a_prefix_another_slot_held_and_a_diverged_own_slot_are_told_apart(self):
++        base = prompt(1, 8)
++        n = len(base) + BLOCK + 10
++        for label, live, other, reason in (("scheduler", 0, 8 * BLOCK, "scheduler"),
++                                           ("gap", 8 * BLOCK, 0, "checkpoint_gap")):
++            with self.subTest(label):
++                st = self.stats()
++                st.observe(base, 0, time.monotonic())
++                t0 = time.monotonic()
++                self.ev.line(LOOKUP.format(prompt=n, resume=0, source="none", live=live, other=other, oslot=2))
++                self.assertEqual(st.observe(base + prompt(2, 1), 0, t0)["reason"], reason)
++
++    def test_capacity_takes_the_part_a_cache_of_that_size_loses_too(self):
++        st = self.stats(capacity=10 * BLOCK)              # holds ten blocks of history
++        a, b = prompt(1, 8), prompt(2, 8)
++        st.observe(a, 0, time.monotonic())
++        st.observe(b, 0, time.monotonic())                # b's blocks push a's out of the bounded ledger
++        r = st.observe(a + prompt(3, 1), 0, time.monotonic())
++        self.assertEqual(r["ideal"], 8 * BLOCK)           # unbounded: a is still known
++        self.assertLess(r["ideal_capacity"], r["ideal"])
++        self.assertGreaterEqual(st.snapshot()["lost_tokens"].get("capacity", 0), BLOCK)
++
++    def test_sessions_are_counted_as_continued_or_new_and_never_kept_as_sent(self):
++        st = self.stats()
++        st.observe(prompt(1, 2), 0, time.monotonic(), "sess-a")
++        st.observe(prompt(1, 3), 0, time.monotonic(), "sess-a")
++        st.observe(prompt(4, 2), 0, time.monotonic(), "sess-b")
++        st.observe(prompt(5, 2), 0, time.monotonic())
++        self.assertEqual(st.snapshot()["sessions"], {"same": 1, "other": 2, "none": 1})
++        self.assertNotIn("sess-a", repr(st.sessions))
++
++
++class Render(unittest.TestCase):
++    def test_the_prefix_figures_reach_the_prometheus_page(self):
++        ev = EngineEvents()
++        ev.line("cache: checkpoint kept: 4096 tokens (source 2), 3 of 6")
++        st = PrefixStats(None, events=ev)
++        st.observe(prompt(1, 4), 0, time.monotonic())
++        snap = PromStats().snapshot()
++        snap["prefix"] = st.snapshot()
++        page = render_prometheus([({"engine": {"model": "m"}}, snap)])
++        for name in ("basalt_prefix_requests_total", 'basalt_prefix_ideal_tokens_total{model_name="m",bound="unbounded"}',
++                     "basalt_prefix_outcomes_total", "basalt_cache_engine_events_total"):
++            self.assertIn(name, page)
++
++
++if __name__ == "__main__":
++    unittest.main()
++
++
++class ThroughTheService(unittest.TestCase):
++    """A request through the real handlers: the finished request reaches the ledger and /metrics."""
++
++    def test_finished_requests_reach_the_ledger(self):
++        import json
++        import urllib.request
++        from serve.handler import serve
++        from serve.service import Service
++        from serve.tests.test_thinking_budget_dialects import QwenCase, ScriptEngine
++
++        class Reusing(ScriptEngine):
++            reused = 0
++            def generate(self, ids, max_new, sampling, cancel, embeddings=None, session=None):
++                self.last = {"reused": self.reused, "finish": "stop"}      # the engine's DONE figures
++                yield from super().generate(ids, max_new, sampling, cancel, embeddings, session)
++
++        engine = Reusing(QwenCase, "ok")
++        svc = Service(engine, QwenCase.tok, QwenCase.template, dialect=QwenCase.dialect)
++        httpd = serve(svc, port=0)
++        self.addCleanup(httpd.server_close)
++        self.addCleanup(httpd.shutdown)
++        text = "word " * 700                                  # a prompt of several 256-token blocks (one token a byte)
++        for reused in (0, 1024):
++            engine.reused = reused
++            body = {"model": "basalt", "messages": [{"role": "user", "content": text}], "max_tokens": 20,
++                    "reasoning_effort": "none"}
++            req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/v1/chat/completions",
++                                         data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
++            with urllib.request.urlopen(req, timeout=30) as r:
++                self.assertEqual(r.status, 200)
++        svc._cache_pool.shutdown(wait=True)                   # the ledger works behind the reply
++        snap = svc.prom_snapshot()["prefix"]
++        self.assertEqual(snap["requests"], 2)
++        self.assertEqual(snap["outcomes"].get("no_prefix"), 1)
++        self.assertEqual(snap["reused_tokens"], 1024)
++        self.assertGreater(snap["ideal_tokens"], snap["reused_tokens"])     # the second prompt matched the first fully
++        self.assertEqual(snap["outcomes"].get("miss"), 1)
++        page = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/metrics",
++                                                              headers={"Accept": "text/plain"}), timeout=30).read().decode()
++        self.assertIn("basalt_prefix_requests_total", page)
++        self.assertIn('basalt_prefix_outcomes_total{model_name="basalt",outcome="miss"} 1', page)
+-- 
+2.56.1
+

@@ -163,14 +163,26 @@ def _answer_text(r: dict) -> str:
     if r.get("tool_calls"):
         return json.dumps(r["tool_calls"])
     return ""
+def only_hashes(a) -> set | None:
+    """The prompt hashes a run is restricted to (--only-hashes: a comma list or a fixture file), or None for all."""
+    spec = getattr(a, "only_hashes", None)
+    if not spec:
+        return None
+    if os.path.isfile(spec):
+        roles = getattr(a, "only_roles", None)
+        with open(spec, encoding="utf-8") as f:
+            items = json.load(f)["items"]
+        return {i["prompt_hash"] for i in items if not roles or i.get("role") in roles}
+    return {h for h in spec.split(",") if h}
 def _score_chat(client, rs, a, cases: dict, res: dict, out: str, t0: float) -> None:
     done = report.done_hashes(res)
+    only = only_hashes(a)
     effort, temperature = request_options(a)
     errors = 0
     for test, lst in cases.items():
         mod = REGISTRY[test]
         for ctx, case in lst:
-            if case.prompt_hash in done:
+            if case.prompt_hash in done or (only is not None and case.prompt_hash not in only):
                 continue
             if rs["budget_seconds"] and time.time() - t0 > rs["budget_seconds"]:
                 raise BudgetExceeded(f"budget of {rs['budget_seconds']:.0f} s used before {case.case_id}")

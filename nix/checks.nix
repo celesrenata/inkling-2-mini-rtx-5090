@@ -30,6 +30,21 @@ let
     && psvc.environment.BASALT_PROMPT_QUANTUM == "4096"
     && svcPlain.environment.BASALT_PROMPT_QUANTUM == "4096"
     && failed prof == [ ];
+  sw = evalWith { services.inkling2-rtx = { enable = true; modelPath = "/var/lib/vllm/models/inkling.basalt"; profile = "nvfp4f6-4x160k";
+                                            promptAttention = "f16";
+                                            switch = { enable = true; omnirouteUrl = "http://127.0.0.1:20128"; omnirouteKeyFile = "/run/secrets/omniroute-mgmt";
+                                                       qwenConnections = [ "q1" ]; inklingConnections = [ "i1" ]; }; }; };
+  inHome = evalWith { services.inkling2-rtx = { enable = true; modelPath = "/home/celes/inkling-models/x.basalt"; }; };
+  halfSwitch = evalWith { services.inkling2-rtx = { enable = true; modelPath = "/var/lib/vllm/models/x.basalt"; switch = { enable = true; omnirouteUrl = "http://x"; }; }; };
+  swOk =
+    sw.config.systemd.services.inkling2-rtx.environment.BASALT_PROMPT_ATTN == "f16"
+    && svcPlain.environment.BASALT_PROMPT_ATTN == "fp8"
+    && failed sw == [ ]
+    && lib.any (p: lib.hasPrefix "inkling2-engine-switch" (p.name or "")) sw.config.environment.systemPackages
+    && !(lib.any (p: lib.hasPrefix "inkling2-engine-switch" (p.name or "")) on.config.environment.systemPackages)
+    && sw.config.systemd.services.inkling2-rtx.serviceConfig ? ExecStartPost
+    && lib.length (failed inHome) == 1          # a model under /home is unreadable with ProtectHome
+    && lib.length (failed halfSwitch) == 1;     # a routing URL without its key file
   svcPlain = on.config.systemd.services.inkling2-rtx;
   svc = on.config.systemd.services.inkling2-rtx;
   failed = cfg: lib.filter (a: !a.assertion) cfg.config.assertions;
@@ -41,6 +56,7 @@ let
     && svc.serviceConfig.IPAddressDeny == "any"
     && failed on == [ ]
     && profOk
+    && swOk
     && lib.length (failed bad) == 1; # host = 0.0.0.0 trips exactly the loopback assertion
 in
 pkgs.runCommand "inkling2-module-eval" { } ''

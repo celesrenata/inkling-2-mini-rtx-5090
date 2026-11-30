@@ -1,0 +1,129 @@
+From 6efbaff458b6bb707bb3f8bc6b3da46b072c24d8 Mon Sep 17 00:00:00 2001
+From: inkling <a@b>
+Date: Sun, 29 Nov 2026 18:30:17 -0800
+Subject: [PATCH] serve: structured cache lines (lookup, checkpoint
+ kept/evicted, slot displaced, invalidated)
+
+One line per prompt lookup with what each source held of the prompt (counts only), and one per checkpoint kept or evicted, slot conversation displaced (parked or dropped) and checkpoints invalidated. Log lines only; no behaviour change.
+---
+ src/program/serve/request_restore.cpp | 35 +++++++++++++++++++++++++--
+ src/program/serve/runtime.cpp         |  9 +++++++
+ 2 files changed, 42 insertions(+), 2 deletions(-)
+
+diff --git a/src/program/serve/request_restore.cpp b/src/program/serve/request_restore.cpp
+index ec7bb0d3..b3fe2b70 100644
+--- a/src/program/serve/request_restore.cpp
++++ b/src/program/serve/request_restore.cpp
+@@ -93,8 +93,12 @@ Flow Request::restore() {
+         // the slot's own conversation, when this request does not continue it, goes to the RAM tier instead of being
+         // overwritten (only with --conversation-cache-mib): it can come back later, and a shared start (a system
+         // prompt) is found in the cache by the lookup below
+-        if (sb.cached && !sb.active && !sb.partial && !sb.ids.empty() && !starts_with(sb.ids, sb.imgs))
+-            (void) runtime_.park_slot_on_reuse(slot_b);
++        if (sb.cached && !sb.active && !sb.partial && !sb.ids.empty() && !starts_with(sb.ids, sb.imgs)) {
++            const long long displaced = (long long) sb.ids.size();
++            const bool kept = runtime_.park_slot_on_reuse(slot_b);
++            basalt::log::info("basalt serve", "cache: slot %d conversation of %lld tokens displaced by a request that does not "
++                              "continue it (%s)", slot_b, displaced, kept ? "parked" : "dropped");
++        }
+         runtime_.live.clear();
+         runtime_.live_imgs.clear();
+         runtime_.checks.clear();
+@@ -136,6 +140,19 @@ Flow Request::restore() {
+     from_live = false;
+     // the slot this request reads into: its own conversation is `live` already
+     own_slot = in_slot ? slot_b : runtime_.slot0_solo() ? 0 : -1;
++    // how much of this prompt each held conversation spells, before anything moves (for the lookup line below)
++    const auto lcp = [&](const std::vector<int32_t>& v) -> long long {
++        const size_t m = std::min<size_t>(v.size(), (size_t) n);
++        return (long long) (std::mismatch(v.begin(), v.begin() + (std::ptrdiff_t) m, ids32.begin()).first - v.begin());
++    };
++    const long long pre_live_lcp = lcp(runtime_.live);
++    long long pre_other_lcp = 0;
++    int pre_other_slot = -1;
++    for (int b = 0; b < (int) runtime_.bs.size(); ++b) {
++        const BSlot& sl = runtime_.bs[(size_t) b];
++        if (b == own_slot || (!sl.active && !sl.cached)) continue;
++        if (const long long l = lcp(sl.ids); l > pre_other_lcp) { pre_other_lcp = l; pre_other_slot = b; }
++    }
+     if (runtime_.o.prompt_cache > 0 && want_cvec == runtime_.cvec_cached) respell_prompt();
+     if (runtime_.o.prompt_cache > 0 && want_cvec == runtime_.cvec_cached) {
+         if (runtime_.live_ok && starts_with(runtime_.live, runtime_.live_imgs)) { resume = (int64_t) runtime_.live.size(); from_live = true; }
+@@ -268,6 +285,7 @@ Flow Request::restore() {
+         }
+     }
+     if (incoming) slot_source = -1;
++    const bool used_incoming = (bool) incoming;
+     // a read that gave way in this slot, the same request again: on with it as if it had not stopped
+     if (own_partial && from_live && !incoming && slot_source < 0) {
+         resumed_from0 = own_partial_from0;
+@@ -353,9 +371,13 @@ Flow Request::restore() {
+     set_cvec();
+     // this request rewrites every cell from `resume` on, so a checkpoint past it (or not on this prompt's
+     // path) no longer has its cells; the ones kept are prefixes of both the old tokens and the new
++    const size_t checks_before = runtime_.checks.size();
+     runtime_.checks.erase(std::remove_if(runtime_.checks.begin(), runtime_.checks.end(), [&](const ConvCheckpoint& c) {
+                      return (int64_t) c.ids.size() > resume || !starts_with(c.ids, c.imgs);
+                  }), runtime_.checks.end());
++    if (runtime_.checks.size() < checks_before)
++        basalt::log::info("basalt serve", "cache: %zu checkpoint%s invalidated (past the resume point or off this prompt)",
++                          checks_before - runtime_.checks.size(), checks_before - runtime_.checks.size() == 1 ? "" : "s");
+     runtime_.live_ok = false;   // until this request has finished, the session is in between
+     if (resume == 0) {
+         if (!session_reset()) return Flow::error;
+@@ -384,6 +406,15 @@ Flow Request::restore() {
+         std::printf("ERR %s\n", runtime_.err.c_str());
+         return Flow::error;
+     }
++    {   // one structured line per lookup: what each source held of this prompt (counts only, no content)
++        const char* source = resume == 0 ? "none" : used_incoming ? (from_disk ? "disk" : "ram")
++                             : slot_source >= 0 ? (slot_ck != nullptr ? "slot_checkpoint" : "slot")
++                             : from_live ? "live" : "checkpoint";
++        basalt::log::info("basalt serve", "cache lookup: prompt=%lld resume=%lld source=%s own_slot=%d live_lcp=%lld "
++                          "other_slot_lcp=%lld other_slot=%d checkpoints=%zu ram_match=%lld disk_match=%lld",
++                          (long long) n, (long long) resume, source, own_slot, pre_live_lcp, pre_other_lcp, pre_other_slot,
++                          runtime_.checks.size(), (long long) parked.tokens, (long long) on_disk.tokens);
++    }
+     std::printf("RESUME %lld\n", (long long) resume);   // before reading: this many prompt tokens are reused
+     basalt::core::progress_at("reading the prompt, from token", read_from);
+     std::fflush(stdout);
+diff --git a/src/program/serve/runtime.cpp b/src/program/serve/runtime.cpp
+index f8c64f25..e3e474e4 100644
+--- a/src/program/serve/runtime.cpp
++++ b/src/program/serve/runtime.cpp
+@@ -70,7 +70,11 @@ bool Runtime::touch_check(int64_t to, ConvCheckpoint::Source source) {
+ 
+ void Runtime::keep_check(ConvCheckpoint&& c) {
+     c.used = ++check_clock;
++    const long long kept_tokens = (long long) c.ids.size();
++    const int kept_source = (int) c.source;
+     checks.push_back(std::move(c));
++    basalt::log::info("basalt serve", "cache: checkpoint kept: %lld tokens (source %d), %zu of %d", kept_tokens, kept_source,
++                      checks.size(), o.prompt_cache);
+     while ((int) checks.size() > o.prompt_cache) {
+         std::vector<uint64_t> stamps;
+         stamps.reserve(checks.size());
+@@ -80,6 +84,8 @@ void Runtime::keep_check(ConvCheckpoint&& c) {
+             ckd_finish();   // a failed save drops its own checkpoint: look again
+             continue;
+         }
++        basalt::log::info("basalt serve", "cache: checkpoint evicted (lru): %lld tokens, %zu of %d left",
++                          (long long) checks[victim].ids.size(), checks.size() - 1, o.prompt_cache);
+         checks.erase(checks.begin() + (std::ptrdiff_t) victim);
+     }
+     trim_check_pool();
+@@ -121,8 +127,11 @@ bool Runtime::slot_turn_checkpoint(int b) {
+         size_t longest = 0;
+         for (size_t i = 1; i < sl.checks.size(); ++i)
+             if (sl.checks[i].ids.size() > sl.checks[longest].ids.size()) longest = i;
++        basalt::log::info("basalt serve", "cache: slot %d turn checkpoint replaces its longest (%lld tokens)", b,
++                          (long long) sl.checks[longest].ids.size());
+         sl.checks.erase(sl.checks.begin() + (std::ptrdiff_t) longest);
+     }
++    basalt::log::info("basalt serve", "cache: slot %d turn checkpoint kept: %lld tokens", b, (long long) c.ids.size());
+     sl.checks.push_back(std::move(c));
+     trim_check_pool();
+     return true;
+-- 
+2.56.1
+

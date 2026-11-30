@@ -1,0 +1,206 @@
+{
+ "source": "results/2026-11-29-full3/nvfp4-f6/results.json (seed 1234, profile full3, effort low, greedy)",
+ "note": "prompt_hash pins the exact prompt; loop = finish length with empty answer after the thinking budget; wrap_ok = the budget was reached and the reply ended normally",
+ "items": [
+  {
+   "test": "needle",
+   "ctx": 262144,
+   "item_id": "needle-256-000:0",
+   "prompt_hash": "9d51444ce3ad954fc9cc9c8d3d0a9a09517919656879311268f89ad5657cbde4",
+   "finish_reason": "stop",
+   "completion_tokens": 9302,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "needle",
+   "ctx": 262144,
+   "item_id": "needle-256-000:1",
+   "prompt_hash": "9d51444ce3ad954fc9cc9c8d3d0a9a09517919656879311268f89ad5657cbde4",
+   "finish_reason": "stop",
+   "completion_tokens": 9302,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "needle",
+   "ctx": 262144,
+   "item_id": "needle-256-000:2",
+   "prompt_hash": "9d51444ce3ad954fc9cc9c8d3d0a9a09517919656879311268f89ad5657cbde4",
+   "finish_reason": "stop",
+   "completion_tokens": 9302,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "needle",
+   "ctx": 262144,
+   "item_id": "needle-256-001:0",
+   "prompt_hash": "b124a6d12ef106a0ba5a7cffbf1060d8c8f71adbf2c9816e55cb257c795aa6b8",
+   "finish_reason": "stop",
+   "completion_tokens": 10115,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "needle",
+   "ctx": 262144,
+   "item_id": "needle-256-001:1",
+   "prompt_hash": "b124a6d12ef106a0ba5a7cffbf1060d8c8f71adbf2c9816e55cb257c795aa6b8",
+   "finish_reason": "stop",
+   "completion_tokens": 10115,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "needle",
+   "ctx": 262144,
+   "item_id": "needle-256-001:2",
+   "prompt_hash": "b124a6d12ef106a0ba5a7cffbf1060d8c8f71adbf2c9816e55cb257c795aa6b8",
+   "finish_reason": "stop",
+   "completion_tokens": 10115,
+   "score": 0.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 32768,
+   "item_id": "crossfile-32-003",
+   "prompt_hash": "28e5ed21b953ddd7b6cd9929bda6186bb5b409049fb7328622455a4a7c79f2e1",
+   "finish_reason": "stop",
+   "completion_tokens": 9224,
+   "score": 0.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 65536,
+   "item_id": "crossfile-64-001",
+   "prompt_hash": "b67589c1d3f559deddfabc40a67cb367884bb58239c354087fbe0a6d1c2201c8",
+   "finish_reason": "stop",
+   "completion_tokens": 9224,
+   "score": 0.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 65536,
+   "item_id": "crossfile-64-002",
+   "prompt_hash": "1dfef5fbcb4e8971e802d39da821fa8b2578c8aaa356bf718005cba7eebaea66",
+   "finish_reason": "length",
+   "completion_tokens": 12288,
+   "score": 0.0,
+   "role": "loop"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 65536,
+   "item_id": "crossfile-64-012",
+   "prompt_hash": "8ca9f8ef7e7b408a3bedc9fdb92127900c9c2b1281efb55034a1b33381434506",
+   "finish_reason": "stop",
+   "completion_tokens": 7426,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 131072,
+   "item_id": "crossfile-128-005",
+   "prompt_hash": "1fc93001f2e39fd84be9bcbec23d14d752aaa71b0889c77d45c31dde7fb62f0d",
+   "finish_reason": "stop",
+   "completion_tokens": 9306,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 131072,
+   "item_id": "crossfile-128-009",
+   "prompt_hash": "4e0cf589d7feab377bfbb5d9d3fa109b9305eb117eb355d1fd4b3cb772b7de63",
+   "finish_reason": "length",
+   "completion_tokens": 12288,
+   "score": 0.0,
+   "role": "loop"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 131072,
+   "item_id": "crossfile-128-014",
+   "prompt_hash": "764d1b0ca1dbc2669ab87050ec51673b5671f7863cc91003b9c54badc92749e6",
+   "finish_reason": "stop",
+   "completion_tokens": 9224,
+   "score": 0.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 131072,
+   "item_id": "crossfile-128-026",
+   "prompt_hash": "6fab3a2707cab41613eedbf65c1b59d5f3a3bf979b8a281c128684b764c9df71",
+   "finish_reason": "length",
+   "completion_tokens": 12288,
+   "score": 0.0,
+   "role": "loop"
+  },
+  {
+   "test": "crossfile",
+   "ctx": 131072,
+   "item_id": "crossfile-128-029",
+   "prompt_hash": "391ccfb59ce057c92e0d5d4b062342fa9c42a997a922e0890b7f9d1af00544a6",
+   "finish_reason": "stop",
+   "completion_tokens": 9224,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "toolcall",
+   "ctx": 32768,
+   "item_id": "toolcall-32-068",
+   "prompt_hash": "4fa572f913709a8459b0c4e811b9400a170f0369b74c31957d3bf7b87ef0884c",
+   "finish_reason": "tool_calls",
+   "completion_tokens": 9384,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "toolcall",
+   "ctx": 131072,
+   "item_id": "toolcall-128-013",
+   "prompt_hash": "0ea5b3702c319452d3289cb238b5be35687dbb2f075e3a40ab9be91a4ffeeef9",
+   "finish_reason": "length",
+   "completion_tokens": 12288,
+   "score": 0.0,
+   "role": "loop"
+  },
+  {
+   "test": "toolcall",
+   "ctx": 131072,
+   "item_id": "toolcall-128-016",
+   "prompt_hash": "f5c545a4f06f15346544b14ffab366d3e9dfce2a0bf963f253e8fca75570415f",
+   "finish_reason": "tool_calls",
+   "completion_tokens": 9288,
+   "score": 0.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "codeedit",
+   "ctx": 131072,
+   "item_id": "codeedit-128-003",
+   "prompt_hash": "afe50efdbbffcda65f11925529e4b02ca3e705f6c3eb62d469a96114085906ab",
+   "finish_reason": "stop",
+   "completion_tokens": 6572,
+   "score": 1.0,
+   "role": "wrap_ok"
+  },
+  {
+   "test": "codeedit",
+   "ctx": 131072,
+   "item_id": "codeedit-128-007",
+   "prompt_hash": "ec947a517c1fe4717c2571fedd6cb117a047efdc854b1fe9cb305c35b1965afd",
+   "finish_reason": "length",
+   "completion_tokens": 8192,
+   "score": 0.0,
+   "role": "loop"
+  }
+ ]
+}

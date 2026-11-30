@@ -32,15 +32,26 @@ let
     "--conversation-cache-mib" (toString cfg.conversationCacheMiB)
     "--conversation-cache-slots" (toString cfg.conversationCacheSlots)
   ];
+  switchTool = pkgs.writeShellScriptBin "inkling2-engine-switch" ''
+    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.curl pkgs.gawk pkgs.gnugrep pkgs.gnused pkgs.util-linux pkgs.systemd ]}:$PATH
+    export QWEN_UNIT=${cfg.switch.qwenUnit} INKLING_UNIT=inkling2-rtx.service
+    export QWEN_URL=http://127.0.0.1:${toString cfg.switch.qwenPort} INKLING_URL=http://${if cfg.host == "::1" then "[::1]" else cfg.host}:${toString cfg.port}
+    export QWEN_MODEL=${cfg.switch.qwenModel} INKLING_MODEL=${cfg.switch.inklingModel}
+    export LOCK=${cfg.gpuLockFile} STATE=/var/lib/inkling2-rtx/engine-switch.state DRAIN_TIMEOUT=${toString cfg.switch.drainTimeoutSec}
+    export OMNIROUTE_URL=${if cfg.switch.omnirouteUrl == null then "" else cfg.switch.omnirouteUrl}
+    export OMNIROUTE_KEY_FILE=${if cfg.switch.omnirouteKeyFile == null then "" else cfg.switch.omnirouteKeyFile}
+    export QWEN_CONNECTIONS="${lib.concatStringsSep " " cfg.switch.qwenConnections}" INKLING_CONNECTIONS="${lib.concatStringsSep " " cfg.switch.inklingConnections}"
+    exec ${pkgs.bash}/bin/bash ${../tools/inkling2-gpu/engine-switch.sh} "$@"
+  '';
 in
 {
   options.services.inkling2-rtx = {
     enable = mkEnableOption "Basalt serving Inkling 2 Mini on the RTX 5090 (skeleton, not started on boot)";
     package = mkOption {
       type = types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.inkling2;
-      defaultText = "inkling2 package of this flake";
-      description = "Package providing the inkling2-* wrappers.";
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.inkling2-candidate;
+      defaultText = "inkling2-candidate package of this flake";
+      description = "Package providing the inkling2-* wrappers. The default is the frozen canary candidate: the pinned Basalt with patches 0001-0006, 0010-0029 and 0201 (nix/kivi.nix, attr basalt-candidate). The plain `inkling2` attr is the unpatched pin.";
     };
     modelPath = mkOption {
       type = types.str;
@@ -94,6 +105,23 @@ in
       default = 4096;
       description = "BASALT_PROMPT_QUANTUM (patch 0025): a batch admission reads its prompt in pieces of this many tokens with the running slots' rounds between them. 0 = off. Default 4096 (2026-11-29: longest decoder gap during a 282K-char prefill 0.41 s vs 5.88 s off; long-prompt TTFT +14%; 4x128K TTFT p50 -31%, aggregate decode -3%; tokens identical).";
     };
+    promptAttention = mkOption {
+      type = types.enum [ "fp8" "f16" ];
+      default = "fp8";
+      description = "BASALT_PROMPT_ATTN (patch 0201): fp8 = block-scaled FP8 prompt attention (the canary's performance setting; 14% faster than f16 in the full3 screen, quality gates passed); f16 = the conservative diagnostic option.";
+    };
+    switch = {
+      enable = mkEnableOption "the inkling2-engine-switch command (drain-first Qwen <-> Inkling switching with rollback; never run by a unit)";
+      qwenUnit = mkOption { type = types.str; default = "qwen27b.service"; description = "The production Qwen unit."; };
+      qwenPort = mkOption { type = types.port; default = 8010; description = "Qwen's loopback port."; };
+      qwenModel = mkOption { type = types.str; default = "qwen3.8-27b-nvfp4"; description = "Model id Qwen must report on /v1/models after a switch back."; };
+      inklingModel = mkOption { type = types.str; default = ""; description = "Model id Inkling must report on /v1/models (empty: any)."; };
+      drainTimeoutSec = mkOption { type = types.ints.positive; default = 900; description = "How long a switch waits for the outgoing engine's active and queued requests to finish before it reports blocked (nothing is stopped)."; };
+      omnirouteUrl = mkOption { type = types.nullOr types.str; default = null; description = "OmniRoute base URL whose management API switches routing (PATCH /api/providers/<id> isActive). null: routing is not managed and a switch is refused unless NO_ROUTING=1."; };
+      omnirouteKeyFile = mkOption { type = types.nullOr types.str; default = null; description = "File holding an OmniRoute management key (never put the key in the configuration)."; };
+      qwenConnections = mkOption { type = types.listOf types.str; default = [ ]; description = "OmniRoute provider connection ids of the Qwen engine."; };
+      inklingConnections = mkOption { type = types.listOf types.str; default = [ ]; description = "OmniRoute provider connection ids of the Inkling engine."; };
+    };
     extraArgs = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -105,7 +133,12 @@ in
       { assertion = builtins.elem cfg.host loopback; message = "services.inkling2-rtx.host must be loopback (127.0.0.1 or ::1)."; }
       { assertion = cfg.port != 0; message = "services.inkling2-rtx.port must be set; no port has been chosen."; }
       { assertion = cfg.modelPath != ""; message = "services.inkling2-rtx.modelPath must be set."; }
+      { assertion = !(lib.hasPrefix "/home/" cfg.modelPath || lib.hasPrefix "/root/" cfg.modelPath);
+        message = "services.inkling2-rtx.modelPath must live outside /home and /root (the unit runs with ProtectHome); e.g. /var/lib/vllm/models."; }
+      { assertion = !cfg.switch.enable || (cfg.switch.omnirouteUrl == null) == (cfg.switch.omnirouteKeyFile == null);
+        message = "services.inkling2-rtx.switch: give omnirouteUrl and omnirouteKeyFile together (or neither)."; }
     ];
+    environment.systemPackages = lib.optional cfg.switch.enable switchTool;
     systemd.services.inkling2-rtx = {
       description = "Inkling 2 Mini on RTX 5090 (Basalt)";
       wantedBy = [ ];
@@ -115,6 +148,7 @@ in
       after = [ "arcane-gpu-lock.service" "network.target" ];
       environment = { ARCANE_GPU_LOCK = cfg.gpuLockFile; }
         // prof.env
+        // { BASALT_PROMPT_ATTN = cfg.promptAttention; }
         // lib.optionalAttrs (cfg.promptQuantum > 0) { BASALT_PROMPT_QUANTUM = toString cfg.promptQuantum; };
       serviceConfig = {
         User = cfg.user;
@@ -135,6 +169,11 @@ in
         SyslogIdentifier = "inkling2-rtx";
         StateDirectory = "inkling2-rtx";
         ReadWritePaths = [ (builtins.dirOf cfg.gpuLockFile) ];
+        StateDirectoryMode = "0750";
+        UMask = "0027";
+        LimitCORE = 0;
+        # a start while another engine holds the lease waits on the flock launcher and times out after readyTimeoutSec;
+        # it never stops the other engine (that is inkling2-engine-switch's job)
         PrivateTmp = true;
         IPAddressAllow = "localhost";
         IPAddressDeny = "any";
