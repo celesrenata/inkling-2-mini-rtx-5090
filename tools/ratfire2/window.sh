@@ -15,7 +15,7 @@ OUT=${1:?results dir}; shift
 [ $# -gt 0 ] || { echo "no exp.env"; exit 2; }
 CELLS=${CELLS:-1x16Ki 4x16Ki}; MIXES=${MIXES:-homog:coding homog:struct}; TURNS=${TURNS:-3}
 mkdir -p "$OUT"
-R() { ssh -n -o BatchMode=yes "$HOST" "$@"; }
+R() { local i rc; for i in 1 2 3; do ssh -n -o BatchMode=yes -o ConnectTimeout=15 "$HOST" "$@"; rc=$?; [ $rc -ne 255 ] && return $rc; sleep 5; done; return 255; }   # retry only connection failures (255)
 put() { for _ in 1 2 3; do scp -q "$1" "$HOST:$2" && return 0; sleep 2; done; echo "scp $1 failed"; return 1; }
 
 bench() { # <tag>

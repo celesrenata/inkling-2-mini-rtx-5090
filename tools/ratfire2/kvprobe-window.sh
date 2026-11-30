@@ -3,7 +3,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); HOST=${HOST:-root@192.168.133.3}; OUT=${1:?results dir}; mkdir -p "$OUT"
 BASALT=${BASALT:-/nix/store/x954bpfmmldh2rvzi7zcyb50wwdlfyrp-basalt-inkling2-ratfire-iq-0.5.7/bin/basalt}
-R() { ssh -n -o BatchMode=yes -o ConnectTimeout=15 "$HOST" "$@"; }
+R() { local i rc; for i in 1 2 3; do ssh -n -o BatchMode=yes -o ConnectTimeout=15 "$HOST" "$@"; rc=$?; [ $rc -ne 255 ] && return $rc; sleep 5; done; return 255; }   # retry only connection failures (255)
 put() { for _ in 1 2 3; do scp -q "$1" "$HOST:$2" && return 0; sleep 2; done; return 1; }
 put "$HERE/gpu-experiment.sh" /root/gpu-experiment.sh && put "$HERE/exp/quality.env" /root/quality.env && put "$HERE/kvprobe-job.sh" /root/kvprobe-job.sh || exit 1
 W=$(R "bash /root/gpu-experiment.sh begin /root/quality.env" | tail -1)
