@@ -1,0 +1,1696 @@
+From ec615742273bf4bc1464da9801931fe37c3caae1 Mon Sep 17 00:00:00 2001
+From: x <a@b>
+Date: Mon, 30 Nov 2026 02:32:56 -0800
+Subject: [PATCH 302/302] iq
+
+---
+ CMakeLists.txt                                |  23 +
+ include/basalt/models/inkling2/kernels.hpp    |  10 +-
+ src/kernels/cuda/expert_tile_iq.cuh           | 376 ++++++++++++++++
+ src/models/inkling2/kernels/experts.cu        |  61 +--
+ .../inkling2/kernels/experts_finish.cuh       |  63 +++
+ src/models/inkling2/kernels/experts_iq.hpp    |  22 +
+ .../inkling2/kernels/experts_iq_down.cu       |  55 +++
+ .../inkling2/kernels/experts_iq_gu_a.cu       |  55 +++
+ .../inkling2/kernels/experts_iq_gu_b.cu       |  55 +++
+ .../inkling2/kernels/experts_iq_parity.cpp    | 419 ++++++++++++++++++
+ .../inkling2/kernels/iq_tile_decode_parity.cu |  44 ++
+ src/models/inkling2/model.cpp                 |   3 +
+ tests/models/inkling2/iq_expert_cpu_e2e.cpp   | 341 ++++++++++++++
+ 13 files changed, 1476 insertions(+), 51 deletions(-)
+ create mode 100644 src/kernels/cuda/expert_tile_iq.cuh
+ create mode 100644 src/models/inkling2/kernels/experts_finish.cuh
+ create mode 100644 src/models/inkling2/kernels/experts_iq.hpp
+ create mode 100644 src/models/inkling2/kernels/experts_iq_down.cu
+ create mode 100644 src/models/inkling2/kernels/experts_iq_gu_a.cu
+ create mode 100644 src/models/inkling2/kernels/experts_iq_gu_b.cu
+ create mode 100644 src/models/inkling2/kernels/experts_iq_parity.cpp
+ create mode 100644 src/models/inkling2/kernels/iq_tile_decode_parity.cu
+ create mode 100644 tests/models/inkling2/iq_expert_cpu_e2e.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 16be6f9..f9f25e8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -276,6 +276,14 @@ set_target_properties(inkling2_attn_fp8p PROPERTIES CUDA_ARCHITECTURES ${BASALT_
+ target_include_directories(inkling2_attn_fp8p PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_link_libraries(inkling2_attn_fp8p PUBLIC ${_gpu_runtime_target})
+ target_link_libraries(inkling2_kernels PUBLIC inkling2_experts inkling2_attn_fp4 inkling2_attn_fp8p ${_gpu_runtime_target})
++# iq-decode (patches-iq/0202): the tile kernels for the GSQ-RCO expert formats (IQ gate/up over IQ4_NL / Q2_0 down), their own
++# library: experts.cu dispatches to iq_gate_up / iq_down (sm_120a like inkling2_experts)
++add_library(inkling2_experts_iq STATIC src/models/inkling2/kernels/experts_iq_gu_a.cu
++  src/models/inkling2/kernels/experts_iq_gu_b.cu src/models/inkling2/kernels/experts_iq_down.cu)
++set_target_properties(inkling2_experts_iq PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
++target_include_directories(inkling2_experts_iq PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
++target_link_libraries(inkling2_experts_iq PUBLIC ${_gpu_runtime_target})
++target_link_libraries(inkling2_kernels PUBLIC inkling2_experts_iq)
+ add_library(model_inkling2 STATIC src/models/inkling2/adapter.cpp src/models/inkling2/pretok_inkling2.cpp
+   src/models/inkling2/pack.cpp src/models/inkling2/model.cpp src/models/inkling2/session.cpp src/models/inkling2/walk.cpp
+   src/models/inkling2/prompt.cpp src/models/inkling2/vision.cpp src/models/inkling2/vision_encoder.cpp
+@@ -2277,3 +2285,18 @@ if(BUILD_TESTING)
+   target_link_libraries(iq_tile_decode_cpu PRIVATE ggml_quants)
+   basalt_cpu_test(NAME iq_tile_decode_cpu COMMAND iq_tile_decode_cpu)
+ endif()
++# iq-decode (patches-iq/0202): the GSQ-RCO expert tile kernels' parity test (GPU, built, run by the orchestrator only) and the
++# CPU end-to-end emulation of their dataflow
++if(BUILD_TESTING AND BASALT_MODEL_INKLING2)
++  add_executable(inkling2_experts_iq_parity src/models/inkling2/kernels/experts_iq_parity.cpp
++    src/models/inkling2/kernels/iq_tile_decode_parity.cu)
++  set_target_properties(inkling2_experts_iq_parity PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
++  target_include_directories(inkling2_experts_iq_parity PRIVATE ${_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/src)
++  target_link_libraries(inkling2_experts_iq_parity PRIVATE inkling2_kernels kernels ggml_quants ${_gpu_runtime_target})
++  basalt_gpu_test(NAME inkling2_experts_iq_parity COMMAND inkling2_experts_iq_parity)
++  set_tests_properties(inkling2_experts_iq_parity PROPERTIES SKIP_RETURN_CODE 77)
++  add_executable(iq_expert_cpu_e2e tests/models/inkling2/iq_expert_cpu_e2e.cpp)
++  target_link_libraries(iq_expert_cpu_e2e PRIVATE ggml_quants kernels_cpu platform)
++  basalt_cpu_test(NAME iq_expert_cpu_e2e COMMAND iq_expert_cpu_e2e)
++  set_tests_properties(iq_expert_cpu_e2e PROPERTIES SKIP_RETURN_CODE 77)
++endif()
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index 22dbb89..f5a8742 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -434,13 +434,21 @@ struct MoeFinish {
+ 
+ /// The activation rows' element type of a layer whose experts are `type`: true for bf16.
+ constexpr bool expert_input_bf16(int type) { return type == 46; }
++/// Whether the decode kernels (experts_gate_up / experts_down) carry experts of these gate, down and up types: NVFP4 (40)
++/// or MXFP8 (46) alike in all three, or the GSQ-RCO pairs: gate and up IQ2_XXS (16), IQ2_XS (17), IQ3_XXS (18), IQ1_S (19),
++/// IQ3_S (21) or IQ2_S (22) with down IQ4_NL (20) or Q2_0 (42). The IQ activations are f16 (expert_input_bf16 is false).
++constexpr bool expert_decode_supported(int gu, int d, int up) {
++    if (gu == 40 || gu == 46) return d == gu && up == gu;
++    const bool gu_ok = gu == 16 || gu == 17 || gu == 18 || gu == 19 || gu == 21 || gu == 22;
++    return gu_ok && (d == 20 || d == 42) && up == gu;
++}
+ /// Bytes of the experts' scratch for `pairs` (row, slot) pairs: the down's input rows.
+ size_t expert_h_bytes(int pairs, int64_t n_ff);
+ /// Ints of the finish tickets (zeroed once; each call leaves them zero).
+ size_t expert_tickets();
+ 
+ struct ExpertCall {
+-    basalt::kernels::NativeExpertLayout L;   ///< NVFP4 (40) or MXFP8 (46), gate, up and down alike, kWidth x 1152
++    basalt::kernels::NativeExpertLayout L;   ///< expert_decode_supported types (NVFP4, MXFP8, or an IQ / Q2_0 pair), kWidth x 1152
+     const unsigned long long* ptr = nullptr; ///< moe_plan's groups and entries
+     const int32_t* start = nullptr;
+     const int32_t* n_groups = nullptr;
+diff --git a/src/kernels/cuda/expert_tile_iq.cuh b/src/kernels/cuda/expert_tile_iq.cuh
+new file mode 100644
+index 0000000..7cd525b
+--- /dev/null
++++ b/src/kernels/cuda/expert_tile_iq.cuh
+@@ -0,0 +1,376 @@
++#pragma once
++// src/kernels/cuda/expert_tile_iq.cuh - the tile kernels of expert_tile.cuh for Inkling 2's GSQ-RCO expert formats: gate/up
++// IQ2_XXS (16), IQ2_XS (17), IQ3_XXS (18), IQ1_S (19), IQ3_S (21), IQ2_S (22) and down IQ4_NL (20), Q2_0 (42), the weights as
++// the MMA's A operand like the NVFP4 / MXFP8 tiles. Device code only; expert_tile.cuh is included unchanged and its Plan,
++// find_tile, cp_async8/16, mma16816, swiglu, chains and run_finishes are reused.
++//
++// What differs from expert_tile.cuh:
++//  - A weight row is `row_bytes` bytes with no alignment beyond 2 (the formats' blocks are 18 .. 110 bytes), and rows
++//    start where L.gu_row / L.up_off / L.up_row / L.down_off / L.d_row say. A pipeline chunk is one 256-value superblock
++//    (gate/up, K = 2304: 9 chunks) or 128 values (down, K = 1152: 9 chunks: four IQ4_NL blocks, two Q2_0 blocks). A chunk
++//    is staged as 8-byte pieces from the 8-aligned byte at or before it; only the pieces that hold chunk bytes are copied
++//    (no read past the row's last chunk's 8-aligned end). The staged bytes are then read with byte loads.
++//  - The weights decode through iq_tile_decode.hpp (decode64): every value is ggml's dequantize_row_<format> expression,
++//    rounded to nearest-even f16 once, so the A operand is exactly fp16(dequantized weight). No per-expert scale (1).
++//  - The activations are always f16 (xh_pos pair layout), so the down's input h is f16.
++//  - The codebook grids are copied into shared memory at kernel start (IqSmem) and read from there.
++// The dataflow (cp.async ring of NS stages, K order, four fp32 chains (c0 + c1) + (c2 + c3), B fragments from the staged
++// activations at 128 h + 32 c bytes) is item_loop's, with h running over the chunk's QC / 64 groups of 64 values.
++// Numerics are tile-shape independent, as in expert_tile.cuh: an entry gives the same bits alone and batched.
++//
++// The grids and the decode are derived from llama.cpp (MIT), commit 3cf03257f219afbe7334045ff7c6a06ac68c627d,
++// ggml/src/ggml-common.h, ggml-quants.c (dequantize_row_*) and ggml-cuda dequantize.cuh / vecdotq.cuh; see
++// THIRD_PARTY_LICENSES and iq_tile_decode.hpp.
++#include "expert_tile.cuh"
++#include "iq_tile_decode.hpp"
++#define GGML_COMMON_DECL_CUDA
++#define GGML_COMMON_IMPL_CUDA
++#include "basalt/ggml/ggml_common.h"
++namespace basalt::kernels::xt {
++__host__ __device__ constexpr bool iq_is_down(int ty) { return ty == iqtile::kIQ4NL || ty == iqtile::kQ2_0; }
++/// The tile shape of a call: work items of ROWS weight rows x TT entries, NS stages. Chunk QC values: 256 (a gate/up
++/// superblock) or 128 (the down formats).
++template<int TY, int K, int TT_, int ROWS_, int NS_>
++struct CfgIq {
++    using Fmt = iqtile::IqFmt<TY>;
++    static constexpr int TT = TT_, ROWS = ROWS_, NS = NS_, NT = 2 * ROWS_;
++    static constexpr bool DN = iq_is_down(TY);
++    static constexpr int QC = DN ? 128 : 256;                       ///< values a pipeline chunk carries
++    static constexpr int H = QC / 64;                               ///< 64-value groups a chunk holds
++    static constexpr int CB = DN ? QC / Fmt::block_values * Fmt::block_bytes : Fmt::block_bytes;   ///< bytes of a row's chunk
++    static constexpr int WP = (CB + 6 + 7) / 8;                     ///< 8-byte pieces a row's chunk takes from its 8-aligned start (rows are 2-byte aligned: up to 6 bytes before the chunk)
++    static constexpr int WSZ = 8 * WP;                              ///< bytes staged a row a chunk
++    static constexpr int KC = K / QC;
++    static constexpr int AP = QC / 8;                               ///< 16-byte pieces of an entry's activation chunk
++    static constexpr int AST = 2 * QC + 16;                         ///< a staged activation chunk's stride (16 more: no bank conflicts)
++    static constexpr int W_SLOT = ROWS * WSZ, A_SLOT = TT * AST, SLOT = W_SLOT + A_SLOT;
++    static constexpr int SMEM = NS * SLOT;
++    static_assert(K % QC == 0 && ROWS % 16 == 0 && TT % 8 == 0 && W_SLOT % 16 == 0 && A_SLOT % 16 == 0, "tile shape");
++    static_assert(SMEM <= 100 * 1024, "stages fit an SM's shared memory");
++};
++/// A format's codebook tables in shared memory (only the ones it reads have room).
++template<int TY>
++struct IqSmem {
++    static constexpr int N64 = TY == 16 ? 256 : TY == 17 ? 512 : TY == 22 ? 1024 : TY == 19 ? 2048 : 1;
++    static constexpr int N32 = TY == 18 ? 256 : TY == 21 ? 512 : 1;
++    static constexpr int NK = (TY == 16 || TY == 17 || TY == 18) ? 128 : 1;
++    static constexpr int N4 = TY == 20 ? 16 : 1;
++    uint64_t g64[N64];
++    uint32_t g32[N32];
++    uint8_t ks[NK];
++    int8_t kv[N4];
++};
++template<int TY>
++constexpr int iq_smem_bytes() { return (int) sizeof(IqSmem<TY>); }
++/// Every thread of the block copies its share; the caller's next __syncthreads() publishes them.
++template<int TY>
++__device__ __forceinline__ void iq_load_tables(IqSmem<TY>& s, int tid, int nt) {
++    if constexpr (TY == 16) {
++        for (int i = tid; i < 256; i += nt) s.g64[i] = iq2xxs_grid[i];
++        for (int i = tid; i < 128; i += nt) s.ks[i] = ksigns_iq2xs[i];
++    } else if constexpr (TY == 17) {
++        for (int i = tid; i < 512; i += nt) s.g64[i] = iq2xs_grid[i];
++        for (int i = tid; i < 128; i += nt) s.ks[i] = ksigns_iq2xs[i];
++    } else if constexpr (TY == 18) {
++        for (int i = tid; i < 256; i += nt) s.g32[i] = iq3xxs_grid[i];
++        for (int i = tid; i < 128; i += nt) s.ks[i] = ksigns_iq2xs[i];
++    } else if constexpr (TY == 19) {
++        // the CUDA tables carry IQ1_S's grid as iq1s_grid_gpu (8 values of {0, 1, 2} in 4-bit fields, low nibbles first four,
++        // as dq_iq1_s reads it); decode64 wants the host table's form: 8 int8 of {-1, 0, 1}
++        for (int i = tid; i < 2048; i += nt) {
++            const uint32_t u = iq1s_grid_gpu[i];
++            uint64_t v = 0;
++            for (int j = 0; j < 4; ++j) {
++                v |= (uint64_t) (uint8_t) (int8_t) ((int) ((u >> (8 * j)) & 0xFu) - 1) << (8 * j);
++                v |= (uint64_t) (uint8_t) (int8_t) ((int) ((u >> (8 * j + 4)) & 0xFu) - 1) << (8 * (j + 4));
++            }
++            s.g64[i] = v;
++        }
++    } else if constexpr (TY == 21) {
++        for (int i = tid; i < 512; i += nt) s.g32[i] = iq3s_grid[i];
++    } else if constexpr (TY == 22) {
++        for (int i = tid; i < 1024; i += nt) s.g64[i] = iq2s_grid[i];
++    } else if constexpr (TY == 20) {
++        for (int i = tid; i < 16; i += nt) s.kv[i] = kvalues_iq4nl[i];
++    }
++}
++/// decode64's table pointers into a block's shared copies.
++template<int TY>
++__device__ __forceinline__ iqtile::IqTables iq_tables(const IqSmem<TY>& s) {
++    iqtile::IqTables t{};
++    if constexpr (TY == 16) { t.iq2xxs = s.g64; t.ksigns = s.ks; }
++    else if constexpr (TY == 17) { t.iq2xs = s.g64; t.ksigns = s.ks; }
++    else if constexpr (TY == 18) { t.iq3xxs = s.g32; t.ksigns = s.ks; }
++    else if constexpr (TY == 19) { t.iq1s = s.g64; }
++    else if constexpr (TY == 21) { t.iq3s = s.g32; }
++    else if constexpr (TY == 22) { t.iq2s = s.g64; }
++    else if constexpr (TY == 20) { t.kv4nl = s.kv; }
++    return t;
++}
++/// A thread's 8 pairs of one staged weight row for 64-value step h of the chunk: `row` is the chunk's first byte in the
++/// staged row (any byte alignment: decode64 reads bytes).
++template<int TY>
++__device__ __forceinline__ void decode_row_iq(const uint8_t* row, int h, int c, const iqtile::IqTables& T, uint32_t (&p)[8]) {
++    if constexpr (iq_is_down(TY)) iqtile::decode64<TY>(row + iqtile::IqFmt<TY>::unit_bytes * h, 0, c, T, p);
++    else iqtile::decode64<TY>(row, h, c, T, p);
++}
++/// item_loop (expert_tile.cuh) for the IQ/Q2_0 formats: the work of one item, the staged chunks' products kept in acc. GU:
++/// smem rows [0, ROWS / 2) are gate rows i0.., the rest the same up rows; the thread's A rows g and g + 8 are gate and
++/// up row i0 + 8 w + g. Down: smem row r is output channel n0 + r; A rows g and g + 8 are channels n0 + 16 w + 2 g and
++/// the next. `rowp[r]`: the weight row's first byte; X rows of K f16.
++template<int TY, int K, bool GU, class C, int NB>
++__device__ __forceinline__ void item_loop_iq(uint8_t* smem, const uint8_t* const* rowp, int n, const int* s_arow,
++                                             const uint16_t* __restrict__ X, float (&acc)[NB][4][4],
++                                             const iqtile::IqTables& T, bool pre_issued) {
++    const int tid = threadIdx.x, lane = tid & 31, w = tid >> 5, g = lane >> 2, c = lane & 3;
++    const int ra = GU ? 8 * w + g : 16 * w + 2 * g;
++    const int rb = GU ? C::ROWS / 2 + 8 * w + g : 16 * w + 2 * g + 1;
++    // a thread's copies of every chunk, worked out once: weight piece id = tid + NT k (row id / WP, piece id % WP) at its
++    // row's offset from the first row's 8-aligned start, activation piece id = tid + NT k (entry id / AP, piece id % AP)
++    constexpr int WS = (C::ROWS * C::WP + C::NT - 1) / C::NT, AS = (C::TT * C::AP + C::NT - 1) / C::NT;
++    const uint8_t* const wbase =
++        reinterpret_cast<const uint8_t*>(reinterpret_cast<uintptr_t>(rowp[0]) & ~(uintptr_t) 7);
++    uint32_t woff[WS], wdst[WS];
++#pragma unroll
++    for (int k = 0; k < WS; ++k) {
++        const int id = tid + C::NT * k, r = id / C::WP, p = id - r * C::WP;
++        woff[k] = id < C::ROWS * C::WP ? (uint32_t) (rowp[r] - wbase) : 0u;
++        wdst[k] = (uint32_t) (r * C::WSZ + 8 * p) | (uint32_t) (8 * p) << 16;
++    }
++    uint32_t aoff[AS];
++#pragma unroll
++    for (int k = 0; k < AS; ++k) {
++        const int id = tid + C::NT * k, t = id / C::AP, p = id - t * C::AP;
++        aoff[k] = id < C::TT * C::AP && t < n ? (uint32_t) (s_arow[t] * K + 8 * p) : ~0u;
++    }
++    // chunk q of a row starts at byte o = woff + q CB from wbase; pieces from o & ~7, only those holding chunk bytes
++    const auto load_w = [&](int q, int s) {
++        uint8_t* ws = smem + s * C::SLOT;
++#pragma unroll
++        for (int k = 0; k < WS; ++k) {
++            if (C::ROWS * C::WP % C::NT == 0 || tid + C::NT * k < C::ROWS * C::WP) {
++                const uint32_t o = woff[k] + (uint32_t) (q * C::CB), piece = wdst[k] >> 16;
++                if (piece < (o & 7u) + (uint32_t) C::CB) cp_async8(ws + (wdst[k] & 0xffffu), wbase + (o & ~7u) + piece, 0);
++            }
++        }
++    };
++    const auto load_a = [&](int q, int s) {
++        uint8_t* as = smem + s * C::SLOT + C::W_SLOT;
++#pragma unroll
++        for (int k = 0; k < AS; ++k) {
++            const int id = tid + C::NT * k;
++            if (aoff[k] != ~0u) cp_async16(as + (id / C::AP) * C::AST + 16 * (id % C::AP), X + aoff[k] + q * C::QC);
++        }
++    };
++    // the first NS - 1 chunks: the weights may have been issued before the caller's wait (one commit group with chunk 0's
++    // activations then)
++#pragma unroll
++    for (int q = 0; q < C::NS - 1; ++q) {
++        if (!pre_issued) load_w(q, q);
++        load_a(q, q);
++        cp_commit();
++    }
++#pragma unroll
++    for (int nb = 0; nb < NB; ++nb)
++#pragma unroll
++        for (int m = 0; m < 4; ++m) acc[nb][m][0] = acc[nb][m][1] = acc[nb][m][2] = acc[nb][m][3] = 0.0f;
++    const int oa = (int) (reinterpret_cast<uintptr_t>(rowp[ra]) & 7), ob = (int) (reinterpret_cast<uintptr_t>(rowp[rb]) & 7);
++#pragma unroll 1
++    for (int q = 0; q < C::KC; ++q) {
++        cp_wait<C::NS - 2>();
++        __syncthreads();   // chunk q is in, and every thread is done with the slot chunk q + NS - 1 takes
++        if (q + C::NS - 1 < C::KC) {
++            load_w(q + C::NS - 1, (q + C::NS - 1) % C::NS);
++            load_a(q + C::NS - 1, (q + C::NS - 1) % C::NS);
++        }
++        cp_commit();
++        const uint8_t* W = smem + (q % C::NS) * C::SLOT;
++        const uint8_t* A = W + C::W_SLOT;
++        // the chunk's first byte in a staged row: the row's start plus q chunks of CB bytes, mod 8
++        const uint8_t* Ra = W + ra * C::WSZ + ((oa + q * C::CB) & 7);
++        const uint8_t* Rb = W + rb * C::WSZ + ((ob + q * C::CB) & 7);
++#pragma unroll
++        for (int h = 0; h < C::H; ++h) {
++            uint32_t pa[8], pb[8];
++            decode_row_iq<TY>(Ra, h, c, T, pa);
++            decode_row_iq<TY>(Rb, h, c, T, pb);
++            uint4 b[NB][2];
++#pragma unroll
++            for (int nb = 0; nb < NB; ++nb) {
++                const uint8_t* ar = A + (nb * 8 + g) * C::AST + 128 * h + 32 * c;
++                b[nb][0] = *reinterpret_cast<const uint4*>(ar);
++                b[nb][1] = *reinterpret_cast<const uint4*>(ar + 16);
++            }
++#pragma unroll
++            for (int m = 0; m < 4; ++m) {
++                const uint32_t a[4] = {pa[2 * m], pb[2 * m], pa[2 * m + 1], pb[2 * m + 1]};
++#pragma unroll
++                for (int nb = 0; nb < NB; ++nb) {
++                    const uint4& bb = b[nb][m >> 1];
++                    if (m & 1) mma16816<false>(acc[nb][m], a, bb.z, bb.w);
++                    else mma16816<false>(acc[nb][m], a, bb.x, bb.y);
++                }
++            }
++        }
++    }
++    cp_wait<0>();
++}
++/// gate_up_kernel for the IQ formats: work item blockIdx.x = tile * (2 n_ff / ROWS) + row block; writes h [entry][n_ff] as
++/// f16 in the down's activation layout. X: the rows of the entries' tokens [row][n_embd] (f16, xh_pos).
++template<int TY, int K, class C>
++__global__ void __launch_bounds__(C::NT, 2) gate_up_kernel_iq(Plan P, NativeExpertLayout L, const uint16_t* __restrict__ X,
++                                                              uint16_t* __restrict__ H) {
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
++    extern __shared__ __align__(128) uint8_t smem[];
++    __shared__ int s_t[3];
++    __shared__ int s_arow[C::TT];
++    __shared__ const uint8_t* s_rowp[C::ROWS];
++    __shared__ IqSmem<TY> s_tab;
++    const int nblk = 2 * (int) L.n_ff / C::ROWS;
++    const int tile = (int) blockIdx.x / nblk, rblk = (int) blockIdx.x - tile * nblk;
++    iq_load_tables<TY>(s_tab, threadIdx.x, C::NT);   // constant data: before the wait
++    pdl_wait();   // the plan
++    pdl_launch_dependents();
++    if (threadIdx.x < 32) find_tile<C::TT>(P, tile, s_t);
++    __syncthreads();
++    const int gi = s_t[0];
++    if (gi < 0) return;
++    const int e0 = s_t[1], n = s_t[2], i0 = rblk * C::ROWS / 2;
++    const uint8_t* blob = reinterpret_cast<const uint8_t*>(P.ptr[gi]);
++    for (int r = threadIdx.x; r < C::ROWS; r += C::NT) {
++        const bool up = r >= C::ROWS / 2;
++        s_rowp[r] = up ? blob + L.up_off + (size_t) (i0 + r - C::ROWS / 2) * L.up_row : blob + (size_t) (i0 + r) * L.gu_row;
++    }
++    if (threadIdx.x < C::TT) s_arow[threadIdx.x] = (int) threadIdx.x < n ? P.tok[e0 + threadIdx.x] : 0;
++    __syncthreads();
++    const iqtile::IqTables T = iq_tables<TY>(s_tab);
++    const int lane = threadIdx.x & 31, w = threadIdx.x >> 5, g = lane >> 2, c = lane & 3;
++    const int i = i0 + 8 * w + g, pos = xh_pos(i);
++    const auto run = [&](auto nbc) {
++        constexpr int NB = decltype(nbc)::value;
++        float acc[NB][4][4];
++        item_loop_iq<TY, K, true, C, NB>(smem, s_rowp, n, s_arow, X, acc, T, false);
++#pragma unroll
++        for (int nb = 0; nb < NB; ++nb)
++#pragma unroll
++            for (int p = 0; p < 2; ++p) {
++                const int t = nb * 8 + 2 * c + p;
++                if (t >= n) continue;
++                const float hv = swiglu(L, chains(acc[nb], p), chains(acc[nb], 2 + p));
++                H[(size_t) (e0 + t) * L.n_ff + pos] = __half_as_ushort(__float2half_rn(hv));
++            }
++    };
++    // the n8 blocks as a template constant (a runtime bound leaves predicated MMAs in the pipe)
++    switch ((n + 7) >> 3) {
++        case 1: run(std::integral_constant<int, 1>{}); break;
++        case 2: if constexpr (C::TT >= 16) run(std::integral_constant<int, 2>{}); break;
++        case 3: if constexpr (C::TT >= 24) run(std::integral_constant<int, 3>{}); break;
++        default: if constexpr (C::TT >= 32) run(std::integral_constant<int, 4>{}); break;
++    }
++#else
++    (void) P; (void) L; (void) X; (void) H;
++    __trap();
++#endif
++}
++/// down_kernel for the IQ formats (see down_kernel for F, the finish): work item blockIdx.x = tile * (n_embd / ROWS) + row
++/// block writes rows dst[e] [n_embd] (fp32) of its entries; with `fin`, then counts them on its segments' tickets and runs
++/// the finishes it completes. A programmatic dependent of gate/up: the plan, the tables and the first weights before its wait.
++template<int TY, int K, class C, class F>
++__global__ void __launch_bounds__(C::NT, 2) down_kernel_iq(Plan P, NativeExpertLayout L, const uint16_t* __restrict__ H,
++                                                           float* __restrict__ out, F f, bool fin) {
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
++    extern __shared__ __align__(128) uint8_t smem[];
++    __shared__ int s_t[3];
++    __shared__ int s_arow[C::TT];
++    __shared__ const uint8_t* s_rowp[C::ROWS];
++    __shared__ int s_fin[2 * C::TT];   // an item's runs x its tickets
++    __shared__ int s_nfin;
++    __shared__ IqSmem<TY> s_tab;
++    const int ncb = (int) L.n_embd / kTicketCh;
++    const int tid = threadIdx.x;
++    const int nblk = (int) L.n_embd / C::ROWS;
++    const int tile = (int) blockIdx.x / nblk, rblk = (int) blockIdx.x - tile * nblk;
++    iq_load_tables<TY>(s_tab, tid, C::NT);
++    if (tid < 32) find_tile<C::TT>(P, tile, s_t);   // the plan came before gate/up
++    __syncthreads();
++    const int gi = s_t[0];
++    if (gi < 0) return;
++    const int e0 = s_t[1], n = s_t[2], n0 = rblk * C::ROWS;
++    const uint8_t* blob = reinterpret_cast<const uint8_t*>(P.ptr[gi]);
++    for (int r = tid; r < C::ROWS; r += C::NT) s_rowp[r] = blob + L.down_off + (size_t) (n0 + r) * L.d_row;
++    if (tid < C::TT) s_arow[tid] = e0 + tid;
++    __syncthreads();
++    // the first chunks' weights before the wait (constant data): the pieces of chunk q that hold its bytes
++    for (int q = 0; q < C::NS - 1; ++q) {
++        uint8_t* ws = smem + q * C::SLOT;
++        for (int id = tid; id < C::ROWS * C::WP; id += C::NT) {
++            const int r = id / C::WP, p = id - r * C::WP;
++            const uint8_t* a = s_rowp[r] + q * C::CB;
++            const uint32_t off = (uint32_t) (reinterpret_cast<uintptr_t>(a) & 7);
++            if (8 * p < (int) off + C::CB)
++                cp_async8(ws + r * C::WSZ + 8 * p, reinterpret_cast<const uint8_t*>(reinterpret_cast<uintptr_t>(a) & ~(uintptr_t) 7) + 8 * p, 0);
++        }
++    }
++    pdl_wait();   // gate/up's h
++    pdl_launch_dependents();
++    const iqtile::IqTables T = iq_tables<TY>(s_tab);
++    const int lane = tid & 31, w = tid >> 5, g = lane >> 2, c = lane & 3;
++    const int ch = n0 + 16 * w + 2 * g;
++    const auto run = [&](auto nbc) {
++        constexpr int NB = decltype(nbc)::value;
++        float acc[NB][4][4];
++        item_loop_iq<TY, K, false, C, NB>(smem, s_rowp, n, s_arow, H, acc, T, true);
++#pragma unroll
++        for (int nb = 0; nb < NB; ++nb)
++#pragma unroll
++            for (int p = 0; p < 2; ++p) {
++                const int t = nb * 8 + 2 * c + p;
++                if (t >= n) continue;
++                const float2 v = make_float2(chains(acc[nb], p), chains(acc[nb], 2 + p));
++                *reinterpret_cast<float2*>(out + (size_t) P.dst[e0 + t] * L.n_embd + ch) = v;
++            }
++    };
++    switch ((n + 7) >> 3) {
++        case 1: run(std::integral_constant<int, 1>{}); break;
++        case 2: if constexpr (C::TT >= 16) run(std::integral_constant<int, 2>{}); break;
++        case 3: if constexpr (C::TT >= 24) run(std::integral_constant<int, 3>{}); break;
++        default: if constexpr (C::TT >= 32) run(std::integral_constant<int, 4>{}); break;
++    }
++    if (!fin) return;
++    // the tickets, a lane an entry of warp 0 (TT <= 32): the item's entries are in row order, so its segments come as
++    // runs; each run's first lane counts it (as down_kernel)
++    static_assert(C::TT <= 32, "an item's entries fit a warp");
++    __threadfence();
++    __syncthreads();
++    if (tid < 32) {
++        const int lane = tid;
++        const int sg = lane < n ? f.seg(P.tok[e0 + lane]) : -1;
++        const int before = __shfl_up_sync(0xffffffffu, sg, 1);
++        const bool head = lane < n && (lane == 0 || before != sg);
++        const unsigned heads = __ballot_sync(0xffffffffu, head);
++        if (lane == 0) s_nfin = 0;
++        __syncwarp();
++        if (head) {
++            const unsigned later = heads & ~((2u << lane) - 1u);
++            const int m = (later ? __ffs((int) later) - 1 : n) - lane;
++            const int tgt = f.target(sg);
++            for (int cb = n0 / kTicketCh; cb < (n0 + C::ROWS) / kTicketCh; ++cb) {
++                const int old = atomicAdd(&f.tickets[sg * ncb + cb], m);
++                if (old + m == tgt) {
++                    f.tickets[sg * ncb + cb] = 0;
++                    s_fin[atomicAdd(&s_nfin, 1)] = sg << 8 | cb;
++                }
++            }
++        }
++        __syncwarp();
++        if (lane == 0 && s_nfin) __threadfence();
++    }
++    __syncthreads();
++    const int nf = s_nfin;
++    if (nf) run_finishes(f, s_fin, nf, tid, C::NT);
++#else
++    (void) P; (void) L; (void) H; (void) out; (void) f; (void) fin;
++    __trap();
++#endif
++}
++}  // namespace basalt::kernels::xt
+diff --git a/src/models/inkling2/kernels/experts.cu b/src/models/inkling2/kernels/experts.cu
+index ad1fa62..e6f0b77 100644
+--- a/src/models/inkling2/kernels/experts.cu
++++ b/src/models/inkling2/kernels/experts.cu
+@@ -6,6 +6,8 @@
+ #include "basalt/kernels/pdl.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include "kernels/cuda/expert_tile.cuh"
++#include "models/inkling2/kernels/experts_finish.cuh"
++#include "models/inkling2/kernels/experts_iq.hpp"
+ 
+ #include <cuda_runtime.h>
+ 
+@@ -25,55 +27,6 @@ void check(const char* what) {
+     if (e != cudaSuccess) throw std::runtime_error(std::string("inkling2 ") + what + ": " + cudaGetErrorString(e));
+ }
+ 
+-struct Finish {
+-    MoeFinish a;
+-    int rows = 0;
+-    int* tickets = nullptr;
+-
+-    __device__ void span(int s, int& r0, int& r1) const {
+-        const bk::WindowSegs& at = seg_table(a.seg);
+-        r0 = at.n > 0 ? at.row0[s] : 0;
+-        r1 = at.n > 0 ? at.row0[s + 1] : rows;
+-    }
+-    __device__ int seg(int r) const { return bk::seg_of(seg_table(a.seg), r); }
+-    __device__ int target(int s) const {
+-        int r0, r1;
+-        span(s, r0, r1);
+-        return (r1 - r0) * a.k;
+-    }
+-    // rows r0 .. r1 - 1 of segment s, channels c0 .. c0 + kTicketCh - 1, each row's slots as one fma chain in slot
+-    // order: the rows' pairs were written by other blocks of the call (or before it), so they are read through L2
+-    __device__ void finish(int s, int c0, int tid, int nt) const {
+-        int r0, r1;
+-        span(s, r0, r1);
+-        const bk::WindowSegs& at = seg_table(a.seg);
+-        float* const ring = at.n > 0 ? a.seg.c[s].m_ring : a.ring;
+-        for (int idx = tid; idx < (r1 - r0) * xt::kTicketCh; idx += nt) {
+-            const int r = r0 + idx / xt::kTicketCh, c = c0 + idx % xt::kTicketCh;
+-            float acc = 0.f, x0 = 0.f;
+-#pragma unroll
+-            for (int j = 0; j < kConv; ++j) {
+-                const float tap = a.taps[c * kConv + (kConv - 1 - j)];
+-                float x;
+-                if (r - j >= r0) {
+-                    x = 0.f;
+-                    for (int q = 0; q < a.k; ++q)
+-                        x = fmaf(a.w[(r - j) * a.k + q], __ldcg(a.rows + ((size_t) (r - j) * a.k + q) * kWidth + c), x);
+-                } else {
+-                    const int p = a.pos[r] - j;
+-                    x = p < 0 ? 0.f : ring[(size_t) (p % kConvRing) * kWidth + c];
+-                }
+-                if (j == 0) x0 = x;
+-                acc = fmaf(tap, x, acc);
+-            }
+-            const size_t i = (size_t) r * kWidth + c;
+-            const float y = __fmul_rn(acc + x0, rsqrtf((float) kConv + 1.f)) + a.resid[i];
+-            a.out[i] = y;
+-            if (a.tap) a.tap[i] = y;
+-            ring[(size_t) (a.pos[r] % kConvRing) * kWidth + c] = x0;   // a window's slots: none its rows read before it
+-        }
+-    }
+-};
+ 
+ // The same finish, a thread a channel through every row of segment s: each row's experts' sum is formed once and kept
+ // for the rows after it in the window (finish forms it again for each tap); the same operations in the same order.
+@@ -182,7 +135,7 @@ void down_one(const ExpertCall& e, const Finish& f, bool fin, cudaStream_t s) {
+ 
+ void check_call(const ExpertCall& e, const char* what) {
+     const bk::NativeExpertLayout& L = e.L;
+-    const bool fmt = (L.gu_type == xt::kNvfp4 || L.gu_type == xt::kMxfp8) && L.d_type == L.gu_type && L.up_type == L.gu_type;
++    const bool fmt = expert_decode_supported(L.gu_type, L.d_type, L.up_type);   // NVFP4 / MXFP8, or an IQ / Q2_0 pair (experts_iq_*.cu)
+     if (!fmt || L.n_embd != kWidth || L.n_ff != kFf || e.n_expert > xt::kMaxGroups || e.pairs <= 0 || e.pairs > kMaxPairs)
+         throw std::runtime_error(std::string("inkling2 ") + what + ": the experts' formats or shape");
+ }
+@@ -195,6 +148,10 @@ size_t expert_tickets() { return (size_t) bk::kWindowSegsMax * (kWidth / xt::kTi
+ 
+ void experts_gate_up(const ExpertCall& e, void* stream) {
+     check_call(e, "experts_gate_up");
++    if (e.L.gu_type != xt::kNvfp4 && e.L.gu_type != xt::kMxfp8) {
++        iq_gate_up(e, stream);
++        return;
++    }
+     cudaStream_t s = (cudaStream_t) stream;
+     const bool mx = e.L.gu_type == xt::kMxfp8;
+     if (e.pairs < kSmallPairs) {
+@@ -235,6 +192,10 @@ namespace {
+ void down_any(const ExpertCall& e, const MoeFinish& mf, int rows, bool fin, void* stream) {
+     check_call(e, "experts_down");
+     if (rows <= 0 || rows > kBatchRows || mf.k * rows != e.pairs) throw std::runtime_error("inkling2 experts_down: rows");
++    if (e.L.gu_type != xt::kNvfp4 && e.L.gu_type != xt::kMxfp8) {
++        iq_down(e, mf, rows, fin, stream);
++        return;
++    }
+     cudaStream_t s = (cudaStream_t) stream;
+     const Finish f = finish_of(e, mf, rows);
+     const bool mx = e.L.gu_type == xt::kMxfp8;
+diff --git a/src/models/inkling2/kernels/experts_finish.cuh b/src/models/inkling2/kernels/experts_finish.cuh
+new file mode 100644
+index 0000000..234af27
+--- /dev/null
++++ b/src/models/inkling2/kernels/experts_finish.cuh
+@@ -0,0 +1,63 @@
++#pragma once
++// src/models/inkling2/kernels/experts_finish.cuh - the experts' finish run by the down kernels' blocks (experts.cu, and
++// experts_iq_down.cu for the IQ/Q2_0 experts): each segment's experts' sum, its convolution over the rows before it in the
++// window (the ring before the window) and the residual, the same arithmetic whichever block runs it. Moved out of
++// experts.cu unchanged so the two translation units share it.
++#include "basalt/kernels/pdl.hpp"
++#include "basalt/models/inkling2/kernels.hpp"
++#include "kernels/cuda/expert_tile.cuh"
++namespace basalt::models::inkling2 {
++namespace {
++namespace bk = basalt::kernels;
++namespace xt = basalt::kernels::xt;
++struct Finish {
++    MoeFinish a;
++    int rows = 0;
++    int* tickets = nullptr;
++
++    __device__ void span(int s, int& r0, int& r1) const {
++        const bk::WindowSegs& at = seg_table(a.seg);
++        r0 = at.n > 0 ? at.row0[s] : 0;
++        r1 = at.n > 0 ? at.row0[s + 1] : rows;
++    }
++    __device__ int seg(int r) const { return bk::seg_of(seg_table(a.seg), r); }
++    __device__ int target(int s) const {
++        int r0, r1;
++        span(s, r0, r1);
++        return (r1 - r0) * a.k;
++    }
++    // rows r0 .. r1 - 1 of segment s, channels c0 .. c0 + kTicketCh - 1, each row's slots as one fma chain in slot
++    // order: the rows' pairs were written by other blocks of the call (or before it), so they are read through L2
++    __device__ void finish(int s, int c0, int tid, int nt) const {
++        int r0, r1;
++        span(s, r0, r1);
++        const bk::WindowSegs& at = seg_table(a.seg);
++        float* const ring = at.n > 0 ? a.seg.c[s].m_ring : a.ring;
++        for (int idx = tid; idx < (r1 - r0) * xt::kTicketCh; idx += nt) {
++            const int r = r0 + idx / xt::kTicketCh, c = c0 + idx % xt::kTicketCh;
++            float acc = 0.f, x0 = 0.f;
++#pragma unroll
++            for (int j = 0; j < kConv; ++j) {
++                const float tap = a.taps[c * kConv + (kConv - 1 - j)];
++                float x;
++                if (r - j >= r0) {
++                    x = 0.f;
++                    for (int q = 0; q < a.k; ++q)
++                        x = fmaf(a.w[(r - j) * a.k + q], __ldcg(a.rows + ((size_t) (r - j) * a.k + q) * kWidth + c), x);
++                } else {
++                    const int p = a.pos[r] - j;
++                    x = p < 0 ? 0.f : ring[(size_t) (p % kConvRing) * kWidth + c];
++                }
++                if (j == 0) x0 = x;
++                acc = fmaf(tap, x, acc);
++            }
++            const size_t i = (size_t) r * kWidth + c;
++            const float y = __fmul_rn(acc + x0, rsqrtf((float) kConv + 1.f)) + a.resid[i];
++            a.out[i] = y;
++            if (a.tap) a.tap[i] = y;
++            ring[(size_t) (a.pos[r] % kConvRing) * kWidth + c] = x0;   // a window's slots: none its rows read before it
++        }
++    }
++};
++}  // namespace
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/experts_iq.hpp b/src/models/inkling2/kernels/experts_iq.hpp
+new file mode 100644
+index 0000000..8b52fc2
+--- /dev/null
++++ b/src/models/inkling2/kernels/experts_iq.hpp
+@@ -0,0 +1,22 @@
++#pragma once
++// src/models/inkling2/kernels/experts_iq.hpp - the tile kernels' entry points for the GSQ-RCO expert formats (gate/up
++// IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S; down IQ4_NL, Q2_0), built in their own translation units
++// (experts_iq_gu_a.cu, experts_iq_gu_b.cu, experts_iq_down.cu; kernels/cuda/expert_tile_iq.cuh). experts.cu's
++// experts_gate_up and experts_down call them for every pair that is not NVFP4 / MXFP8. The callers check the call
++// (experts.cu check_call); the functions throw on a type or row size they do not carry.
++#include "basalt/models/inkling2/kernels.hpp"
++#include <cuda_runtime.h>
++#include <stdexcept>
++#include <string>
++namespace basalt::models::inkling2 {
++/// Gate/up with the SwiGLU: writes e.h as f16 [pair][n_ff]. Types 16, 17, 18, 19, 21, 22.
++void iq_gate_up(const ExpertCall& e, void* stream);
++/// Types 16, 17, 18 (experts_iq_gu_b.cu); iq_gate_up dispatches to it.
++void iq_gate_up_b(const ExpertCall& e, void* stream);
++/// The down (types 20, 42) with, when `fin`, the finish in its blocks (experts.cu's experts_down below 128 pairs).
++void iq_down(const ExpertCall& e, const MoeFinish& f, int rows, bool fin, void* stream);
++inline void iq_check(const char* what) {
++    const cudaError_t err = cudaGetLastError();
++    if (err != cudaSuccess) throw std::runtime_error(std::string("inkling2 ") + what + ": " + cudaGetErrorString(err));
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/experts_iq_down.cu b/src/models/inkling2/kernels/experts_iq_down.cu
+new file mode 100644
+index 0000000..3f303c5
+--- /dev/null
++++ b/src/models/inkling2/kernels/experts_iq_down.cu
+@@ -0,0 +1,55 @@
++// src/models/inkling2/kernels/experts_iq_down.cu - iq_down for down IQ4_NL (20) and Q2_0 (42), with the finish in its blocks
++// (experts_finish.cuh, the NVFP4 / MXFP8 path's struct). Tile shapes as experts_iq_gu_a.cu: 8 entries x 64 rows x 3 stages
++// below 128 pairs, 16 x 128 x 2 above.
++#include "kernels/cuda/expert_tile_iq.cuh"
++#include "models/inkling2/kernels/experts_finish.cuh"
++#include "models/inkling2/kernels/experts_iq.hpp"
++namespace basalt::models::inkling2 {
++namespace {
++constexpr int kFf = 1152, kSmallPairs = 128;
++template<int TY, int K> using Small = xt::CfgIq<TY, K, 8, 64, 3>;
++template<int TY, int K> using Mid = xt::CfgIq<TY, K, 16, 128, 2>;
++template<int TY, class C>
++void down_one(const ExpertCall& e, const Finish& f, bool fin, cudaStream_t s) {
++    using Fmt = basalt::iqtile::IqFmt<TY>;
++    if (e.L.d_row != Fmt::row_bytes(kFf))
++        throw std::runtime_error("inkling2 experts_down: row bytes of type " + std::to_string(TY));
++    auto* kern = xt::down_kernel_iq<TY, kFf, C, Finish>;
++    static thread_local int set_dev = -1;
++    int dev = 0;
++    cudaGetDevice(&dev);
++    if (set_dev != dev) {
++        cudaFuncSetAttribute(kern, cudaFuncAttributeMaxDynamicSharedMemorySize, C::SMEM);
++        set_dev = dev;
++    }
++    xt::Plan p;
++    p.ptr = e.ptr;
++    p.start = e.start;
++    p.n_groups = e.n_groups;
++    p.dst = e.dst;
++    p.tok = e.tok;
++    const int tiles = xt::max_tiles(e.pairs, e.n_expert, C::TT);
++    const dim3 grid((unsigned) (tiles * (kWidth / C::ROWS)));
++    bk::launch_pdl(kern, grid, dim3(C::NT), (size_t) C::SMEM, s, p, e.L, static_cast<const uint16_t*>(e.h),
++                   const_cast<float*>(f.a.rows), f, fin);
++}
++template<int TY>
++void by_pairs(const ExpertCall& e, const Finish& f, bool fin, cudaStream_t s) {
++    if (e.pairs < kSmallPairs) down_one<TY, Small<TY, kFf>>(e, f, fin, s);
++    else down_one<TY, Mid<TY, kFf>>(e, f, fin, s);
++}
++}  // namespace
++void iq_down(const ExpertCall& e, const MoeFinish& mf, int rows, bool fin, void* stream) {
++    Finish f;
++    f.a = mf;
++    f.rows = rows;
++    f.tickets = e.tickets;
++    cudaStream_t s = (cudaStream_t) stream;
++    switch (e.L.d_type) {
++        case 20: by_pairs<20>(e, f, fin, s); break;
++        case 42: by_pairs<42>(e, f, fin, s); break;
++        default: throw std::runtime_error("inkling2 experts_down: down type " + std::to_string(e.L.d_type));
++    }
++    iq_check("experts_down");
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/experts_iq_gu_a.cu b/src/models/inkling2/kernels/experts_iq_gu_a.cu
+new file mode 100644
+index 0000000..e24bc98
+--- /dev/null
++++ b/src/models/inkling2/kernels/experts_iq_gu_a.cu
+@@ -0,0 +1,55 @@
++// src/models/inkling2/kernels/experts_iq_gu_a.cu - iq_gate_up for gate/up IQ1_S (19), IQ3_S (21), IQ2_S (22); the other
++// three types are experts_iq_gu_b.cu (a second translation unit: the tile kernels are heavy to compile). Tile shapes by
++// the call's pairs: few pairs (a single conversation's window) take 8-entry tiles of 64 rows and three stages; 128 and
++// more take 16-entry tiles of 128 rows and two. No wide shape: the decode is ALU-heavier than NVFP4's, and a 32-entry tile
++// doubles the accumulators (a design estimate, not measured; tunable later). Every shape gives an entry the same bits.
++#include "kernels/cuda/expert_tile_iq.cuh"
++#include "models/inkling2/kernels/experts_iq.hpp"
++namespace basalt::models::inkling2 {
++namespace {
++namespace bk = basalt::kernels;
++namespace xt = basalt::kernels::xt;
++constexpr int kFf = 1152, kSmallPairs = 128;
++template<int TY, int K> using Small = xt::CfgIq<TY, K, 8, 64, 3>;
++template<int TY, int K> using Mid = xt::CfgIq<TY, K, 16, 128, 2>;
++template<int TY, class C>
++void gate_up_one(const ExpertCall& e, cudaStream_t s) {
++    using Fmt = basalt::iqtile::IqFmt<TY>;
++    if (e.L.gu_row != Fmt::row_bytes(kWidth) || e.L.up_row != Fmt::row_bytes(kWidth))
++        throw std::runtime_error("inkling2 experts_gate_up: row bytes of type " + std::to_string(TY));
++    auto* kern = xt::gate_up_kernel_iq<TY, kWidth, C>;
++    static thread_local int set_dev = -1;
++    int dev = 0;
++    cudaGetDevice(&dev);
++    if (set_dev != dev) {
++        cudaFuncSetAttribute(kern, cudaFuncAttributeMaxDynamicSharedMemorySize, C::SMEM);
++        set_dev = dev;
++    }
++    xt::Plan p;
++    p.ptr = e.ptr;
++    p.start = e.start;
++    p.n_groups = e.n_groups;
++    p.dst = e.dst;
++    p.tok = e.tok;
++    const int tiles = xt::max_tiles(e.pairs, e.n_expert, C::TT);
++    const dim3 grid((unsigned) (tiles * (2 * kFf / C::ROWS)));
++    bk::launch_pdl(kern, grid, dim3(C::NT), (size_t) C::SMEM, s, p, e.L, static_cast<const uint16_t*>(e.x),
++                   static_cast<uint16_t*>(e.h));
++}
++template<int TY>
++void by_pairs(const ExpertCall& e, cudaStream_t s) {
++    if (e.pairs < kSmallPairs) gate_up_one<TY, Small<TY, kWidth>>(e, s);
++    else gate_up_one<TY, Mid<TY, kWidth>>(e, s);
++}
++}  // namespace
++void iq_gate_up(const ExpertCall& e, void* stream) {
++    cudaStream_t s = (cudaStream_t) stream;
++    switch (e.L.gu_type) {
++        case 19: by_pairs<19>(e, s); break;
++        case 21: by_pairs<21>(e, s); break;
++        case 22: by_pairs<22>(e, s); break;
++        default: iq_gate_up_b(e, stream); return;
++    }
++    iq_check("experts_gate_up");
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/experts_iq_gu_b.cu b/src/models/inkling2/kernels/experts_iq_gu_b.cu
+new file mode 100644
+index 0000000..1f8bdc3
+--- /dev/null
++++ b/src/models/inkling2/kernels/experts_iq_gu_b.cu
+@@ -0,0 +1,55 @@
++// src/models/inkling2/kernels/experts_iq_gu_b.cu - iq_gate_up_b for gate/up IQ2_XXS (16), IQ2_XS (17), IQ3_XXS (18); the
++// other three types are experts_iq_gu_a.cu (a second translation unit: the tile kernels are heavy to compile). Tile shapes by
++// the call's pairs: few pairs (a single conversation's window) take 8-entry tiles of 64 rows and three stages; 128 and
++// more take 16-entry tiles of 128 rows and two. No wide shape: the decode is ALU-heavier than NVFP4's, and a 32-entry tile
++// doubles the accumulators (a design estimate, not measured; tunable later). Every shape gives an entry the same bits.
++#include "kernels/cuda/expert_tile_iq.cuh"
++#include "models/inkling2/kernels/experts_iq.hpp"
++namespace basalt::models::inkling2 {
++namespace {
++namespace bk = basalt::kernels;
++namespace xt = basalt::kernels::xt;
++constexpr int kFf = 1152, kSmallPairs = 128;
++template<int TY, int K> using Small = xt::CfgIq<TY, K, 8, 64, 3>;
++template<int TY, int K> using Mid = xt::CfgIq<TY, K, 16, 128, 2>;
++template<int TY, class C>
++void gate_up_one(const ExpertCall& e, cudaStream_t s) {
++    using Fmt = basalt::iqtile::IqFmt<TY>;
++    if (e.L.gu_row != Fmt::row_bytes(kWidth) || e.L.up_row != Fmt::row_bytes(kWidth))
++        throw std::runtime_error("inkling2 experts_gate_up: row bytes of type " + std::to_string(TY));
++    auto* kern = xt::gate_up_kernel_iq<TY, kWidth, C>;
++    static thread_local int set_dev = -1;
++    int dev = 0;
++    cudaGetDevice(&dev);
++    if (set_dev != dev) {
++        cudaFuncSetAttribute(kern, cudaFuncAttributeMaxDynamicSharedMemorySize, C::SMEM);
++        set_dev = dev;
++    }
++    xt::Plan p;
++    p.ptr = e.ptr;
++    p.start = e.start;
++    p.n_groups = e.n_groups;
++    p.dst = e.dst;
++    p.tok = e.tok;
++    const int tiles = xt::max_tiles(e.pairs, e.n_expert, C::TT);
++    const dim3 grid((unsigned) (tiles * (2 * kFf / C::ROWS)));
++    bk::launch_pdl(kern, grid, dim3(C::NT), (size_t) C::SMEM, s, p, e.L, static_cast<const uint16_t*>(e.x),
++                   static_cast<uint16_t*>(e.h));
++}
++template<int TY>
++void by_pairs(const ExpertCall& e, cudaStream_t s) {
++    if (e.pairs < kSmallPairs) gate_up_one<TY, Small<TY, kWidth>>(e, s);
++    else gate_up_one<TY, Mid<TY, kWidth>>(e, s);
++}
++}  // namespace
++void iq_gate_up_b(const ExpertCall& e, void* stream) {
++    cudaStream_t s = (cudaStream_t) stream;
++    switch (e.L.gu_type) {
++        case 16: by_pairs<16>(e, s); break;
++        case 17: by_pairs<17>(e, s); break;
++        case 18: by_pairs<18>(e, s); break;
++        default: throw std::runtime_error("inkling2 experts_gate_up: gate/up type " + std::to_string(e.L.gu_type));
++    }
++    iq_check("experts_gate_up");
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/kernels/experts_iq_parity.cpp b/src/models/inkling2/kernels/experts_iq_parity.cpp
+new file mode 100644
+index 0000000..2007cf9
+--- /dev/null
++++ b/src/models/inkling2/kernels/experts_iq_parity.cpp
+@@ -0,0 +1,419 @@
++// src/models/inkling2/kernels/experts_iq_parity.cpp - the tensor-core routed experts for Inkling 2's GSQ-RCO formats (gate/up
++// IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S over a down of IQ4_NL or Q2_0; kernels/cuda/expert_tile_iq.cuh) at the real
++// geometry (2304 x 1152, 128 experts, top 8, the softcapped SwiGLU), modeled on experts_parity.cpp:
++//   (a) the weight decode: every (row, 64-value group, thread, pair) of random blocks of all 8 formats as the tile decodes
++//       it (shared-memory codebooks, iq_tile_decode_parity.cu) against ggml's dequantize_row_* rounded to f16, bitwise;
++//   (b) every (gate/up, down) pair of the 6 x 2 formats (the pack's pairs first), rows 1..16 with k = 8 (8 .. 128 pairs: the
++//       small tile shape, and the middle one at 128) and 40 rows (320 pairs, the middle one) against a CPU reference: the f16
++//       weights, the activation rows as the kernels read them (f16), double sums, the down's input rounded to f16 as
++//       gate/up writes it; max abs and rel error reported, 3e-3 of the largest value allowed (experts_parity.cpp's bound);
++//   (c) bits: each row count's pair rows equal the same pairs of the 40-row call, bitwise (an entry's bits do not depend on
++//       the tile shape or the batch); the down's finish in its blocks (fin = true) equals the down alone + experts_finish;
++//   (d) against native_expert_grouped (q8_1 activations, the path decode replaces): reported only, never asserted bitwise
++//       (the activations differ by design: f16 here, 8-bit there).
++// Synthetic weights: random blocks with a scale that puts the weights near 0.02 rms. Built by the engine's test target,
++// NOT run by the iq-decode task (it needs a GPU); a run prints PASSED / FAILED.
++#include "basalt/core/device_copy.hpp"
++#include "basalt/ggml/ggml.h"
++#include "basalt/kernels/expert_rows.hpp"
++#include "basalt/kernels/iq_kernels.hpp"
++#include "basalt/kernels/native_mmvq.hpp"
++#include "basalt/models/inkling2/kernels.hpp"
++#include <cuda_fp16.h>
++#include <cuda_runtime.h>
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <random>
++#include <set>
++#include <string>
++#include <vector>
++namespace basalt::models::inkling2 {
++void iq_decode_dump(int type, const uint8_t* rows, size_t row_bytes, int nrows, int K, uint32_t* out, void* stream);
++}
++using namespace basalt::models::inkling2;
++namespace bk = basalt::kernels;
++namespace {
++constexpr int E = kWidth, FF = 1152, NE = 128, K = 8;
++constexpr int kBlobs = 4;     // distinct blobs behind the 128 experts' table entries (expert e reads blob e % kBlobs)
++constexpr int kRefRows = 40;  // rows of the widest call; every smaller call is a prefix of it
++std::mt19937 rng(43);
++int failures = 0;
++template <class T> T* dev(const std::vector<T>& h) {
++    T* p = nullptr;
++    cudaMalloc(&p, h.size() * sizeof(T) + 64);
++    basalt::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
++    return p;
++}
++template <class T> std::vector<T> host(const T* d, size_t n) {
++    std::vector<T> h(n);
++    basalt::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
++    return h;
++}
++template <class T> T* zeros(size_t n) {
++    T* p = nullptr;
++    cudaMalloc(&p, n * sizeof(T) + 64);
++    cudaMemset(p, 0, n * sizeof(T) + 64);
++    return p;
++}
++std::vector<float> randn(size_t n, float s, float mean = 0.f) {
++    std::normal_distribution<float> d(mean, s);
++    std::vector<float> v(n);
++    for (float& x : v) x = d(rng);
++    return v;
++}
++const char* type_name(int t) {
++    switch (t) {
++        case 16: return "IQ2_XXS"; case 17: return "IQ2_XS"; case 18: return "IQ3_XXS"; case 19: return "IQ1_S";
++        case 20: return "IQ4_NL"; case 21: return "IQ3_S"; case 22: return "IQ2_S"; default: return "Q2_0";
++    }
++}
++uint16_t half_bits(float v) { return __half_as_ushort(__float2half_rn(v)); }
++float half_val(uint16_t v) { return __half2float(__ushort_as_half(v)); }
++double sig(double x) { return 1.0 / (1.0 + std::exp(-x)); }
++// ---- random blocks ----------------------------------------------------------------------------------------------------
++// Every byte random, then the f16 scale d (the first two bytes of every block of the eight formats) drawn around `dscale`.
++// (Every format's value is linear in d, so one calibration scales a type's weights to the target.)
++void random_rows(int type, uint8_t* dst, int rows, int k, size_t row_bytes, float dscale) {
++    const size_t bb = ggml_type_size((ggml_type) type);
++    const int bv = (int) ggml_blck_size((ggml_type) type);
++    std::uniform_int_distribution<int> byte(0, 255);
++    std::uniform_real_distribution<float> jitter(0.5f, 1.5f);
++    for (int r = 0; r < rows; ++r) {
++        uint8_t* row = dst + (size_t) r * row_bytes;
++        for (size_t i = 0; i < row_bytes; ++i) row[i] = (uint8_t) byte(rng);
++        for (int b = 0; b < k / bv; ++b) {
++            const uint16_t d = half_bits(dscale * jitter(rng));
++            std::memcpy(row + (size_t) b * bb, &d, 2);
++        }
++    }
++}
++// d such that the dequantized weights are ~0.02 rms
++float calibrate(int type, int k) {
++    const size_t rb = (size_t) k / ggml_blck_size((ggml_type) type) * ggml_type_size((ggml_type) type);
++    std::vector<uint8_t> buf(rb * 32);
++    random_rows(type, buf.data(), 32, k, rb, 1.0f);
++    std::vector<float> w((size_t) 32 * k);
++    ggml_get_type_traits((ggml_type) type)->to_float(buf.data(), w.data(), (int64_t) w.size());
++    double ss = 0;
++    for (float v : w) ss += (double) v * v;
++    return (float) (0.02 / std::sqrt(ss / (double) w.size() / 1.0));
++}
++// ---- (a) the weight decode ---------------------------------------------------------------------------------------------
++void test_decode(int type, int k) {
++    const int rows = 64;
++    const size_t rb = (size_t) k / ggml_blck_size((ggml_type) type) * ggml_type_size((ggml_type) type);
++    std::vector<uint8_t> h(rb * rows);
++    random_rows(type, h.data(), rows, k, rb, 1.0f);
++    std::vector<float> ref((size_t) rows * k);
++    for (int r = 0; r < rows; ++r)
++        ggml_get_type_traits((ggml_type) type)->to_float(h.data() + (size_t) r * rb, ref.data() + (size_t) r * k, k);
++    uint8_t* d_rows = dev(h);
++    const int G = k / 64;
++    uint32_t* d_out = zeros<uint32_t>((size_t) rows * G * 32);
++    iq_decode_dump(type, d_rows, rb, rows, k, d_out, nullptr);
++    cudaDeviceSynchronize();
++    const std::vector<uint32_t> got = host(d_out, (size_t) rows * G * 32);
++    size_t bad = 0;
++    for (int r = 0; r < rows; ++r)
++        for (int g = 0; g < G; ++g)
++            for (int c = 0; c < 4; ++c)
++                for (int j = 0; j < 8; ++j) {
++                    const float* v = ref.data() + (size_t) r * k + 64 * g + 16 * c;
++                    const uint32_t want = (uint32_t) half_bits(v[j]) | (uint32_t) half_bits(v[j + 8]) << 16;
++                    bad += got[(((size_t) r * G + g) * 4 + c) * 8 + j] != want;
++                }
++    std::printf("decode %-8s K=%d: %zu pairs differ  %s\n", type_name(type), k, bad, bad ? "FAIL" : "bitwise");
++    failures += bad != 0;
++    cudaFree(d_rows);
++    cudaFree(d_out);
++}
++// ---- (b) the experts ---------------------------------------------------------------------------------------------------
++struct Experts {
++    int gu = 0, d = 0;
++    bk::NativeExpertLayout L;
++    std::vector<std::vector<float>> wg, wu, wd;   // [blob] the weights as the tile feeds the MMA: dequantized, rounded to f16
++    uint8_t* blobs = nullptr;
++    std::vector<unsigned long long> table;        // [NE]
++    unsigned long long* dtable = nullptr;
++};
++Experts make_experts(int gu, int d) {
++    Experts X;
++    X.gu = gu;
++    X.d = d;
++    X.L = bk::native_expert_layout(gu, d, E, FF);
++    X.L.gate_softcap = 4.f;
++    X.L.up_softcap = 25.f;
++    const bk::NativeExpertLayout& L = X.L;
++    const size_t stride = (L.bytes + 255) / 256 * 256;
++    std::vector<uint8_t> h((size_t) kBlobs * stride + 256, 0);
++    const float s_gu = calibrate(gu, E), s_d = calibrate(d, FF);
++    X.wg.resize(kBlobs);
++    X.wu.resize(kBlobs);
++    X.wd.resize(kBlobs);
++    for (int b = 0; b < kBlobs; ++b) {
++        uint8_t* blob = h.data() + (size_t) b * stride;
++        random_rows(gu, blob, FF, E, L.gu_row, s_gu);
++        random_rows(gu, blob + L.up_off, FF, E, L.up_row, s_gu);
++        random_rows(d, blob + L.down_off, E, FF, L.d_row, s_d);
++        const auto deq = [&](std::vector<float>& w, int type, const uint8_t* src, int rows, int k, size_t rbytes) {
++            w.resize((size_t) rows * k);
++            for (int r = 0; r < rows; ++r) {
++                ggml_get_type_traits((ggml_type) type)->to_float(src + (size_t) r * rbytes, &w[(size_t) r * k], k);
++                for (int i = 0; i < k; ++i) w[(size_t) r * k + i] = half_val(half_bits(w[(size_t) r * k + i]));
++            }
++        };
++        deq(X.wg[b], gu, blob, FF, E, L.gu_row);
++        deq(X.wu[b], gu, blob + L.up_off, FF, E, L.up_row);
++        deq(X.wd[b], d, blob + L.down_off, E, FF, L.d_row);
++    }
++    X.blobs = dev(h);
++    X.table.resize(NE);
++    for (int e = 0; e < NE; ++e) X.table[(size_t) e] = (unsigned long long) (X.blobs + (size_t) (e % kBlobs) * stride);
++    X.dtable = dev(X.table);
++    return X;
++}
++// One call's inputs on the device and the scratch the calls write; `rows` rows of the shared 40-row inputs.
++struct Inputs {
++    std::vector<int32_t> ids;   // [kRefRows][K]
++    std::vector<float> w, x, resid, taps;
++    std::vector<uint16_t> xh;   // [kRefRows][E] f16 in xh_pos
++};
++Inputs make_inputs() {
++    Inputs in;
++    std::uniform_int_distribution<int> ex(0, NE - 1);
++    in.ids.resize((size_t) kRefRows * K);
++    for (int r = 0; r < kRefRows; ++r) {
++        std::set<int> used;
++        for (int s = 0; s < K; ++s) {
++            int e;
++            do e = ex(rng);
++            while (!used.insert(e).second);
++            in.ids[(size_t) r * K + s] = e;
++        }
++    }
++    in.w = randn((size_t) kRefRows * K, 0.3f, 1.f);
++    in.x = randn((size_t) kRefRows * E, 1.0f);
++    in.resid = randn((size_t) kRefRows * E, 1.0f);
++    in.taps = randn((size_t) E * kConv, 0.3f);
++    in.xh.resize((size_t) kRefRows * E);
++    for (int r = 0; r < kRefRows; ++r)
++        for (int i = 0; i < E; ++i) in.xh[(size_t) r * E + bk::xt::xh_pos(i)] = half_bits(in.x[(size_t) r * E + i]);
++    return in;
++}
++struct Call {
++    int rows = 0;
++    std::vector<float> ring0;
++    std::vector<int> pos;
++    int32_t *d_ids = nullptr, *start = nullptr, *ng = nullptr, *dst = nullptr, *tok = nullptr, *tickets = nullptr, *d_pos = nullptr;
++    unsigned long long* ptr = nullptr;
++    float *d_w = nullptr, *d_resid = nullptr, *d_taps = nullptr, *part = nullptr, *out = nullptr, *ring = nullptr;
++    uint16_t* xh = nullptr;
++    void* h = nullptr;
++};
++Call make_call(const Inputs& in, int rows) {
++    Call c;
++    c.rows = rows;
++    c.pos.resize((size_t) rows);
++    for (int r = 0; r < rows; ++r) c.pos[(size_t) r] = 300 + r;
++    c.ring0 = std::vector<float>((size_t) kConvRing * E, 0.25f);
++    c.d_ids = dev(std::vector<int32_t>(in.ids.begin(), in.ids.begin() + (size_t) rows * K));
++    c.start = zeros<int32_t>((size_t) rows * K + 2);
++    c.ng = zeros<int32_t>(4);
++    c.dst = zeros<int32_t>((size_t) rows * K);
++    c.tok = zeros<int32_t>((size_t) rows * K);
++    c.ptr = zeros<unsigned long long>((size_t) rows * K);
++    c.tickets = zeros<int32_t>(expert_tickets());
++    c.d_pos = dev(c.pos);
++    c.d_w = dev(std::vector<float>(in.w.begin(), in.w.begin() + (size_t) rows * K));
++    c.d_resid = dev(std::vector<float>(in.resid.begin(), in.resid.begin() + (size_t) rows * E));
++    c.d_taps = dev(in.taps);
++    c.part = zeros<float>((size_t) rows * K * E);
++    c.out = zeros<float>((size_t) rows * E);
++    c.ring = dev(c.ring0);
++    c.xh = dev(std::vector<uint16_t>(in.xh.begin(), in.xh.begin() + (size_t) rows * E));
++    c.h = zeros<uint8_t>(expert_h_bytes(rows * K, FF));
++    return c;
++}
++void free_call(Call& c) {
++    for (void* p : {(void*) c.d_ids, (void*) c.start, (void*) c.ng, (void*) c.dst, (void*) c.tok, (void*) c.tickets,
++                    (void*) c.d_pos, (void*) c.ptr, (void*) c.d_w, (void*) c.d_resid, (void*) c.d_taps, (void*) c.part,
++                    (void*) c.out, (void*) c.ring, (void*) c.xh, c.h})
++        cudaFree(p);
++}
++ExpertCall expert_call(const Experts& X, const Call& c) {
++    ExpertCall e;
++    e.L = X.L;
++    e.ptr = c.ptr;
++    e.start = c.start;
++    e.n_groups = c.ng;
++    e.dst = c.dst;
++    e.tok = c.tok;
++    e.pairs = c.rows * K;
++    e.n_expert = NE;
++    e.x = c.xh;
++    e.h = c.h;
++    e.tickets = c.tickets;
++    return e;
++}
++MoeFinish finish_of(const Call& c) {
++    MoeFinish f;
++    f.rows = c.part;
++    f.w = c.d_w;
++    f.k = K;
++    f.pos = c.d_pos;
++    f.taps = c.d_taps;
++    f.ring = c.ring;
++    f.resid = c.d_resid;
++    f.out = c.out;
++    return f;
++}
++// The CPU reference of one pair (row, slot): the expert's output row [E] (the down's result, before the routing weight).
++std::vector<double> reference_pair(const Experts& X, const Inputs& in, int row, int slot) {
++    const int b = in.ids[(size_t) row * K + slot] % kBlobs;
++    std::vector<double> xv(E), h(FF), o(E);
++    for (int i = 0; i < E; ++i) xv[(size_t) i] = half_val(half_bits(in.x[(size_t) row * E + i]));
++    for (int f = 0; f < FF; ++f) {
++        double g = 0, u = 0;
++        const float* wg = &X.wg[(size_t) b][(size_t) f * E];
++        const float* wu = &X.wu[(size_t) b][(size_t) f * E];
++        for (int i = 0; i < E; ++i) {
++            g += (double) wg[i] * xv[(size_t) i];
++            u += (double) wu[i] * xv[(size_t) i];
++        }
++        const double hv = 4.0 * std::tanh(g / 4.0) * sig(g) * 25.0 * std::tanh(u / 25.0);
++        h[(size_t) f] = half_val(half_bits((float) hv));
++    }
++    for (int i = 0; i < E; ++i) {
++        double acc = 0;
++        const float* wd = &X.wd[(size_t) b][(size_t) i * FF];
++        for (int f = 0; f < FF; ++f) acc += (double) wd[f] * h[(size_t) f];
++        o[(size_t) i] = acc;
++    }
++    return o;
++}
++void run(const Experts& X, Call& c, bool fin_in_down, cudaStream_t st) {
++    moe_plan(c.d_ids, c.rows, K, NE, X.dtable, c.ptr, c.start, c.ng, c.dst, c.tok, st);
++    ExpertCall e = expert_call(X, c);
++    experts_gate_up(e, st);
++    if (fin_in_down) {
++        experts_down(e, finish_of(c), c.rows, st);
++    } else {
++        experts_down_rows(e, finish_of(c), c.rows, st);
++        experts_finish(e, finish_of(c), c.rows, st);
++    }
++}
++void test_pair(int gu, int d, cudaStream_t st) {
++    char name[96];
++    const Experts X = make_experts(gu, d);
++    const Inputs in = make_inputs();
++    // the reference of every pair of the 40 rows, once
++    std::vector<std::vector<double>> ref((size_t) kRefRows * K);
++    for (int r = 0; r < kRefRows; ++r)
++        for (int s = 0; s < K; ++s) ref[(size_t) r * K + s] = reference_pair(X, in, r, s);
++    std::vector<float> wide;   // the 40-row call's pair rows, the bits every smaller call must reproduce
++    std::vector<int> counts;
++    for (int r = 1; r <= 16; ++r) counts.push_back(r);
++    counts.push_back(kRefRows);
++    std::vector<std::vector<float>> parts(counts.size());
++    for (size_t ci = 0; ci < counts.size(); ++ci) {
++        const int R = counts[ci];
++        Call c = make_call(in, R);
++        run(X, c, true, st);
++        cudaStreamSynchronize(st);
++        parts[ci] = host(c.part, (size_t) R * K * E);
++        double max_abs = 0, max_ref = 0;
++        bool finite = true;
++        for (int p = 0; p < R * K; ++p)
++            for (int i = 0; i < E; ++i) {
++                const double got = parts[ci][(size_t) p * E + i], want = ref[(size_t) p][(size_t) i];
++                finite = finite && std::isfinite(got);
++                max_abs = std::max(max_abs, std::fabs(got - want));
++                max_ref = std::max(max_ref, std::fabs(want));
++            }
++        const double rel = max_abs / std::max(max_ref, 1e-30);
++        const bool ok = finite && rel <= 3e-3;
++        std::snprintf(name, sizeof name, "experts %s/%s: %2d rows vs CPU", type_name(gu), type_name(d), R);
++        std::printf("%-48s max abs %.3e  max rel %.3e  %s\n", name, max_abs, rel, ok ? "ok" : "FAIL");
++        failures += !ok;
++        free_call(c);
++    }
++    // (c) bits: each call's pair rows are the 40-row call's
++    const std::vector<float>& base = parts.back();
++    bool bits = true;
++    for (size_t ci = 0; ci + 1 < counts.size(); ++ci)
++        bits = bits && !std::memcmp(parts[ci].data(), base.data(), parts[ci].size() * sizeof(float));
++    std::snprintf(name, sizeof name, "experts %s/%s: rows 1..16 = the 40-row call", type_name(gu), type_name(d));
++    std::printf("%-48s %s\n", name, bits ? "bitwise" : "FAIL");
++    failures += !bits;
++    // the finish in the down's blocks (4 rows: 32 pairs) = the down alone, then experts_finish
++    {
++        Call a = make_call(in, 4), b = make_call(in, 4);
++        run(X, a, true, st);
++        run(X, b, false, st);
++        cudaStreamSynchronize(st);
++        const bool same = !std::memcmp(host(a.out, (size_t) 4 * E).data(), host(b.out, (size_t) 4 * E).data(), (size_t) 4 * E * 4) &&
++                          host(a.ring, (size_t) kConvRing * E) == host(b.ring, (size_t) kConvRing * E);
++        std::snprintf(name, sizeof name, "experts %s/%s: fin in the down = down + finish", type_name(gu), type_name(d));
++        std::printf("%-48s %s\n", name, same ? "bitwise" : "FAIL");
++        failures += !same;
++        free_call(a);
++        free_call(b);
++    }
++    // (d) the q8_1 path (native_expert_grouped): reported, not asserted
++    {
++        Call c = make_call(in, 4);
++        run(X, c, true, st);
++        cudaStreamSynchronize(st);
++        const std::vector<float> got = host(c.part, (size_t) 4 * K * E);
++        void* xq = zeros<uint8_t>(bk::native_q8_1_bytes(E, 4));
++        float* dx = dev(std::vector<float>(in.x.begin(), in.x.begin() + (size_t) 4 * E));
++        void* scr = zeros<uint8_t>(bk::native_expert_scratch_bytes(4 * K, FF));
++        float* rows_old = zeros<float>((size_t) 4 * K * E);
++        moe_plan(c.d_ids, 4, K, NE, X.dtable, c.ptr, c.start, c.ng, c.dst, c.tok, st);
++        bk::native_quantize_q8_1(dx, xq, E, 4, st);
++        bk::native_expert_grouped(X.L, c.ptr, c.start, c.ng, c.dst, c.tok, NE, 4 * K, xq, scr, rows_old, st);
++        cudaStreamSynchronize(st);
++        const std::vector<float> old = host(rows_old, (size_t) 4 * K * E);
++        double max_abs = 0, max_ref = 0;
++        for (size_t i = 0; i < got.size(); ++i) {
++            max_abs = std::max(max_abs, (double) std::fabs(got[i] - old[i]));
++            max_ref = std::max(max_ref, (double) std::fabs(old[i]));
++        }
++        std::printf("experts %s/%s: vs native_expert_grouped (q8_1), reported only: max abs %.3e rel %.3e\n", type_name(gu),
++                    type_name(d), max_abs, max_abs / std::max(max_ref, 1e-30));
++        cudaFree(xq);
++        cudaFree(dx);
++        cudaFree(scr);
++        cudaFree(rows_old);
++        free_call(c);
++    }
++    cudaFree(X.blobs);
++    cudaFree(X.dtable);
++}
++}  // namespace
++int main() {
++    int n_dev = 0;
++    if (cudaGetDeviceCount(&n_dev) != cudaSuccess || n_dev == 0) {
++        std::printf("no CUDA device: skipped\n");
++        return 77;
++    }
++    for (const int t : {16, 17, 18, 19, 21, 22}) test_decode(t, E);
++    for (const int t : {20, 42}) test_decode(t, FF);
++    cudaStream_t st;
++    cudaStreamCreate(&st);
++    // the pack's pairs first (layers 0..23 of the real table), then the rest of the 6 x 2
++    const int pack[][2] = {{19, 42}, {19, 20}, {16, 42}, {16, 20}, {22, 20}, {18, 20}, {21, 20}, {17, 20}};
++    for (const auto& p : pack) test_pair(p[0], p[1], st);
++    for (const int gu : {16, 17, 18, 19, 21, 22})
++        for (const int d : {20, 42}) {
++            bool done = false;
++            for (const auto& p : pack) done = done || (p[0] == gu && p[1] == d);
++            if (!done) test_pair(gu, d, st);
++        }
++    cudaStreamDestroy(st);
++    std::printf("%s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);
++    return failures ? 1 : 0;
++}
+diff --git a/src/models/inkling2/kernels/iq_tile_decode_parity.cu b/src/models/inkling2/kernels/iq_tile_decode_parity.cu
+new file mode 100644
+index 0000000..be7b6ce
+--- /dev/null
++++ b/src/models/inkling2/kernels/iq_tile_decode_parity.cu
+@@ -0,0 +1,44 @@
++// src/models/inkling2/kernels/iq_tile_decode_parity.cu - the decode dump of experts_iq_parity: every (row, 64-value group,
++// thread c) of the rows, decoded by the tile kernels' own path (the shared-memory copies of the codebooks, decode_row_iq),
++// written as the 8 packed pairs the tile feeds the MMA. The host compares them bitwise with ggml's dequantize_row_* rounded
++// to f16. Built, not run in this task (needs a GPU).
++#include "kernels/cuda/expert_tile_iq.cuh"
++#include <cuda_runtime.h>
++#include <cstdint>
++namespace basalt::kernels::xt {
++namespace {
++// one block a row; thread (g, c) of the row's K / 64 groups x 4 writes out[((row G + g) 4 + c) 8 + j]
++template<int TY>
++__global__ void dump_kernel(const uint8_t* rows, size_t row_bytes, int K, uint32_t* out) {
++    __shared__ IqSmem<TY> s_tab;
++    iq_load_tables<TY>(s_tab, threadIdx.x, blockDim.x);
++    __syncthreads();
++    const iqtile::IqTables T = iq_tables<TY>(s_tab);
++    const int G = K / 64, row = (int) blockIdx.x;
++    const uint8_t* base = rows + (size_t) row * row_bytes;
++    for (int id = threadIdx.x; id < G * 4; id += blockDim.x) {
++        const int g = id >> 2, c = id & 3;
++        uint32_t p[8];
++        if constexpr (iq_is_down(TY)) {   // g 64-value groups of unit_bytes each
++            iqtile::decode64<TY>(base + (size_t) g * iqtile::IqFmt<TY>::unit_bytes, 0, c, T, p);
++        } else {                           // 256-value superblocks, 4 groups each
++            iqtile::decode64<TY>(base + (size_t) (g >> 2) * iqtile::IqFmt<TY>::block_bytes, g & 3, c, T, p);
++        }
++        for (int j = 0; j < 8; ++j) out[((size_t) row * G + g) * 32 + c * 8 + j] = p[j];
++    }
++}
++}  // namespace
++}  // namespace basalt::kernels::xt
++namespace basalt::models::inkling2 {
++/// Decodes `nrows` rows of `K` values of ggml type `type` (row_bytes apart) into out[nrows][K / 64][4][8].
++void iq_decode_dump(int type, const uint8_t* rows, size_t row_bytes, int nrows, int K, uint32_t* out, void* stream) {
++    namespace xt = basalt::kernels::xt;
++    cudaStream_t s = (cudaStream_t) stream;
++    switch (type) {
++#define CASE(TY) case TY: xt::dump_kernel<TY><<<nrows, 128, 0, s>>>(rows, row_bytes, K, out); break;
++        CASE(16) CASE(17) CASE(18) CASE(19) CASE(20) CASE(21) CASE(22) CASE(42)
++#undef CASE
++        default: break;
++    }
++}
++}  // namespace basalt::models::inkling2
+diff --git a/src/models/inkling2/model.cpp b/src/models/inkling2/model.cpp
+index c2a0f36..18a18cb 100644
+--- a/src/models/inkling2/model.cpp
++++ b/src/models/inkling2/model.cpp
+@@ -410,6 +410,9 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+         if (!basalt::kernels::native_expert_supported(el.gu_type, el.d_type, g.n_embd, g.n_ff_exp))
+             return fail("layer " + std::to_string(l) + ": no grouped expert kernels for gate/up type " +
+                         std::to_string(el.gu_type) + ", down type " + std::to_string(el.d_type));
++        if (!expert_decode_supported(el.gu_type, el.d_type, el.gu_type))   // the decode kernels (experts_gate_up / experts_down)
++            return fail("layer " + std::to_string(l) + ": no decode kernels for gate/up type " + std::to_string(el.gu_type) +
++                        ", down type " + std::to_string(el.d_type));
+         w.gu_type = el.gu_type;
+         w.d_type = el.d_type;
+         w.blob_bytes = el.blob_bytes;
+diff --git a/tests/models/inkling2/iq_expert_cpu_e2e.cpp b/tests/models/inkling2/iq_expert_cpu_e2e.cpp
+new file mode 100644
+index 0000000..29110e1
+--- /dev/null
++++ b/tests/models/inkling2/iq_expert_cpu_e2e.cpp
+@@ -0,0 +1,341 @@
++// tests/models/inkling2/iq_expert_cpu_e2e.cpp - the IQ / Q2_0 expert tile kernels' dataflow, emulated on the CPU, end to end.
++//
++//     build/iq_expert_cpu_e2e
++//
++// The tile kernels (src/kernels/cuda/expert_tile_iq.cuh) cannot run here, but everything they compute from the weights is in
++// the shared header iq_tile_decode.hpp. For each (gate/up, down) pair of the GSQ-RCO pack and the other pairs of the 6 x 2
++// formats, at the model's geometry (2304 x 1152, gate softcap 4, up softcap 25), one expert on 16 rows is run the way the
++// tile does it:
++//   - the A operand of every weight row from decode64 over the row's 64-value groups, thread by thread, pair by pair;
++//   - the activations as f16; each output as four fp32 chains (chain m takes the m-th k16 product of every 64 values, a
++//     product's 16 terms summed in double then added to the chain in fp32: the tensor core's own order inside a k16 step is
++//     not emulated), added as (c0 + c1) + (c2 + c3); gate/up, the softcapped SwiGLU, h rounded to f16, the down.
++// Checks:
++//   (a) every decoded weight is bitwise fp16(ggml's dequantize_row_* value);
++//   (b) the outputs against a double-precision reference: ggml-dequantized weights (not rounded to f16), f16 activations, h
++//       rounded to f16; relative to the largest reference value of the row, bound kRefTol (the weights' f16 rounding is the
++//       main difference); and against the same reference with f16-rounded weights, bound kTightTol;
++//   (c) the outputs against cpu::native_fmt's experts (cpu_experts: q8_K / q8_0 activations, the engine's CPU path), bound
++//       kNativeTol: the activations are 8-bit there, so this only catches gross errors, not rounding;
++//   (d) expert_decode_supported over the 24 layers of the pack and over unsupported types (Q4_K, IQ1_M, a mixed up type, ...).
++// The bounds are stated limits, not measurements of the GPU kernels. BASALT_IQ_E2E_NO_NATIVE builds without (c) (no CPU
++// kernels library: for a machine without AVX2).
++#define GGML_COMMON_DECL_CPP
++#define GGML_COMMON_IMPL_CPP
++#include "basalt/ggml/ggml_common.h"
++#include "basalt/ggml/ggml.h"
++#include "basalt/models/inkling2/kernels.hpp"
++#include "../../../src/kernels/cuda/iq_tile_decode.hpp"
++#ifndef BASALT_IQ_E2E_NO_NATIVE
++#include "basalt/kernels/cpu/expert.hpp"
++#include "basalt/kernels/cpu/expert_layout.hpp"
++#include "basalt/kernels/cpu/native_expert.hpp"
++#include "basalt/kernels/cpu/pool.hpp"
++#endif
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <random>
++#include <string>
++#include <vector>
++using namespace basalt::iqtile;
++namespace {
++constexpr int E = 2304, F = 1152, kRows = 16;
++constexpr float kGateCap = 4.f, kUpCap = 25.f;
++constexpr double kRefTol = 4e-3, kTightTol = 1e-3, kNativeTol = 1e-1;
++int failures = 0;
++bool g_native = true;   // the CPU kernels exist on this machine
++std::mt19937_64 rng(0x10C3);
++const IqTables kTables = {iq2xxs_grid, iq2xs_grid, iq2s_grid, iq3xxs_grid, iq3s_grid, iq1s_grid, ksigns_iq2xs, kvalues_iq4nl};
++const char* type_name(int t) { return ggml_type_name((ggml_type) t); }
++bool is_down(int t) { return t == kIQ4NL || t == kQ2_0; }
++size_t row_bytes_of(int type, int k) {
++    switch (type) {
++        case kIQ2XXS: return IqFmt<kIQ2XXS>::row_bytes(k);
++        case kIQ2XS: return IqFmt<kIQ2XS>::row_bytes(k);
++        case kIQ3XXS: return IqFmt<kIQ3XXS>::row_bytes(k);
++        case kIQ1S: return IqFmt<kIQ1S>::row_bytes(k);
++        case kIQ3S: return IqFmt<kIQ3S>::row_bytes(k);
++        case kIQ2S: return IqFmt<kIQ2S>::row_bytes(k);
++        case kIQ4NL: return IqFmt<kIQ4NL>::row_bytes(k);
++        default: return IqFmt<kQ2_0>::row_bytes(k);
++    }
++}
++float half_f(uint32_t h) { return half_to_float(h & 0xffffu); }
++float round_f16(float v) { return half_f(to_half_bits(v)); }
++// random blocks, every byte random, the scale d (first two bytes of every block of the eight formats) near `dscale`
++void random_rows(int type, uint8_t* dst, int rows, int k, float dscale) {
++    const size_t rb = row_bytes_of(type, k), bb = ggml_type_size((ggml_type) type);
++    const int bv = (int) ggml_blck_size((ggml_type) type);
++    std::uniform_real_distribution<float> jitter(0.5f, 1.5f);
++    for (int r = 0; r < rows; ++r) {
++        uint8_t* row = dst + (size_t) r * rb;
++        for (size_t i = 0; i < rb; ++i) row[i] = (uint8_t) rng();
++        for (int b = 0; b < k / bv; ++b) {
++            const uint16_t d = (uint16_t) to_half_bits(dscale * jitter(rng));
++            std::memcpy(row + (size_t) b * bb, &d, 2);
++        }
++    }
++}
++float calibrate(int type, int k) {   // d with weights ~0.02 rms
++    std::vector<uint8_t> buf(row_bytes_of(type, k) * 32);
++    random_rows(type, buf.data(), 32, k, 1.0f);
++    std::vector<float> w((size_t) 32 * k);
++    ggml_get_type_traits((ggml_type) type)->to_float(buf.data(), w.data(), (int64_t) w.size());
++    double ss = 0;
++    for (float v : w) ss += (double) v * v;
++    return (float) (0.02 / std::sqrt(ss / (double) w.size()));
++}
++// the A operand of a row as the tile decodes it: the f16 bits of the row's K values, from decode64 thread by thread
++template <int TY>
++void decode_row_t(const uint8_t* row, int k, uint16_t* out) {
++    using Fm = IqFmt<TY>;
++    for (int g = 0; g < k / 64; ++g)
++        for (int c = 0; c < 4; ++c) {
++            uint32_t p[8];
++            if (is_down(TY)) decode64<TY>(row + (size_t) g * Fm::unit_bytes, 0, c, kTables, p);
++            else decode64<TY>(row + (size_t) (g >> 2) * Fm::block_bytes, g & 3, c, kTables, p);
++            for (int j = 0; j < 8; ++j) {
++                out[64 * g + 16 * c + j] = (uint16_t) (p[j] & 0xffffu);
++                out[64 * g + 16 * c + j + 8] = (uint16_t) (p[j] >> 16);
++            }
++        }
++}
++void decode_row(int type, const uint8_t* row, int k, uint16_t* out) {
++    switch (type) {
++        case kIQ2XXS: decode_row_t<kIQ2XXS>(row, k, out); break;
++        case kIQ2XS: decode_row_t<kIQ2XS>(row, k, out); break;
++        case kIQ3XXS: decode_row_t<kIQ3XXS>(row, k, out); break;
++        case kIQ1S: decode_row_t<kIQ1S>(row, k, out); break;
++        case kIQ3S: decode_row_t<kIQ3S>(row, k, out); break;
++        case kIQ2S: decode_row_t<kIQ2S>(row, k, out); break;
++        case kIQ4NL: decode_row_t<kIQ4NL>(row, k, out); break;
++        default: decode_row_t<kQ2_0>(row, k, out); break;
++    }
++}
++// A matrix of `rows` rows of K values in the three forms the checks need.
++struct Mat {
++    std::vector<float> exact;   // ggml's dequantized values
++    std::vector<float> wh;      // the tile's A operand (f16 values)
++    size_t mismatches = 0;      // wh not bitwise fp16(exact)
++};
++Mat decode_mat(int type, const uint8_t* blob, int rows, int k) {
++    Mat m;
++    const size_t rb = row_bytes_of(type, k);
++    m.exact.resize((size_t) rows * k);
++    m.wh.resize((size_t) rows * k);
++    std::vector<uint16_t> bits((size_t) k);
++    for (int r = 0; r < rows; ++r) {
++        ggml_get_type_traits((ggml_type) type)->to_float(blob + (size_t) r * rb, &m.exact[(size_t) r * k], k);
++        decode_row(type, blob + (size_t) r * rb, k, bits.data());
++        for (int i = 0; i < k; ++i) {
++            m.wh[(size_t) r * k + i] = half_f(bits[(size_t) i]);
++            m.mismatches += bits[(size_t) i] != (uint16_t) to_half_bits(m.exact[(size_t) r * k + i]);
++        }
++    }
++    return m;
++}
++// the tile's dot product: four fp32 chains, chain m the m-th k16 product of every 64 values (the 16 values of thread c's
++// pairs 2m and 2m+1: positions 16c + j and 16c + j + 8), added (c0 + c1) + (c2 + c3)
++float tile_dot(const float* w, const float* x, int k) {
++    float ch[4] = {0.f, 0.f, 0.f, 0.f};
++    for (int g = 0; g < k / 64; ++g)
++        for (int m = 0; m < 4; ++m) {
++            double s = 0;
++            for (int c = 0; c < 4; ++c)
++                for (int jj = 2 * m; jj < 2 * m + 2; ++jj)
++                    for (int half = 0; half < 2; ++half) {
++                        const int v = 64 * g + 16 * c + jj + 8 * half;
++                        s += (double) w[v] * (double) x[v];
++                    }
++            ch[m] = (float) ((double) ch[m] + s);
++        }
++    return (ch[0] + ch[1]) + (ch[2] + ch[3]);
++}
++double swiglu_ref(double g, double u) {
++    return kGateCap * std::tanh(g / kGateCap) * (1.0 / (1.0 + std::exp(-g))) * (kUpCap * std::tanh(u / kUpCap));
++}
++double dot_d(const float* w, const std::vector<double>& x, int k) {
++    double s = 0;
++    for (int i = 0; i < k; ++i) s += (double) w[i] * x[(size_t) i];
++    return s;
++}
++double rel_err(const std::vector<double>& ref, const std::vector<double>& got) {
++    double amax = 0, e = 0;
++    for (size_t i = 0; i < ref.size(); ++i) {
++        amax = std::max(amax, std::fabs(ref[i]));
++        e = std::max(e, std::fabs(ref[i] - got[i]));
++    }
++    return amax > 0 ? e / amax : e;
++}
++void test_pair(int gu, int dt
++#ifndef BASALT_IQ_E2E_NO_NATIVE
++               , basalt::kernels::cpu::ExpertPool& pool
++#endif
++) {
++    const size_t rb_gu = row_bytes_of(gu, E), rb_d = row_bytes_of(dt, F);
++    const size_t up_off = (size_t) F * rb_gu, down_off = 2 * up_off, bytes = down_off + (size_t) E * rb_d;
++    std::vector<uint8_t> blob(bytes);
++    const float s_gu = calibrate(gu, E), s_d = calibrate(dt, F);
++    random_rows(gu, blob.data(), F, E, s_gu);
++    random_rows(gu, blob.data() + up_off, F, E, s_gu);
++    random_rows(dt, blob.data() + down_off, E, F, s_d);
++    const Mat wg = decode_mat(gu, blob.data(), F, E), wu = decode_mat(gu, blob.data() + up_off, F, E),
++              wd = decode_mat(dt, blob.data() + down_off, E, F);
++    const size_t bad_w = wg.mismatches + wu.mismatches + wd.mismatches;
++    // 16 rows of activations (f16, as the kernels read them)
++    std::normal_distribution<float> nd(0.f, 1.f);
++    std::vector<std::vector<float>> x(kRows, std::vector<float>(E));
++    for (auto& row : x)
++        for (float& v : row) v = round_f16(nd(rng));
++    std::vector<std::vector<double>> tile(kRows), ref_exact(kRows), ref_f16w(kRows);
++    for (int t = 0; t < kRows; ++t) {
++        const std::vector<double> xd(x[(size_t) t].begin(), x[(size_t) t].end());
++        std::vector<float> h_tile(F), h_wh(F);
++        std::vector<double> h_ref(F), h_ref16(F);
++        for (int r = 0; r < F; ++r) {
++            const float g = tile_dot(&wg.wh[(size_t) r * E], x[(size_t) t].data(), E);
++            const float u = tile_dot(&wu.wh[(size_t) r * E], x[(size_t) t].data(), E);
++            h_tile[(size_t) r] = round_f16((float) swiglu_ref(g, u));
++            h_ref[(size_t) r] = round_f16((float) swiglu_ref(dot_d(&wg.exact[(size_t) r * E], xd, E), dot_d(&wu.exact[(size_t) r * E], xd, E)));
++            h_ref16[(size_t) r] = round_f16((float) swiglu_ref(dot_d(&wg.wh[(size_t) r * E], xd, E), dot_d(&wu.wh[(size_t) r * E], xd, E)));
++        }
++        const std::vector<double> hd(h_tile.begin(), h_tile.end());
++        tile[(size_t) t].resize(E);
++        ref_exact[(size_t) t].resize(E);
++        ref_f16w[(size_t) t].resize(E);
++        for (int i = 0; i < E; ++i) {
++            tile[(size_t) t][(size_t) i] = tile_dot(&wd.wh[(size_t) i * F], h_tile.data(), F);
++            ref_exact[(size_t) t][(size_t) i] = dot_d(&wd.exact[(size_t) i * F], h_ref, F);
++            ref_f16w[(size_t) t][(size_t) i] = dot_d(&wd.wh[(size_t) i * F], h_ref16, F);
++        }
++    }
++    double worst_ref = 0, worst_tight = 0;
++    for (int t = 0; t < kRows; ++t) {
++        worst_ref = std::max(worst_ref, rel_err(ref_exact[(size_t) t], tile[(size_t) t]));
++        worst_tight = std::max(worst_tight, rel_err(ref_f16w[(size_t) t], tile[(size_t) t]));
++    }
++    double worst_native = -1;
++#ifndef BASALT_IQ_E2E_NO_NATIVE
++    namespace cpu = basalt::kernels::cpu;
++    cpu::NativeFmt f;
++    std::string err;
++    if (!g_native) {
++    } else if (cpu::native_fmt(gu, dt, E, F, f, err)) {
++        f.gate_softcap = kGateCap;
++        f.up_softcap = kUpCap;
++        if (f.up_off != up_off || f.down_off != down_off || f.bytes != bytes) {
++            std::printf("  native_fmt layout differs from the rows' (%zu/%zu/%zu vs %zu/%zu/%zu)\n", f.up_off, f.down_off, f.bytes,
++                        up_off, down_off, bytes);
++            ++failures;
++        } else {
++            std::vector<std::vector<uint8_t>> act(kRows, std::vector<uint8_t>(cpu::kNativeActBytes));
++            for (int t = 0; t < kRows; ++t) cpu::native_quant_act(f, x[(size_t) t].data(), act[(size_t) t].data());
++            worst_native = 0;
++            for (int t0 = 0; t0 < kRows; t0 += 4) {
++                std::vector<std::vector<float>> out(4, std::vector<float>(E, -1.2345e30f));
++                cpu::ExpertJobMulti j{};
++                j.blob = blob.data();
++                j.nt = 4;
++                for (int i = 0; i < 4; ++i) {
++                    j.nact[i] = act[(size_t) (t0 + i)].data();
++                    j.out[i] = out[(size_t) i].data();
++                }
++                pool.run_split_multi_native(f, &j, 1);
++                for (int i = 0; i < 4; ++i) {
++                    const std::vector<double> got(out[(size_t) i].begin(), out[(size_t) i].end());
++                    worst_native = std::max(worst_native, rel_err(ref_exact[(size_t) (t0 + i)], got));
++                }
++            }
++        }
++    } else {
++        std::printf("  native_fmt: %s\n", err.c_str());
++        ++failures;
++    }
++#endif
++    const bool ok = bad_w == 0 && worst_ref <= kRefTol && worst_tight <= kTightTol && (worst_native < 0 || worst_native <= kNativeTol);
++    failures += !ok;
++    std::printf("gu %-8s down %-7s weights bitwise %s  vs double (f32 weights) rel %.2e (limit %.0e)  vs double (f16 weights) rel %.2e (limit %.0e)",
++                type_name(gu), type_name(dt), bad_w ? "NO" : "yes", worst_ref, kRefTol, worst_tight, kTightTol);
++    if (worst_native >= 0) std::printf("  vs cpu native rel %.2e (limit %.0e)", worst_native, kNativeTol);
++    std::printf("  %s\n", ok ? "ok" : "FAIL");
++}
++// ---- expert_decode_supported --------------------------------------------------------------------------------------------
++void test_supported() {
++    using basalt::models::inkling2::expert_decode_supported;
++    // layers 0..23 of the pack (.agents/tasks/iq-decode/layer-formats.md)
++    const int pack[24][2] = {{19, 42}, {19, 42}, {19, 20}, {16, 42}, {16, 20}, {16, 20}, {22, 20}, {16, 20}, {18, 20}, {21, 20},
++                             {21, 20}, {18, 20}, {17, 20}, {18, 20}, {17, 20}, {21, 20}, {22, 20}, {18, 20}, {16, 20}, {16, 20},
++                             {18, 20}, {21, 20}, {18, 20}, {22, 20}};
++    int ok = 0, per_gu[64] = {}, per_d[64] = {};
++    for (const auto& l : pack) {
++        ok += expert_decode_supported(l[0], l[1], l[0]);
++        ++per_gu[l[0]];
++        ++per_d[l[1]];
++    }
++    bool counts = per_gu[16] == 6 && per_gu[17] == 2 && per_gu[18] == 6 && per_gu[19] == 3 && per_gu[21] == 4 && per_gu[22] == 3 &&
++                  per_d[20] == 21 && per_d[42] == 3;
++    struct Case { int gu, d, up; bool want; const char* what; };
++    const Case cases[] = {
++        {GGML_TYPE_Q4_K, 20, GGML_TYPE_Q4_K, false, "Q4_K gate/up"},
++        {GGML_TYPE_IQ1_M, 20, GGML_TYPE_IQ1_M, false, "IQ1_M gate/up"},
++        {GGML_TYPE_Q4_K, 42, GGML_TYPE_Q4_K, false, "Q4_K gate/up, Q2_0 down"},
++        {16, GGML_TYPE_Q4_K, 16, false, "Q4_K down"},
++        {16, GGML_TYPE_IQ1_M, 16, false, "IQ1_M down"},
++        {16, 20, 17, false, "mixed up type (IQ2_XS under IQ2_XXS)"},
++        {19, 42, 21, false, "mixed up type (IQ3_S under IQ1_S)"},
++        {16, 20, -1, false, "up type unset"},
++        {16, 16, 16, false, "IQ2_XXS down"},
++        {20, 20, 20, false, "IQ4_NL gate/up"},
++        {42, 20, 42, false, "Q2_0 gate/up"},
++        {40, 40, 40, true, "NVFP4 (as before)"},
++        {46, 46, 46, true, "MXFP8 (as before)"},
++        {40, 46, 40, false, "NVFP4 gate/up over an MXFP8 down"},
++        {40, 20, 40, false, "NVFP4 gate/up over an IQ4_NL down"},
++    };
++    int bad = 0;
++    for (const Case& c : cases) {
++        const bool got = expert_decode_supported(c.gu, c.d, c.up);
++        if (got != c.want) {
++            std::printf("expert_decode_supported(%d, %d, %d) = %d, wanted %d (%s)\n", c.gu, c.d, c.up, (int) got, (int) c.want, c.what);
++            ++bad;
++        }
++    }
++    // all 12 gate/up x down combinations of the six and two formats
++    for (const int gu : {16, 17, 18, 19, 21, 22})
++        for (const int d : {20, 42}) bad += !expert_decode_supported(gu, d, gu);
++    const bool pass = ok == 24 && counts && bad == 0;
++    failures += !pass;
++    std::printf("expert_decode_supported: %d / 24 pack layers supported, per-type counts %s, %d table errors  %s\n", ok,
++                counts ? "match 6/2/6/3/4/3 and 21/3" : "DIFFER", bad, pass ? "ok" : "FAIL");
++}
++}  // namespace
++int main() {
++    test_supported();
++#ifndef BASALT_IQ_E2E_NO_NATIVE
++    namespace cpu = basalt::kernels::cpu;
++    g_native = cpu::cpu_kernels_ok();
++    if (!g_native) std::printf("note: no AVX2 / NEON, the cpu native comparison is skipped\n");
++    cpu::ExpertPool pool(3);
++#endif
++    // the pack's pairs first, then the rest of the 6 x 2
++    const int pack[][2] = {{19, 42}, {19, 20}, {16, 42}, {16, 20}, {22, 20}, {18, 20}, {21, 20}, {17, 20}};
++    const auto run = [&](int gu, int d) {
++        test_pair(gu, d
++#ifndef BASALT_IQ_E2E_NO_NATIVE
++                  , pool
++#endif
++        );
++    };
++    for (const auto& p : pack) run(p[0], p[1]);
++    for (const int gu : {16, 17, 18, 19, 21, 22})
++        for (const int d : {20, 42}) {
++            bool done = false;
++            for (const auto& p : pack) done = done || (p[0] == gu && p[1] == d);
++            if (!done) run(gu, d);
++        }
++    std::printf("iq_expert_cpu_e2e: %d failure(s)\n", failures);
++    return failures ? 1 : 0;
++}
+-- 
+2.56.0
+

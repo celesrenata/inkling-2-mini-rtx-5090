@@ -1,0 +1,4 @@
+# patches-ratfire-iq
+`patches-ultra/0101-0104` (GSQ-RCO GGUF converter and mixed-type expert loading) and `patches-iq/0201-0202` (IQ/Q2_0 expert decode kernels) rebased onto the production RATFIRE series (`ratfireSpec` in nix/kivi.nix: 0001-0006, 0010-0032, patches/0201, 0036, 0037, 0039, 0041). Apply after that series, in name order.
+Rebase work (2026-11-30): 0101-0103 and iq 0201 applied unchanged. 0104 needed one line changed (`expert_stride(el.gu_type, el.d_type, el.blob_bytes)` in `split_spec`, its context moved). 0202's `CMakeLists.txt` hunk moved (`inkling2_experts_iq` library block now follows the `inkling2_attn_fp8p` link line). Nothing else was edited. Each patch is the squash of its source patches, so the commit boundaries differ from the originals.
+Not built or run until a build log says so; see docs/ratfire2-04-iq-engine.md.

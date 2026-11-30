@@ -1,0 +1,1652 @@
+From c3fdaac7c4ec3ac82effee610e0e1174e6d0c25a Mon Sep 17 00:00:00 2001
+From: x <a@b>
+Date: Mon, 30 Nov 2026 02:32:39 -0800
+Subject: [PATCH 301/302] ultra
+
+---
+ CMakeLists.txt                                |  12 +
+ src/kernels/cuda/iq_tile_decode.hpp           | 224 ++++++++
+ src/models/inkling2/cpu_experts.cpp           |   5 +
+ src/models/inkling2/model.cpp                 |  25 +-
+ tests/kernels/iq_tile_decode_cpu.cpp          | 163 ++++++
+ .../inkling2/native_expert_cpu_parity.cpp     | 223 ++++++++
+ tools/convert/convert.py                      |   7 +-
+ tools/convert/inkling2_gguf.py                | 525 ++++++++++++++++++
+ tools/convert/test_inkling2_gguf.py           | 312 +++++++++++
+ tools/gguf_writer.py                          |   3 +-
+ 10 files changed, 1485 insertions(+), 14 deletions(-)
+ create mode 100644 src/kernels/cuda/iq_tile_decode.hpp
+ create mode 100644 tests/kernels/iq_tile_decode_cpu.cpp
+ create mode 100644 tests/models/inkling2/native_expert_cpu_parity.cpp
+ create mode 100644 tools/convert/inkling2_gguf.py
+ create mode 100644 tools/convert/test_inkling2_gguf.py
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eb8ddd2..16be6f9 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2244,6 +2244,12 @@ if(BUILD_TESTING)
+   add_executable(pool_native_test tests/kernels/cpu/pool_native_test.cpp)
+   target_link_libraries(pool_native_test PRIVATE kernels_cpu platform)
+   basalt_cpu_test(NAME pool_native_test COMMAND pool_native_test)
++  # Inkling 2's GSQ-RCO expert types (IQ gate/up over Q2_0 / IQ4_NL down, softcapped SwiGLU) on the pool against a double
++  # reference of the dequantized blob, and batch independence
++  add_executable(inkling2_native_expert_cpu_parity tests/models/inkling2/native_expert_cpu_parity.cpp)
++  target_link_libraries(inkling2_native_expert_cpu_parity PRIVATE kernels_cpu platform)
++  basalt_cpu_test(NAME inkling2_native_expert_cpu_parity COMMAND inkling2_native_expert_cpu_parity)
++  set_tests_properties(inkling2_native_expert_cpu_parity PROPERTIES SKIP_RETURN_CODE 77)
+   # the AVX2 i-quant rows: the madd build against the AVX-VNNI build (bitwise) and a double reference
+   add_executable(iq_avx2_test tests/kernels/cpu/iq_avx2_test.cpp)
+   target_link_libraries(iq_avx2_test PRIVATE kernels_cpu platform)
+@@ -2265,3 +2271,9 @@ if(BUILD_TESTING)
+     basalt_cpu_test(NAME direct_file_async_test COMMAND direct_file_async_test)
+   endif()
+ endif()
++# iq-decode (patches-iq/0201): the shared IQ/Q2_0 expert-tile weight decode against ggml's dequantize_row_*, CPU only
++if(BUILD_TESTING)
++  add_executable(iq_tile_decode_cpu tests/kernels/iq_tile_decode_cpu.cpp)
++  target_link_libraries(iq_tile_decode_cpu PRIVATE ggml_quants)
++  basalt_cpu_test(NAME iq_tile_decode_cpu COMMAND iq_tile_decode_cpu)
++endif()
+diff --git a/src/kernels/cuda/iq_tile_decode.hpp b/src/kernels/cuda/iq_tile_decode.hpp
+new file mode 100644
+index 0000000..ca43c87
+--- /dev/null
++++ b/src/kernels/cuda/iq_tile_decode.hpp
+@@ -0,0 +1,224 @@
++// SPDX-License-Identifier: MIT
++// Exact weight decode of the GSQ-RCO expert formats (IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ4_NL, Q2_0)
++// for the expert tile kernels, shared by the host (CPU parity test) and the device (tile kernels).
++//
++// Every value is computed with the float expression and operation order of ggml's dequantize_row_<format>, then
++// rounded to nearest-even half by one conversion (to_half_bits).  So the A operand a tile feeds to mma.sync is the
++// value the prefill dequantizer and `dequantize_row_*` -> RN float-to-half give, bit for bit.  No multiply-add
++// appears in any expression below (each is a chain of multiplies or one add feeding one multiply), so fma
++// contraction cannot change a result.
++//
++// Derived from llama.cpp (MIT), commit 3cf03257f219afbe7334045ff7c6a06ac68c627d, ggml/src/ggml-common.h (block
++// layouts, grids), ggml/src/ggml-quants.c (dequantize_row_*) and ggml/src/ggml-cuda dequantize.cuh / vecdotq.cuh
++// (the 8-value grid walk).  Copyright (c) 2023-2026 The ggml authors.  See THIRD_PARTY_LICENSES.
++// The block layouts are read here as byte offsets, so this header includes nothing and runs unchanged in
++// host and device code; the grids and sign tables come in through IqTables (host copies from ggml_common.h,
++// shared-memory copies on the device).
++//
++// Tile mapping (expert_tile.cuh): in every 64-value group of a row, thread c = lane & 3 owns values 16c..16c+15 as
++// pair j = (value 16c+j, value 16c+j+8), packed as fp16(first) | fp16(second) << 16.  Those are the two 8-value
++// groups 2c and 2c+1 of the 64-value group, which is the granule every grid format stores.
++#pragma once
++#include <cstddef>
++#include <cstdint>
++
++#if defined(__CUDACC__)
++#define BASALT_HD __host__ __device__ __forceinline__
++#else
++#define BASALT_HD inline
++#endif
++
++namespace basalt::iqtile {
++
++// ggml_type ids
++inline constexpr int kIQ2XXS = 16, kIQ2XS = 17, kIQ3XXS = 18, kIQ1S = 19, kIQ4NL = 20, kIQ3S = 21, kIQ2S = 22, kQ2_0 = 42;
++
++// Tables, as pointers.  Only the ones a format uses need to be set.
++struct IqTables {
++    const uint64_t* iq2xxs;  // [256]
++    const uint64_t* iq2xs;   // [512]
++    const uint64_t* iq2s;    // [1024]
++    const uint32_t* iq3xxs;  // [256]
++    const uint32_t* iq3s;    // [512]
++    const uint64_t* iq1s;    // [2048], 8 int8 per entry
++    const uint8_t* ksigns;   // ksigns_iq2xs [128]
++    const int8_t* kv4nl;     // kvalues_iq4nl [16]
++};
++
++// Geometry.  block_* is the ggml block; unit_* is what decode64's `blk` points at: a ggml block for the 256-value
++// formats and Q2_0, two consecutive blocks for IQ4_NL (a 64-value group spans two 32-value blocks).
++// `subs` is the number of 64-value groups in a unit.
++template <int TY>
++struct IqFmt;
++#define BASALT_IQ_FMT(TYPE, BV, BB, UV, UB)                                              \
++    template <>                                                                          \
++    struct IqFmt<TYPE> {                                                                 \
++        static constexpr int block_values = BV, block_bytes = BB;                        \
++        static constexpr int unit_values = UV, unit_bytes = UB, subs = UV / 64;          \
++        static constexpr size_t row_bytes(int k) { return size_t(k / BV) * BB; }         \
++    }
++BASALT_IQ_FMT(kIQ2XXS, 256, 66, 256, 66);
++BASALT_IQ_FMT(kIQ2XS, 256, 74, 256, 74);
++BASALT_IQ_FMT(kIQ3XXS, 256, 98, 256, 98);
++BASALT_IQ_FMT(kIQ1S, 256, 50, 256, 50);
++BASALT_IQ_FMT(kIQ3S, 256, 110, 256, 110);
++BASALT_IQ_FMT(kIQ2S, 256, 82, 256, 82);
++BASALT_IQ_FMT(kIQ4NL, 32, 18, 64, 36);
++BASALT_IQ_FMT(kQ2_0, 64, 18, 64, 18);
++#undef BASALT_IQ_FMT
++
++constexpr float kIq1sDelta = 0.125f;  // IQ1S_DELTA
++
++BASALT_HD uint32_t rd16(const uint8_t* p) { return uint32_t(p[0]) | (uint32_t(p[1]) << 8); }
++BASALT_HD uint32_t rd32(const uint8_t* p) { return rd16(p) | (rd16(p + 2) << 16); }
++
++// ggml_half bits -> float (exact), the same value GGML_FP16_TO_FP32 gives.
++BASALT_HD float half_to_float(uint32_t h) {
++    const uint32_t sign = (h & 0x8000u) << 16;
++    const uint32_t exp = (h >> 10) & 0x1fu;
++    uint32_t man = h & 0x3ffu;
++    union {
++        uint32_t u;
++        float f;
++    } r;
++    if (exp == 0x1f) {
++        r.u = sign | 0x7f800000u | (man << 13);
++    } else if (exp != 0) {
++        r.u = sign | ((exp + 112u) << 23) | (man << 13);
++    } else if (man == 0) {
++        r.u = sign;
++    } else {
++        // subnormal half: man * 2^-24, exact in float
++        r.f = float(man) * 5.9604644775390625e-08f;
++        r.u |= sign;
++    }
++    return r.f;
++}
++
++// float -> half bits, round to nearest even, overflow to infinity: the one conversion every value goes through.
++BASALT_HD uint32_t to_half_bits(float x) {
++#if defined(__CUDA_ARCH__)
++    unsigned short h;
++    asm("cvt.rn.f16.f32 %0, %1;" : "=h"(h) : "f"(x));
++    return h;
++#else
++    union {
++        float f;
++        uint32_t u;
++    } v;
++    v.f = x;
++    const uint32_t sign = (v.u >> 16) & 0x8000u;
++    const uint32_t a = v.u & 0x7fffffffu;
++    if (a >= 0x7f800000u) return sign | 0x7c00u | (a > 0x7f800000u ? 0x200u | ((a >> 13) & 0x3ffu) : 0u);
++    if (a >= 0x477ff000u) return sign | 0x7c00u;  // rounds to 65536 or beyond: infinity
++    if (a < 0x38800000u) {                        // below the smallest normal half: subnormal or zero
++        if (a < 0x33000000u) return sign;         // below half of the smallest subnormal (ties to even: 0)
++        const uint32_t e = a >> 23;               // 102..112
++        const uint32_t m = (a & 0x7fffffu) | 0x800000u;
++        const uint32_t sh = 126u - e;  // 14..24
++        uint32_t q = m >> sh;
++        const uint32_t rem = m & ((1u << sh) - 1u), half = 1u << (sh - 1u);
++        if (rem > half || (rem == half && (q & 1u))) ++q;
++        return sign | q;
++    }
++    uint32_t q = ((a - 0x38000000u) >> 13);  // exponent rebias, 10-bit mantissa
++    const uint32_t rem = a & 0x1fffu;
++    if (rem > 0x1000u || (rem == 0x1000u && (q & 1u))) ++q;  // a carry into the exponent is the correct result
++    return sign | q;
++#endif
++}
++
++BASALT_HD float sgn(uint32_t signs, int j) { return ((signs >> j) & 1u) ? -1.f : 1.f; }  // signs & kmask_iq2xs[j]
++BASALT_HD uint32_t gb(uint64_t g, int j) { return uint32_t(g >> (8 * j)) & 0xffu; }       // grid byte j
++BASALT_HD uint32_t gb(uint32_t g, int j) { return (g >> (8 * j)) & 0xffu; }
++
++// The 8 values 8*G..8*G+7 of a 256-value superblock (G = 0..31), as dequantize_row_<fmt> writes them.
++template <int TY>
++BASALT_HD void decode8_k(const uint8_t* b, int G, const IqTables& t, float (&y)[8]) {
++    const float d = half_to_float(rd16(b));
++    const int ib32 = G >> 2, l = G & 3;
++    if constexpr (TY == kIQ2XXS) {
++        const uint8_t* q = b + 2 + 8 * ib32;  // aux32[2] = qs + 4*ib32 (uint16 units)
++        const uint32_t a0 = rd32(q), a1 = rd32(q + 4);
++        const float db = d * (0.5f + (a1 >> 28)) * 0.25f;
++        const uint64_t grid = t.iq2xxs[(a0 >> (8 * l)) & 0xffu];
++        const uint32_t signs = t.ksigns[(a1 >> 7 * l) & 127];
++        for (int j = 0; j < 8; ++j) y[j] = db * gb(grid, j) * sgn(signs, j);
++    } else if constexpr (TY == kIQ2XS) {
++        const uint32_t sc = b[2 + 64 + ib32];
++        const float db = d * (0.5f + ((l >> 1) ? (sc >> 4) : (sc & 0xf))) * 0.25f;
++        const uint32_t q = rd16(b + 2 + 2 * (4 * ib32 + l));
++        const uint64_t grid = t.iq2xs[q & 511];
++        const uint32_t signs = t.ksigns[q >> 9];
++        for (int j = 0; j < 8; ++j) y[j] = db * gb(grid, j) * sgn(signs, j);
++    } else if constexpr (TY == kIQ2S) {
++        const uint8_t* qs = b + 2;
++        const uint8_t* qh = b + 2 + 64;
++        const uint32_t sc = b[2 + 64 + 8 + ib32];
++        const float dl = d * (0.5f + ((l >> 1) ? (sc >> 4) : (sc & 0xf))) * 0.25f;
++        const uint64_t grid = t.iq2s[qs[4 * ib32 + l] | ((uint32_t(qh[ib32]) << (8 - 2 * l)) & 0x300)];
++        const uint32_t signs = qs[32 + 4 * ib32 + l];
++        for (int j = 0; j < 8; ++j) y[j] = dl * gb(grid, j) * sgn(signs, j);
++    } else if constexpr (TY == kIQ3XXS) {
++        const uint8_t* qs = b + 2 + 8 * ib32;
++        const uint32_t aux = rd32(b + 2 + 64 + 4 * ib32);
++        const float db = d * (0.5f + (aux >> 28)) * 0.5f;
++        const uint32_t signs = t.ksigns[(aux >> 7 * l) & 127];
++        const uint32_t g1 = t.iq3xxs[qs[2 * l + 0]], g2 = t.iq3xxs[qs[2 * l + 1]];
++        for (int j = 0; j < 4; ++j) {
++            y[j + 0] = db * gb(g1, j) * sgn(signs, j + 0);
++            y[j + 4] = db * gb(g2, j) * sgn(signs, j + 4);
++        }
++    } else if constexpr (TY == kIQ3S) {
++        const uint8_t* qs = b + 2 + 8 * ib32;
++        const uint32_t qh = b[2 + 64 + ib32];
++        const uint32_t signs = b[2 + 64 + 8 + 4 * ib32 + l];
++        const uint32_t sc = b[2 + 64 + 8 + 32 + (ib32 >> 1)];
++        const float db = d * (1 + 2 * ((ib32 & 1) ? (sc >> 4) : (sc & 0xf)));
++        const uint32_t g1 = t.iq3s[qs[2 * l + 0] | ((qh << (8 - 2 * l)) & 256)];
++        const uint32_t g2 = t.iq3s[qs[2 * l + 1] | ((qh << (7 - 2 * l)) & 256)];
++        for (int j = 0; j < 4; ++j) {
++            y[j + 0] = db * gb(g1, j) * sgn(signs, j + 0);
++            y[j + 4] = db * gb(g2, j) * sgn(signs, j + 4);
++        }
++    } else {  // kIQ1S
++        const uint32_t qh = rd16(b + 2 + 32 + 2 * ib32);
++        const float dl = d * (2 * ((qh >> 12) & 7) + 1);
++        const float delta = (qh & 0x8000) ? -kIq1sDelta : kIq1sDelta;
++        const uint64_t grid = t.iq1s[b[2 + 4 * ib32 + l] | (((qh >> 3 * l) & 7) << 8)];
++        for (int j = 0; j < 8; ++j) y[j] = dl * (float(int8_t(uint8_t(gb(grid, j)))) + delta);
++    }
++}
++
++// Pair j of thread c (c = lane & 3) in 64-value group `sub` of the unit at `blk`:
++//   p[j] = fp16(value 16c+j) | fp16(value 16c+j+8) << 16, values counted from the start of the group.
++// 256-value formats: blk = superblock, sub = 0..3.  Q2_0: blk = block, sub = 0.  IQ4_NL: blk = the first of two
++// consecutive blocks, sub = 0.
++template <int TY>
++BASALT_HD void decode64(const uint8_t* blk, int sub, int c, const IqTables& t, uint32_t (&p)[8]) {
++    float y[2][8];
++    for (int h = 0; h < 2; ++h) {
++        const int G = 8 * sub + 2 * c + h;  // 8-value group within the unit
++        if constexpr (TY == kQ2_0) {
++            const float d = half_to_float(rd16(blk));
++            for (int j = 0; j < 8; ++j) {
++                const int v = 8 * G + j;
++                const uint32_t q = (uint32_t(blk[2 + (v >> 2)]) >> ((v & 3) * 2)) & 0x03u;
++                y[h][j] = ((int)q - 1) * d;
++            }
++        } else if constexpr (TY == kIQ4NL) {
++            const uint8_t* b = blk + 18 * (G >> 2);
++            const int gg = G & 3;
++            const float d = half_to_float(rd16(b));
++            for (int j = 0; j < 8; ++j) {
++                const uint32_t q = b[2 + 8 * (gg & 1) + j];
++                y[h][j] = d * t.kv4nl[(gg < 2) ? (q & 0xf) : (q >> 4)];
++            }
++        } else {
++            decode8_k<TY>(blk, G, t, y[h]);
++        }
++    }
++    for (int j = 0; j < 8; ++j) p[j] = to_half_bits(y[0][j]) | (to_half_bits(y[1][j]) << 16);
++}
++
++}  // namespace basalt::iqtile
+diff --git a/src/models/inkling2/cpu_experts.cpp b/src/models/inkling2/cpu_experts.cpp
+index c481434..c5b644d 100644
+--- a/src/models/inkling2/cpu_experts.cpp
++++ b/src/models/inkling2/cpu_experts.cpp
+@@ -4,6 +4,7 @@
+ #include "models/inkling2/cpu_expert_drain.hpp"
+ 
+ #include "basalt/core/progress.hpp"
++#include "basalt/kernels/cpu/expert_layout.hpp"
+ #include "basalt/kernels/cpu/native_expert.hpp"
+ #include "basalt/kernels/iq_kernels.hpp"
+ #include "basalt/kernels/cpu/pool.hpp"
+@@ -250,6 +251,10 @@ std::unique_ptr<CpuExperts> CpuExperts::make(const InklingModel& m, std::string&
+         const LayerWeights& w = m.layer(l);
+         cpu::NativeFmt f;
+         if (!cpu::native_fmt(w.gu_type, w.d_type, g.n_embd, g.n_ff_exp, f, err)) return nullptr;
++        if (cpu::q2_native_kernels(w.gu_type)) {   // the pool's Q2_0 gate/up rows take the plain SwiGLU, not the softcap
++            err = "layer " + std::to_string(l) + ": Q2_0 gate/up experts have no softcapped CPU rows";
++            return nullptr;
++        }
+         if (f.bytes > w.blob_bytes) {
+             err = "an expert's CPU form is larger than its blob";
+             return nullptr;
+diff --git a/src/models/inkling2/model.cpp b/src/models/inkling2/model.cpp
+index 86b2ab5..c2a0f36 100644
+--- a/src/models/inkling2/model.cpp
++++ b/src/models/inkling2/model.cpp
+@@ -10,6 +10,8 @@
+ #include "basalt/core/progress.hpp"
+ #include "basalt/core/loader.hpp"
+ #include "basalt/core/vmm.hpp"
++#include "basalt/ggml/ggml.h"
++#include "basalt/kernels/iq_kernels.hpp"
+ #include "basalt/log.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include "basalt/platform/file.hpp"
+@@ -32,6 +34,7 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <new>
++#include <numeric>
+ #include <stdexcept>
+ #include <utility>
+ 
+@@ -83,16 +86,11 @@ constexpr ProjPart kProjParts[] = {
+     {"attn_v.weight", kRowV, 1024, false},       {"attn_v_conv_proj.weight", kRowV + kOffTaps, 32, true},
+ };
+ const char* const kStreamNames[kStreams] = {"q", "k", "v", "ffn"};
+-// A blob's stride on the card: whole blocks of its type and 16 bytes, so a kernel can read each expert's blocks in place.
+-uint64_t expert_stride(int type, uint64_t blob) {
+-    const uint64_t block = type == kTypeQ8_0 ? 34 : type == kTypeNvfp4 ? 36 : type == kTypeMxfp8 ? 132 : 1;
+-    uint64_t a = block, b = 16;
+-    while (b) {
+-        const uint64_t t = a % b;
+-        a = b;
+-        b = t;
+-    }
+-    const uint64_t unit = block / a * 16;
++// A blob's stride on the card: whole blocks of its gate/up type and of its down type, and 16 bytes, so a kernel can read
++// each expert's blocks in place (a layer's two types may differ: IQ gate/up over Q2_0 or IQ4_NL down).
++uint64_t expert_stride(int gu_type, int d_type, uint64_t blob) {
++    uint64_t unit = 16;
++    for (int t : {gu_type, d_type}) unit = std::lcm(unit, (uint64_t) ggml_type_size((ggml_type) t));
+     return (blob + unit - 1) / unit * unit;
+ }
+ }  // namespace
+@@ -409,10 +407,13 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+         }
+         // the experts' layout; they load once the context has said how many stay on the card
+         const ExpertLayer& el = pack_.experts[(size_t) l];
++        if (!basalt::kernels::native_expert_supported(el.gu_type, el.d_type, g.n_embd, g.n_ff_exp))
++            return fail("layer " + std::to_string(l) + ": no grouped expert kernels for gate/up type " +
++                        std::to_string(el.gu_type) + ", down type " + std::to_string(el.d_type));
+         w.gu_type = el.gu_type;
+         w.d_type = el.d_type;
+         w.blob_bytes = el.blob_bytes;
+-        w.expert_stride = expert_stride(el.gu_type, el.blob_bytes);
++        w.expert_stride = expert_stride(el.gu_type, el.d_type, el.blob_bytes);
+     }
+     ldev_ = device_;
+     cudaSetDevice(device_);
+@@ -817,7 +818,7 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
+                                               : (req.kv_pool ? std::max(full_k, n_sess * gran) + std::max(full_v, n_sess * gran) + (kivi ? std::max(full_m, n_sess * gran) : 0)
+                                                              : n_sess * (full_k + full_v + full_m)) +
+                                                     (kivi ? n_sess * kKiviOpenVisitBytes(kKvHeads) : 0);   // each slot's open ring
+-        s.layer.push_back((uint64_t) g.n_expert * expert_stride(el.gu_type, el.blob_bytes) + dense + (uint64_t) visits[(size_t) l] * kv);
++        s.layer.push_back((uint64_t) g.n_expert * expert_stride(el.gu_type, el.d_type, el.blob_bytes) + dense + (uint64_t) visits[(size_t) l] * kv);
+     }
+     const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1, k8v4, kivi, i4v, k5v4);   // a slot's own beyond its caches (no layer on card 1)
+     s.fixed = {kCardSpare + shared_bytes(g, req.spec >= 2, true, kivi) + batch_graphs_bytes(n_sess) + slot_rest * n_sess + (req.spec >= 2 ? 1000ull << 20 : 0),
+diff --git a/tests/kernels/iq_tile_decode_cpu.cpp b/tests/kernels/iq_tile_decode_cpu.cpp
+new file mode 100644
+index 0000000..dfd0b80
+--- /dev/null
++++ b/tests/kernels/iq_tile_decode_cpu.cpp
+@@ -0,0 +1,163 @@
++// tests/kernels/iq_tile_decode_cpu.cpp - the shared expert-tile weight decode (src/kernels/cuda/iq_tile_decode.hpp)
++// against ggml's dequantize_row_* followed by round-to-nearest float -> half, bit for bit, for the eight formats of
++// the GSQ-RCO packs (IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ4_NL, Q2_0).  CPU only, synthetic blocks.
++//
++// For each format: 64 rows of random blocks (every byte random, so every grid index and sign pattern is reachable;
++// the fp16 block scale d is drawn over a wide magnitude range, so half overflow, subnormals and zeros occur).
++// decode64 is called for every (unit, sub, c) of every row; p[j] must equal
++//     half(ref[64*g + 16c + j]) | half(ref[64*g + 16c + j + 8]) << 16
++// with g the 64-value group index in the row.  The (g, c, j, half) -> value index map must also cover each of the
++// K values of a row exactly once (the K-order coverage the tile's B operand relies on).
++// to_half_bits is additionally checked against ggml_fp32_to_fp16 on random floats and the half edge cases.
++#define GGML_COMMON_DECL_CPP
++#define GGML_COMMON_IMPL_CPP
++#include "basalt/ggml/ggml_common.h"
++#include "basalt/ggml/ggml.h"
++#include "../../src/kernels/cuda/iq_tile_decode.hpp"
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <random>
++#include <vector>
++
++using namespace basalt::iqtile;
++
++namespace {
++int failures = 0;
++std::mt19937_64 rng(0x10C3);
++
++const IqTables kTables = {iq2xxs_grid, iq2xs_grid, iq2s_grid, iq3xxs_grid, iq3s_grid, iq1s_grid,
++                          ksigns_iq2xs, kvalues_iq4nl};
++
++// finite fp16 scale, magnitude from 2^-24 (subnormal) to 2^15, either sign, sometimes zero
++uint16_t random_scale() {
++    const uint32_t r = uint32_t(rng());
++    if ((r & 63) == 0) return 0;
++    const uint32_t exp = ((r >> 8) % 31) + 0;  // 0 (subnormal) .. 30; 31 is inf/NaN
++    const uint32_t man = (r >> 16) & 0x3ff;
++    return uint16_t(((r & 0x80) << 8) | (exp << 10) | man);
++}
++
++// scale field offset(s) in a block: d is the first two bytes for all eight formats
++void random_row(std::vector<uint8_t>& row, int block_bytes) {
++    for (auto& b : row) b = uint8_t(rng());
++    for (size_t o = 0; o + block_bytes <= row.size(); o += block_bytes) {
++        const uint16_t d = random_scale();
++        row[o] = uint8_t(d & 0xff);
++        row[o + 1] = uint8_t(d >> 8);
++    }
++}
++
++template <int TY>
++void check_format(const char* name, enum ggml_type type, int K) {
++    using F = IqFmt<TY>;
++    const int rows = 64;
++    const size_t rb = F::row_bytes(K);
++    const auto* tr = ggml_get_type_traits(type);
++    if (!tr || !tr->to_float || int(tr->type_size) != F::block_bytes || int(tr->blck_size) != F::block_values) {
++        std::fprintf(stderr, "FAIL: %s: ggml traits disagree with IqFmt geometry\n", name);
++        ++failures;
++        return;
++    }
++    std::vector<uint8_t> row(rb);
++    std::vector<float> ref(K);
++    std::vector<int> seen(K);
++    long bad = 0, total = 0;
++    for (int r = 0; r < rows; ++r) {
++        random_row(row, F::block_bytes);
++        tr->to_float(row.data(), ref.data(), K);
++        std::fill(seen.begin(), seen.end(), 0);
++        for (int u = 0; u < K / F::unit_values; ++u) {
++            const uint8_t* blk = row.data() + size_t(u) * F::unit_bytes;
++            for (int sub = 0; sub < F::subs; ++sub) {
++                const int g = u * F::subs + sub;  // 64-value group of the row
++                for (int c = 0; c < 4; ++c) {
++                    uint32_t p[8];
++                    decode64<TY>(blk, sub, c, kTables, p);
++                    for (int j = 0; j < 8; ++j) {
++                        const int v0 = 64 * g + 16 * c + j, v1 = v0 + 8;
++                        const uint32_t want = uint32_t(ggml_fp32_to_fp16(ref[v0])) | (uint32_t(ggml_fp32_to_fp16(ref[v1])) << 16);
++                        ++seen[v0];
++                        ++seen[v1];
++                        ++total;
++                        if (p[j] != want) {
++                            if (bad++ < 3)
++                                std::fprintf(stderr, "  %s row %d g %d c %d j %d: got %08x want %08x (ref %g %g)\n", name, r, g, c, j, p[j], want, ref[v0], ref[v1]);
++                        }
++                    }
++                }
++            }
++        }
++        for (int v = 0; v < K; ++v)
++            if (seen[v] != 1) {
++                if (bad++ < 3) std::fprintf(stderr, "  %s row %d: value %d covered %d times\n", name, r, v, seen[v]);
++            }
++    }
++    if (bad) {
++        std::fprintf(stderr, "FAIL: %s K=%d: %ld mismatches in %ld pairs\n", name, K, bad, total);
++        ++failures;
++    } else {
++        std::printf("ok   %-8s K=%-5d %d rows, %ld pairs bit-equal, K-order covered once\n", name, K, rows, total);
++    }
++}
++
++void check_half_conversion() {
++    long bad = 0;
++    auto one = [&](float f) {
++        if (to_half_bits(f) != ggml_fp32_to_fp16(f)) {
++            if (bad++ < 5) std::fprintf(stderr, "  to_half_bits(%a) = %04x, ggml %04x\n", f, to_half_bits(f), ggml_fp32_to_fp16(f));
++        }
++    };
++    for (uint32_t h = 0; h < 0x10000; ++h) {  // every half value, the neighbours between them and the ties
++        if ((h & 0x7c00) == 0x7c00) continue;
++        float lo = half_to_float(h);
++        if (lo != lo || ggml_fp16_to_fp32(uint16_t(h)) != lo) {
++            ++bad;
++            continue;
++        }
++        one(lo);
++        const float hi = half_to_float((h + 1) & 0xffff);
++        if (hi == hi && (h & 0x7fff) != 0x7bff) {
++            for (int k = 1; k < 8; ++k) one(lo + (hi - lo) * float(k) / 8.f);  // 4/8 is the tie
++        }
++    }
++    for (float f : {65504.f, 65519.f, 65520.f, 65536.f, 1e10f, 5.9604645e-8f, 2.9802322e-8f, 2.9802325e-8f, 0.f, -0.f}) {
++        one(f);
++        one(-f);
++    }
++    for (int i = 0; i < 2000000; ++i) {
++        uint32_t u = uint32_t(rng());
++        float f;
++        std::memcpy(&f, &u, 4);
++        if (f == f) one(f);
++    }
++    if (bad) {
++        std::fprintf(stderr, "FAIL: to_half_bits: %ld mismatches\n", bad);
++        ++failures;
++    } else {
++        std::printf("ok   to_half_bits bit-equal to ggml_fp32_to_fp16\n");
++    }
++}
++}  // namespace
++
++int main() {
++    check_half_conversion();
++    for (int K : {2304, 1152}) {
++        if (K == 2304) {
++            check_format<kIQ2XXS>("iq2_xxs", GGML_TYPE_IQ2_XXS, K);
++            check_format<kIQ2XS>("iq2_xs", GGML_TYPE_IQ2_XS, K);
++            check_format<kIQ3XXS>("iq3_xxs", GGML_TYPE_IQ3_XXS, K);
++            check_format<kIQ1S>("iq1_s", GGML_TYPE_IQ1_S, K);
++            check_format<kIQ3S>("iq3_s", GGML_TYPE_IQ3_S, K);
++            check_format<kIQ2S>("iq2_s", GGML_TYPE_IQ2_S, K);
++        }
++        check_format<kIQ4NL>("iq4_nl", GGML_TYPE_IQ4_NL, K);
++        check_format<kQ2_0>("q2_0", GGML_TYPE_Q2_0, K);
++    }
++    if (failures) {
++        std::fprintf(stderr, "iq_tile_decode_cpu: %d failure(s)\n", failures);
++        return 1;
++    }
++    std::printf("iq_tile_decode_cpu: all passed\n");
++    return 0;
++}
+diff --git a/tests/models/inkling2/native_expert_cpu_parity.cpp b/tests/models/inkling2/native_expert_cpu_parity.cpp
+new file mode 100644
+index 0000000..fe03b32
+--- /dev/null
++++ b/tests/models/inkling2/native_expert_cpu_parity.cpp
+@@ -0,0 +1,223 @@
++// tests/models/inkling2/native_expert_cpu_parity.cpp - Inkling 2's routed experts in the GSQ-RCO GGUF types on the CPU.
++//
++//     build/inkling2_native_expert_cpu_parity
++//
++// ISTA-DASLab's GSQ-RCO Inkling 2 Mini GGUFs keep each layer's experts in its own types: gate/up IQ1_S, IQ1_M,
++// IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS or IQ3_S over a Q2_0 or IQ4_NL down. The engine's CPU experts (cpu_experts.cpp)
++// run them through ExpertPool::run_split_multi_native with the softcapped SwiGLU. For every such pair at the model's
++// geometry (2304 x 1152, gate softcap 4, up softcap 25) the pool's output is compared with the plain reference: the
++// blob dequantized by ggml's to_float, the products and the SwiGLU in double, in two stages that must agree to float
++// rounding (kExact, relative to the largest reference value of the token):
++//   gate/up  the SwiGLU of the rows against the activation as the kernels see it (Q8_K, dequantized)
++//   down     the pool's output against the down rows times the intermediate as the kernels see it (Q8_0 for IQ4_NL,
++//            the engine's 32-value int8 chunks for Q2_0, dequantized)
++// and end to end against the unquantized activations (reported: the activations' 8-bit rounding, as llama.cpp's CPU
++// backend computes). A token's output must also be bitwise the same alone and at any position of a batch of four.
++#include "basalt/ggml/ggml.h"
++#include "basalt/kernels/cpu/expert.hpp"
++#include "basalt/kernels/cpu/expert_layout.hpp"
++#include "basalt/kernels/cpu/native_expert.hpp"
++#include "basalt/kernels/cpu/pool.hpp"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <random>
++#include <vector>
++
++namespace cpu = basalt::kernels::cpu;
++
++namespace {
++
++constexpr int E = 2304, F = 1152, kTok = 4;
++constexpr float kGateCap = 4.f, kUpCap = 25.f;
++constexpr double kExact = 1e-4;   // float accumulation over 2304 / 1152 terms against double
++
++// Random blocks with a small finite fp16 scale in every block (IQ1_M: in the top nibbles of its four scale words).
++void fill(uint8_t* p, size_t len, int type, std::mt19937_64& rng) {
++    for (size_t i = 0; i < len; ++i) p[i] = (uint8_t) rng();
++    const size_t bs = ggml_type_size((ggml_type) type);
++    for (size_t b = 0; b + bs <= len; b += bs) {
++        uint8_t* blk = p + b;
++        if (type == GGML_TYPE_IQ1_M) {   // scale fp16 0x2800 (2^-5) from the 4 top nibbles of scales[0..3] (bytes 48..55)
++            uint16_t sc[4];
++            std::memcpy(sc, blk + 48, sizeof sc);
++            const uint16_t nib[4] = {0x0, 0x0, 0x8, 0x2};
++            for (int i = 0; i < 4; ++i) sc[i] = (uint16_t) ((sc[i] & 0x0FFF) | (nib[i] << 12));
++            std::memcpy(blk + 48, sc, sizeof sc);
++        } else {
++            const uint16_t d = (uint16_t) (0x2800 + (blk[0] & 0xff));
++            std::memcpy(blk, &d, 2);
++        }
++    }
++}
++
++std::vector<float> rows_f32(int type, const uint8_t* p, int rows, int cols) {
++    std::vector<float> out((size_t) rows * cols);
++    ggml_get_type_traits((ggml_type) type)->to_float(p, out.data(), (int64_t) rows * cols);
++    return out;
++}
++
++double swiglu_ref(double g, double u) {
++    return kGateCap * std::tanh(g / kGateCap) * (1.0 / (1.0 + std::exp(-g))) * (kUpCap * std::tanh(u / kUpCap));
++}
++
++// The activations as the dot products see them.
++std::vector<double> q8_k_values(const uint8_t* p, int n) {   // block_q8_K: float d, int8 qs[256], int16 bsums[16]
++    std::vector<double> v((size_t) n);
++    for (int b = 0; b < n / 256; ++b) {
++        const uint8_t* blk = p + (size_t) b * 292;
++        float d;
++        std::memcpy(&d, blk, 4);
++        for (int i = 0; i < 256; ++i) v[(size_t) b * 256 + i] = (double) d * (int8_t) blk[4 + i];
++    }
++    return v;
++}
++std::vector<double> q8_0_values(const uint8_t* p, int n) {   // block_q8_0: fp16 d, int8 qs[32]
++    std::vector<double> v((size_t) n);
++    for (int b = 0; b < n / 32; ++b) {
++        const uint8_t* blk = p + (size_t) b * 34;
++        uint16_t h;
++        std::memcpy(&h, blk, 2);
++        const double d = ggml_fp16_to_fp32(h);
++        for (int i = 0; i < 32; ++i) v[(size_t) b * 32 + i] = d * (int8_t) blk[2 + i];
++    }
++    return v;
++}
++std::vector<double> actq_values(const cpu::ActQ& a, int n) {   // the engine's chunks: q[i] * scale[i / 32]
++    std::vector<double> v((size_t) n);
++    for (int i = 0; i < n; ++i) v[(size_t) i] = (double) a.q[i] * a.scale[i / cpu::QKA];
++    return v;
++}
++
++struct Err {
++    double abs = 0.0, rel = 0.0;
++    void add(const std::vector<double>& ref, const float* got) {
++        double amax = 0.0, e = 0.0;
++        for (size_t i = 0; i < ref.size(); ++i) {
++            amax = std::max(amax, std::fabs(ref[i]));
++            e = std::max(e, std::fabs(ref[i] - (double) got[i]));
++        }
++        abs = std::max(abs, e);
++        rel = std::max(rel, amax > 0 ? e / amax : e);
++    }
++};
++
++std::vector<double> matvec(const std::vector<float>& w, int rows, int cols, const std::vector<double>& x) {
++    std::vector<double> y((size_t) rows);
++    for (int r = 0; r < rows; ++r) {
++        double s = 0.0;
++        for (int c = 0; c < cols; ++c) s += (double) w[(size_t) r * cols + c] * x[(size_t) c];
++        y[(size_t) r] = s;
++    }
++    return y;
++}
++
++}  // namespace
++
++int main() {
++    if (!cpu::cpu_kernels_ok()) {
++        std::printf("inkling2_native_expert_cpu_parity SKIPPED: no AVX2 / NEON\n");
++        return 77;
++    }
++    const int gus[] = {GGML_TYPE_IQ1_S, GGML_TYPE_IQ1_M, GGML_TYPE_IQ2_XXS, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ2_S,
++                       GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ3_S};
++    const int downs[] = {GGML_TYPE_Q2_0, GGML_TYPE_IQ4_NL};
++    cpu::ExpertPool pool(3);
++    int bad = 0, pairs = 0;
++    double worst_rel = 0.0;
++    for (int gu : gus)
++        for (int dt : downs) {
++            ++pairs;
++            cpu::NativeFmt f;
++            std::string err;
++            if (!cpu::native_fmt(gu, dt, E, F, f, err)) {
++                std::printf("gu %-7s down %-6s native_fmt: %s\n", ggml_type_name((ggml_type) gu), ggml_type_name((ggml_type) dt), err.c_str());
++                ++bad;
++                continue;
++            }
++            f.gate_softcap = kGateCap;
++            f.up_softcap = kUpCap;
++            std::mt19937_64 rng((uint64_t) gu * 100 + (uint64_t) dt);
++            std::vector<uint8_t> blob(f.bytes);
++            fill(blob.data(), f.down_off, gu, rng);
++            fill(blob.data() + f.down_off, f.bytes - f.down_off, dt, rng);
++            const std::vector<float> wg = rows_f32(gu, blob.data(), F, E), wu = rows_f32(gu, blob.data() + f.up_off, F, E),
++                                     wd = rows_f32(dt, blob.data() + f.down_off, E, F);
++
++            std::normal_distribution<float> nd(0.f, 1.f);
++            std::vector<std::vector<float>> x(kTok, std::vector<float>(E));
++            std::vector<std::vector<uint8_t>> act(kTok, std::vector<uint8_t>(cpu::kNativeActBytes));
++            for (int t = 0; t < kTok; ++t) {
++                for (float& v : x[(size_t) t]) v = nd(rng);
++                cpu::native_quant_act(f, x[(size_t) t].data(), act[(size_t) t].data());
++            }
++            auto run = [&](const std::vector<int>& toks, std::vector<std::vector<float>>& out) {
++                out.assign(toks.size(), std::vector<float>(E, -1.2345e30f));
++                cpu::ExpertJobMulti j{};
++                j.blob = blob.data();
++                j.nt = (int) toks.size();
++                for (size_t i = 0; i < toks.size(); ++i) {
++                    j.nact[i] = act[(size_t) toks[i]].data();   // no Q2_0 gate/up here: `act` stays unread
++                    j.out[i] = out[i].data();
++                }
++                pool.run_split_multi_native(f, &j, 1);
++            };
++            std::vector<std::vector<float>> batch, alone;
++            run({0, 1, 2, 3}, batch);
++            bool same = true;
++            for (int t = 0; t < kTok; ++t) {
++                run({t}, alone);
++                same &= std::memcmp(alone[0].data(), batch[(size_t) t].data(), E * sizeof(float)) == 0;
++                std::vector<std::vector<float>> shifted;
++                run({(t + 1) % kTok, (t + 2) % kTok, (t + 3) % kTok, t}, shifted);
++                same &= std::memcmp(shifted[3].data(), batch[(size_t) t].data(), E * sizeof(float)) == 0;
++            }
++            if (f.gu_act != GGML_TYPE_Q8_K || (!cpu::q2_native_kernels(dt) && f.d_act != GGML_TYPE_Q8_0)) {
++                std::printf("gu %d down %d: activation types %d / %d, not the Q8_K / Q8_0 this test reads\n", gu, dt, f.gu_act, f.d_act);
++                ++bad;
++                continue;
++            }
++            Err gu_err, down_err, e2e;
++            std::vector<float> ff(F);
++            std::vector<uint8_t> hbuf(cpu::kNativeHBytes);
++            static cpu::ActQ a2;
++            auto swiglu_rows = [&](const std::vector<double>& xv) {
++                const std::vector<double> g = matvec(wg, F, E, xv), u = matvec(wu, F, E, xv);
++                std::vector<double> h((size_t) F);
++                for (int r = 0; r < F; ++r) h[(size_t) r] = swiglu_ref(g[(size_t) r], u[(size_t) r]);
++                return h;
++            };
++            for (int t = 0; t < kTok; ++t) {
++                // gate/up: the rows against the activation as the kernels see it
++                const void* a = act[(size_t) t].data();
++                float* ffp = ff.data();
++                cpu::native_gu_rows(f, blob.data(), &a, 1, &ffp, 0, F);
++                gu_err.add(swiglu_rows(q8_k_values(act[(size_t) t].data(), E)), ff.data());
++                // down: the pool's output against the intermediate as the kernels see it (pool.cpp native_quantize)
++                std::vector<double> hq;
++                if (cpu::q2_native_kernels(dt)) {
++                    cpu::act_quant_any(ff.data(), F, a2);
++                    hq = actq_values(a2, F);
++                } else {
++                    cpu::native_quant_h(f, ff.data(), hbuf.data());
++                    hq = q8_0_values(hbuf.data(), F);
++                }
++                down_err.add(matvec(wd, E, F, hq), batch[(size_t) t].data());
++                // end to end, unquantized activations
++                const std::vector<double> xd(x[(size_t) t].begin(), x[(size_t) t].end());
++                e2e.add(matvec(wd, E, F, swiglu_rows(xd)), batch[(size_t) t].data());
++            }
++            worst_rel = std::max({worst_rel, gu_err.rel, down_err.rel});
++            const bool ok = same && gu_err.rel <= kExact && down_err.rel <= kExact && std::isfinite(e2e.abs);
++            bad += !ok;
++            std::printf("gu %-7s down %-6s gate/up rel %.2g  down rel %.2g (abs %.3g)  end-to-end abs %.4g rel %.3g  "
++                        "batch-independent %s  %s\n",
++                        ggml_type_name((ggml_type) gu), ggml_type_name((ggml_type) dt), gu_err.rel, down_err.rel,
++                        down_err.abs, e2e.abs, e2e.rel, same ? "yes" : "NO", ok ? "ok" : "FAIL");
++        }
++    std::printf("inkling2_native_expert_cpu_parity: %d pairs, worst stage rel %.3g (limit %.0e), %d failed\n", pairs,
++                worst_rel, kExact, bad);
++    return bad ? 1 : 0;
++}
+diff --git a/tools/convert/convert.py b/tools/convert/convert.py
+index a54c0d1..2db0eee 100644
+--- a/tools/convert/convert.py
++++ b/tools/convert/convert.py
+@@ -1015,7 +1015,12 @@ def main():
+             ap.error("--mmproj is required unless --no-vision")
+         convert_bf16(a)
+         return
+-    arch = A.for_architecture(source_architecture(Path(a.gguf[0])))
++    src_arch = source_architecture(Path(a.gguf[0]))
++    if src_arch in ("inkling2_loop", "inkling2"):
++        import inkling2_gguf as IG
++        IG.build(a, Job, source_paths, export_tokenizer, fingerprint, die)
++        return
++    arch = A.for_architecture(src_arch)
+     if arch.side_sections:
+         a.name = a.name or arch.default_name(a.gguf[0], {}, bool(a.sections_from))
+         if not a.no_vision and not a.mmproj and not a.sections_from:
+diff --git a/tools/convert/inkling2_gguf.py b/tools/convert/inkling2_gguf.py
+new file mode 100644
+index 0000000..ce9f8be
+--- /dev/null
++++ b/tools/convert/inkling2_gguf.py
+@@ -0,0 +1,525 @@
++"""An inkling2 pack (Inkling 2 Mini) from an inkling2_loop GGUF (`general.architecture = inkling2_loop`): BF16, F16,
++Q8_0, or a mixed-type quantization such as ISTA-DASLab's GSQ-RCO builds (IQ/Q2_0 experts, K-quant attention), for
++tools/convert/convert.py.
++
++  experts             routed experts per layer, [gate | up | down] (llama.cpp's fused gate_up is gate rows, then up rows):
++                        BF16/F16 source:   NVFP4 (type 40) blocks + FP32 scale tail {s_gate, s_up, s_down, 0}
++                        quantized source:  the GGUF's blocks as stored, each layer in its own gate_up and down types
++                                           (STORED_GATE_UP_TYPES / STORED_DOWN_TYPES), no scale tail
++  experts.layout      one `layer gu_type d_type offset blob_bytes` line per layer
++  gguf                all other tensors in Basalt's inkling2 names:
++                        attention projections -> Q8_0 (passthrough if Q8_0, else ggml reference rounding of the
++                                                 BF16/F16 values or of the dequantized K-quant/IQ4_XS values)
++                        token_embd, output    -> BF16 (dequantized if quantized; trimmed to vocab_size_unpadded)
++                        loop_*_ctrl_*         -> BF16 (rounded from F32/F16 if needed)
++                        norms, convs, clips, router, bias, queries -> F32
++  vision/mmproj       copied from --mmproj or --sections-from if supplied
++  tokenizer/*, meta   extracted from the source GGUF
++
++Needs numpy.
++"""
++from __future__ import annotations
++
++import json
++import multiprocessing
++import pathlib
++import re
++import sys
++import tempfile
++import time
++
++import numpy as np
++
++import checkpoint as C
++import hy4flash_bf16 as H
++import model_sections as S
++
++HERE = pathlib.Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++import ggufq  # noqa: E402
++from gguf_reader import BLOCK_GEOMETRY, GGUFFile, TensorInfo  # noqa: E402
++from gguf_writer import GGUFWriter  # noqa: E402
++from model_file import ModelFile, TENSOR_ALIGN, ModelWriter, Stream  # noqa: E402
++
++ARCH = "inkling2"
++TYPE_ID = {"F32": 0, "Q8_0": 8, "BF16": 30, "NVFP4": 40}
++Q8_0 = 8
++NVFP4 = 40
++EXPERTS_PER_JOB = 16
++FLOAT_TYPES = ("F32", "BF16", "F16")
++# Expert encodings copied as stored: the engine's native expert kernels (CUDA kernels::native_expert_layout and the CPU
++# cpu::native_fmt) read them in place, gate/up and down each in its own type. Not Q2_0 gate/up: the CPU's Q2_0 gate/up
++# rows (kernels/cpu/pool.cpp native_gu_range) have no softcapped SwiGLU. Down rows are 1152 wide: 32- or 64-value blocks.
++STORED_GATE_UP_TYPES = frozenset({"Q8_0", "IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S"})
++STORED_DOWN_TYPES = frozenset({"Q8_0", "Q2_0", "IQ4_NL"})
++# Quantized types tools/ggufq.py dequantizes (dense tensors are rounded from their values to the engine's types).
++DEQUANT_TYPES = frozenset(t.name for t in ggufq.GGMLQuantizationType if t.name not in FLOAT_TYPES)
++
++# Attention projection suffixes (after `blk.N.`) that the inkling2 engine requires in Q8_0.
++Q8_SUFFIXES = frozenset({
++    "attn_q.weight",
++    "attn_k.weight",
++    "attn_v.weight",
++    "attn_rel.weight",
++    "attn_gate.weight",
++    "attn_sink.weight",
++    "attn_output.weight",
++    "attn_k_conv_proj.weight",
++    "attn_v_conv_proj.weight",
++})
++
++# GGUF tensor name rewrites (suffix after `blk.N.`).
++RENAME_SUFFIX = {
++    "attn_sink_proj.weight": "attn_sink.weight",
++}
++
++CTRL_RE = re.compile(r"^loop_(q|k|v|ffn)_ctrl_(down|gain|forget)\.weight$")
++EXPERT_RE = re.compile(r"^blk\.(\d+)\.(ffn_gate_up_exps|ffn_down_exps)\.weight$")
++
++
++def _f32_to_bf16(x: np.ndarray) -> np.ndarray:
++    """Round float32 array to BF16 (uint16) using round-to-nearest-even."""
++    u = np.ascontiguousarray(x, dtype="<f4").view("<u4")
++    # Preserve NaN payloads; round-to-nearest-even for finite/inf
++    lsb = (u >> 16) & 1
++    rounded = u + np.uint32(0x7FFF) + lsb
++    is_nan = (u & np.uint32(0x7FFFFFFF)) > np.uint32(0x7F800000)
++    out = (rounded >> 16).astype("<u2")
++    if is_nan.any():
++        out = np.where(is_nan, ((u >> 16) | np.uint32(0x0040)).astype("<u2"), out)
++    return out
++
++
++def _read_f32(path: str, offset: int, nbytes: int, type_name: str) -> np.ndarray:
++    buf = H.pread(path, offset, nbytes)
++    if type_name == "F32":
++        return np.frombuffer(buf, dtype="<f4").copy()
++    if type_name == "BF16":
++        return H.bf16_values(buf)
++    if type_name == "F16":
++        return np.frombuffer(buf, dtype="<f2").astype(np.float32)
++    if type_name in DEQUANT_TYPES:
++        raw = np.frombuffer(buf, dtype=np.uint8)
++        return ggufq.dequantize(raw, ggufq.GGMLQuantizationType[type_name]).astype(np.float32).reshape(-1)
++    raise S.ConvertError(f"unsupported tensor type {type_name} for float read")
++
++
++def _row_bytes(type_name: str, cols: int) -> int:
++    """Bytes of one row of `cols` values in a ggml type."""
++    block_elems, block_bytes = BLOCK_GEOMETRY[type_name]
++    if cols % block_elems:
++        raise S.ConvertError(f"{type_name} width {cols} is not a multiple of {block_elems}")
++    return cols // block_elems * block_bytes
++
++
++def _read_bf16_bytes(path: str, offset: int, nbytes: int, type_name: str) -> bytes:
++    if type_name == "BF16":
++        return bytes(H.pread(path, offset, nbytes))
++    # whole blocks at a time (a block dequantizes on its own), so a quantized output head never sits in RAM as F32
++    step = BLOCK_GEOMETRY[type_name][1] * ((64 << 20) // BLOCK_GEOMETRY[type_name][1])
++    return b"".join(_f32_to_bf16(_read_f32(path, offset + o, min(step, nbytes - o), type_name)).tobytes()
++                    for o in range(0, nbytes, step))
++
++
++def _expert_nvfp4_job(args):
++    """Quantize experts [e0, e1) of one layer from stacked BF16/F16 [gate; up] and down to NVFP4."""
++    gu_path, gu_off, gu_type, dn_path, dn_off, dn_type, inter, hidden, e0, e1 = args
++    eb_bps = 2  # BF16 or F16
++    gu_eb = 2 * inter * hidden * eb_bps
++    dn_eb = hidden * inter * eb_bps
++    out = []
++    for e in range(e0, e1):
++        gu = _read_f32(gu_path, gu_off + e * gu_eb, gu_eb, gu_type).reshape(2 * inter, hidden)
++        dn = _read_f32(dn_path, dn_off + e * dn_eb, dn_eb, dn_type).reshape(hidden, inter)
++        gate, up = gu[:inter], gu[inter:]
++        tail = []
++        for mat in (gate, up, dn):
++            if not np.isfinite(mat).all():
++                return f"expert {e}: a non-finite value"
++            gs = H.Q.fp4q_global(float(np.abs(mat).max()))
++            codes, sc = H.Q.fp4q_rows(mat, gs)
++            out.append(C.nvfp4_rows(codes, sc).tobytes())
++            tail.append(gs)
++        out.append(np.array(tail + [0.0], dtype="<f4").tobytes())
++    return b"".join(out)
++
++
++def _expert_stored_job(args):
++    """Copy experts [e0, e1) of one layer as stored: [gate | up | down] blobs (gate_up is gate rows, then up rows)."""
++    gu_path, gu_off, gu_eb, dn_path, dn_off, dn_eb, e0, e1 = args
++    out = []
++    for e in range(e0, e1):
++        out.append(bytes(H.pread(gu_path, gu_off + e * gu_eb, gu_eb)))
++        out.append(bytes(H.pread(dn_path, dn_off + e * dn_eb, dn_eb)))
++    return b"".join(out)
++
++
++def _scalar(val):
++    if isinstance(val, list):
++        if not val:
++            raise S.ConvertError("empty per-layer metadata array")
++        if len(set(val)) != 1:
++            raise S.ConvertError(f"varying per-layer metadata {val[:4]}... is not supported")
++        return val[0]
++    return val
++
++
++def _map_kv(src_kv: dict, name: str, expert_type: int) -> dict:
++    """Translate `inkling2_loop.*` GGUF metadata to Basalt's `inkling2.*` metadata."""
++    src_arch = src_kv.get("general.architecture", "inkling2_loop")
++    P = src_arch + "."
++    A = ARCH + "."
++
++    def req(key: str):
++        if P + key not in src_kv:
++            raise S.ConvertError(f"missing GGUF metadata key {P + key}")
++        return src_kv[P + key]
++
++    n_layers = int(req("block_count"))
++    n_head = int(_scalar(req("attention.head_count")))
++    n_head_kv = int(_scalar(req("attention.head_count_kv")))
++    head_dim = int(req("attention.key_length"))
++    if P + "attention.key_length_swa" in src_kv and int(src_kv[P + "attention.key_length_swa"]) != head_dim:
++        raise S.ConvertError("sliding-window key_length differs from full key_length")
++    rel_extent = int(req("attention.relative_extent"))
++    swa_window = int(req("attention.sliding_window"))
++    if rel_extent != swa_window:
++        raise S.ConvertError("attention.relative_extent differs from attention.sliding_window")
++
++    gate_cap = float(src_kv.get(P + "activation.situ_beta", src_kv.get(P + "expert_gate_softcap", 4.0)))
++    up_cap = float(src_kv.get(P + "activation.situ_linear_beta", src_kv.get(P + "expert_up_softcap", 25.0)))
++
++    kv: dict = {
++        "general.architecture": ARCH,
++        "general.type": "model",
++        "general.name": name,
++        "general.file_type": expert_type,
++        "general.quantization_version": 2,
++    }
++    for k in ("general.sampling.temp", "general.license", "general.license.link"):
++        if k in src_kv:
++            kv[k] = src_kv[k]
++
++    kv.update({
++        A + "block_count": n_layers,
++        A + "context_length": int(req("context_length")),
++        A + "embedding_length": int(req("embedding_length")),
++        A + "vocab_size": int(req("vocab_size")),
++        A + "attention.head_count": n_head,
++        A + "attention.head_count_kv": n_head_kv,
++        A + "attention.key_length": head_dim,
++        A + "attention.layer_norm_rms_epsilon": C.f32(req("attention.layer_norm_rms_epsilon")),
++        A + "attention.sliding_window": swa_window,
++        A + "attention.sliding_window_pattern": [bool(x) for x in req("attention.sliding_window_pattern")],
++        A + "attention.relative_length": int(req("attention.relative_length")),
++        A + "attention.relative_extent": rel_extent,
++        A + "attention.qk_clip": C.f32(req("attention.qk_clip")),
++        A + "attention.relative_clip": C.f32(req("attention.relative_clip")),
++        A + "attention.log_scale_floor": int(req("attention.log_scale_floor")),
++        A + "attention.log_scale_alpha": C.f32(req("attention.log_scale_alpha")),
++        A + "shortconv.l_cache": int(req("shortconv.l_cache")),
++        A + "attn_res.block_size": int(req("attn_res.block_size")),
++        A + "expert_count": int(req("expert_count")),
++        A + "expert_used_count": int(req("expert_used_count")),
++        A + "expert_feed_forward_length": int(req("expert_feed_forward_length")),
++        A + "expert_weights_scale": C.f32(req("expert_weights_scale")),
++        A + "expert_gate_softcap": C.f32(gate_cap),
++        A + "expert_up_softcap": C.f32(up_cap),
++        A + "final_logit_softcapping": C.f32(req("final_logit_softcapping")),
++        A + "loop.start": int(req("loop.start")),
++        A + "loop.end": int(req("loop.end")),
++        A + "loop.count": int(req("loop.count")),
++        A + "loop.gate_rank": int(req("loop.gate_rank")),
++        A + "image_token_id": int(src_kv.get(P + "image_token_id", 200054)),
++    })
++
++    # Copy tokenizer.* keys from source GGUF
++    for k, v in src_kv.items():
++        if k.startswith("tokenizer."):
++            kv[k] = v
++    return kv
++
++
++def _dst_name(src_name: str) -> str:
++    m = re.match(r"^(blk\.\d+\.)(.+)$", src_name)
++    if not m:
++        return src_name
++    prefix, suffix = m.group(1), m.group(2)
++    return prefix + RENAME_SUFFIX.get(suffix, suffix)
++
++
++def _target_form(dst_name: str, src_type: str) -> str:
++    """Target tensor format inside the pack's `gguf` section."""
++    if dst_name in ("token_embd.weight", "output.weight"):
++        if src_type not in FLOAT_TYPES and src_type not in DEQUANT_TYPES:
++            raise S.ConvertError(f"{dst_name} is {src_type}; inkling2 GGUF conversion supports BF16/F16/F32 or "
++                                 f"{'/'.join(sorted(DEQUANT_TYPES))} embeddings/head (rounded to BF16)")
++        return "BF16"
++    suffix = re.sub(r"^blk\.\d+\.", "", dst_name)
++    if suffix in Q8_SUFFIXES:
++        if src_type not in FLOAT_TYPES and src_type not in DEQUANT_TYPES:
++            raise S.ConvertError(
++                f"{dst_name} is {src_type}; inkling2 dense projections are rounded to Q8_0 from BF16/F16/F32 or "
++                f"{'/'.join(sorted(DEQUANT_TYPES))}")
++        return "Q8_0"
++    if CTRL_RE.match(suffix):
++        if src_type not in ("BF16", "F16", "F32"):
++            raise S.ConvertError(f"{dst_name} is {src_type}; inkling2 loop controllers require BF16/F16/F32")
++        return "BF16"
++    if src_type not in ("F32", "BF16", "F16"):
++        raise S.ConvertError(f"{dst_name} is {src_type}; expected F32/BF16/F16")
++    return "F32"
++
++
++def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
++    out = pathlib.Path(a.out)
++    partial = pathlib.Path(str(out) + ".partial")
++    if out.exists() and not a.force:
++        die(f"{out} exists (use --force to overwrite)")
++    try:
++        paths = source_paths(a.gguf)
++    except S.ConvertError as e:
++        die(str(e))
++
++    shards = [GGUFFile(p) for p in paths]
++    src_kv = shards[0].metadata
++    src_arch = src_kv.get("general.architecture", "")
++    if src_arch not in ("inkling2_loop", "inkling2"):
++        die(f"{paths[0].name}: expected architecture inkling2_loop, got {src_arch!r}")
++
++    name = a.name or src_kv.get("general.name") or paths[0].stem
++    P = src_arch + "."
++    n_layers = int(src_kv[P + "block_count"])
++    n_expert = int(src_kv[P + "expert_count"])
++    hidden = int(src_kv[P + "embedding_length"])
++    inter = int(src_kv[P + "expert_feed_forward_length"])
++    unpadded_vocab = int(src_kv.get(P + "vocab_size_unpadded", src_kv[P + "vocab_size"]))
++
++    # Index all tensors across shards
++    experts_gu: dict[int, tuple[str, TensorInfo, int]] = {}
++    experts_dn: dict[int, tuple[str, TensorInfo, int]] = {}
++    gguf_items: list[tuple[str, str, TensorInfo, int, str]] = []  # (dst_name, path, ti, file_off, dst_form)
++
++    for sh in shards:
++        pstr = str(sh.path)
++        for ti in sh.tensors:
++            foff = sh.data_start + ti.offset
++            em = EXPERT_RE.match(ti.name)
++            if em:
++                layer, kind = int(em.group(1)), em.group(2)
++                if kind == "ffn_gate_up_exps":
++                    experts_gu[layer] = (pstr, ti, foff)
++                else:
++                    experts_dn[layer] = (pstr, ti, foff)
++                continue
++            dname = _dst_name(ti.name)
++            try:
++                form = _target_form(dname, ti.type_name)
++            except S.ConvertError as e:
++                die(str(e))
++            gguf_items.append((dname, pstr, ti, foff, form))
++
++    # Validate expert layers & determine target expert type
++    if len(experts_gu) != n_layers or len(experts_dn) != n_layers:
++        die(f"expected {n_layers} expert layers, found {len(experts_gu)} gate_up and {len(experts_dn)} down")
++    sample_type = experts_gu[0][1].type_name
++    nvfp4 = sample_type in ("BF16", "F16")
++    if not nvfp4 and sample_type not in STORED_GATE_UP_TYPES:
++        die(f"blk.0.ffn_gate_up_exps.weight is {sample_type}; inkling2 GGUF conversion supports BF16, F16 "
++            f"(rounded to NVFP4) and {', '.join(sorted(STORED_GATE_UP_TYPES))} (as stored)")
++
++    # per layer: (gate_up type name, down type name, per-expert gate_up bytes, per-expert down bytes)
++    layer_types: list[tuple[str, str, int, int]] = []
++    for l in range(n_layers):
++        gt, dt = experts_gu[l][1].type_name, experts_dn[l][1].type_name
++        if nvfp4:
++            for kind, t in (("gate_up", gt), ("down", dt)):
++                if t != sample_type:
++                    die(f"layer {l} {kind} experts are {t}; a {sample_type} source must be {sample_type} throughout")
++            layer_types.append((gt, dt, 0, 0))
++            continue
++        for kind, t, allowed in (("gate_up", gt, STORED_GATE_UP_TYPES), ("down", dt, STORED_DOWN_TYPES)):
++            if t not in allowed:
++                die(f"layer {l} {kind} experts are {t}; quantized inkling2 {kind} experts must be one of "
++                    f"{', '.join(sorted(allowed))}")
++        try:
++            gu_eb, dn_eb = 2 * inter * _row_bytes(gt, hidden), hidden * _row_bytes(dt, inter)
++        except S.ConvertError as e:
++            die(f"layer {l} experts: {e}")
++        for kind, (_, ti, _), eb in (("gate_up", experts_gu[l], gu_eb), ("down", experts_dn[l], dn_eb)):
++            if ti.expected_bytes() != n_expert * eb:
++                die(f"layer {l} {kind} experts: {ti.expected_bytes()} bytes, expected {n_expert} x {eb}")
++        layer_types.append((gt, dt, gu_eb, dn_eb))
++
++    if nvfp4:
++        expert_type = NVFP4
++        expert_blob = (2 * inter * S.nvfp4_row_bytes(hidden)
++                       + hidden * S.nvfp4_row_bytes(inter)
++                       + S.NVFP4_TAIL)
++    else:
++        expert_type = experts_gu[0][1].type_id
++
++    kv = _map_kv(src_kv, name, expert_type)
++    base = ModelFile(a.sections_from) if a.sections_from else None
++    mmproj = pathlib.Path(a.mmproj) if a.mmproj else None
++    if mmproj and not mmproj.is_file():
++        die(f"missing --mmproj: {mmproj}")
++
++    t0 = time.monotonic()
++    workers = max(1, a.workers)
++
++    with tempfile.TemporaryDirectory(prefix="basalt_ink_gguf_") as tmp:
++        tmp_dir = pathlib.Path(tmp)
++        tok_files = export_tokenizer(paths[0], tmp_dir)
++
++        mw = ModelWriter(str(partial))
++        try:
++            job = Job(mw)
++            for p in tok_files:
++                job.file(f"tokenizer/{p.name}", p)
++
++            # 1. experts + experts.layout
++            layout_lines = []
++            offset = 0
++            for l in range(n_layers):
++                gt, dt, gu_eb, dn_eb = layer_types[l]
++                if nvfp4:
++                    layout_lines.append((l, NVFP4, NVFP4, offset, expert_blob))
++                    offset += n_expert * expert_blob
++                else:
++                    gu_ti, dn_ti = experts_gu[l][1], experts_dn[l][1]
++                    layout_lines.append((l, gu_ti.type_id, dn_ti.type_id, offset, gu_eb + dn_eb))
++                    offset += n_expert * (gu_eb + dn_eb)
++            total_exp_bytes = offset
++
++            def expert_chunks():
++                with multiprocessing.Pool(workers) as pool:
++                    for l in range(n_layers):
++                        gu_p, _, gu_off = experts_gu[l]
++                        dn_p, _, dn_off = experts_dn[l]
++                        _, _, gu_eb, dn_eb = layer_types[l]
++                        tasks = []
++                        for e0 in range(0, n_expert, EXPERTS_PER_JOB):
++                            e1 = min(e0 + EXPERTS_PER_JOB, n_expert)
++                            if nvfp4:
++                                tasks.append((gu_p, gu_off, sample_type, dn_p, dn_off, sample_type,
++                                              inter, hidden, e0, e1))
++                            else:
++                                tasks.append((gu_p, gu_off, gu_eb, dn_p, dn_off, dn_eb, e0, e1))
++                        fn = _expert_nvfp4_job if nvfp4 else _expert_stored_job
++                        for chunk in pool.imap(fn, tasks):
++                            if isinstance(chunk, str):
++                                die(f"layer {l}: {chunk}")
++                            yield chunk
++
++            job.chunks("experts", expert_chunks(), total_exp_bytes)
++
++            if nvfp4:
++                layout_txt = S.nvfp4_layout_text(n_expert, total_exp_bytes, layout_lines)
++            else:
++                hdr = f"# experts v6: layer gu_type d_type offset blob_bytes (n_expert {n_expert}, total {total_exp_bytes})\n"
++                layout_txt = (hdr + "".join(
++                    f"{l} {gt} {dt} {off} {nb}\n" for l, gt, dt, off, nb in layout_lines
++                )).encode("utf-8")
++            job.bytes("experts.layout", layout_txt)
++
++            # 2. gguf section (all non-expert tensors)
++            gguf_entries: dict[str, dict] = {}
++            gw = GGUFWriter()
++            for k, v in kv.items():
++                if isinstance(v, list) and not v:
++                    gw.add(k, v, "array:string")
++                else:
++                    gw.add(k, v)
++
++            prepared: list[tuple[str, list[int], str, bytes]] = []
++            for dname, pstr, ti, foff, form in gguf_items:
++                shape = list(ti.shape)
++                nbytes = ti.expected_bytes()
++                if dname in ("token_embd.weight", "output.weight") and len(shape) == 2 and shape[1] > unpadded_vocab:
++                    # Trim padded vocab rows (GGUF shape is [cols, rows])
++                    cols = shape[0]
++                    keep_bytes = unpadded_vocab * _row_bytes(ti.type_name, cols)
++                    data = _read_bf16_bytes(pstr, foff, keep_bytes, ti.type_name)
++                    shape[1] = unpadded_vocab
++                elif form == "Q8_0":
++                    if ti.type_name == "Q8_0":
++                        data = bytes(H.pread(pstr, foff, nbytes))
++                    else:
++                        arr = _read_f32(pstr, foff, nbytes, ti.type_name).reshape(-1, shape[0])
++                        data = S.q8_0(arr)
++                elif form == "BF16":
++                    data = _read_bf16_bytes(pstr, foff, nbytes, ti.type_name)
++                else:  # F32
++                    if dname.endswith(".attn_rel_bias.weight") and len(shape) == 2 and shape[0] < shape[1]:
++                        # llama.cpp stores [d_rel, rel_extent]; Basalt expects [rel_extent, d_rel]
++                        arr = _read_f32(pstr, foff, nbytes, ti.type_name).reshape(shape[1], shape[0])
++                        data = np.ascontiguousarray(arr.T, dtype="<f4").tobytes()
++                        shape = [shape[1], shape[0]]
++                    elif ti.type_name == "F32":
++                        data = bytes(H.pread(pstr, foff, nbytes))
++                    else:
++                        data = _read_f32(pstr, foff, nbytes, ti.type_name).tobytes()
++                prepared.append((dname, shape, form, data))
++
++            # Write gguf section
++            gguf_tmp = tmp_dir / "model.gguf"
++            for dname, shape, form, data in prepared:
++                gw.add_raw(dname, shape, form, data)
++            gw.write(gguf_tmp)
++            # Record tensor offsets for meta
++            g_out = GGUFFile(gguf_tmp)
++            for ti in g_out.tensors:
++                gguf_entries[ti.name] = {
++                    "type": ti.type_name,
++                    "type_id": ti.type_id,
++                    "shape": list(ti.shape),
++                    "bytes": ti.expected_bytes(),
++                    "offset": g_out.data_start + ti.offset,
++                }
++            job.file("gguf", gguf_tmp)
++
++            # 3. Optional vision/mmproj
++            vision_meta = None
++            if mmproj:
++                job.file("vision/mmproj", mmproj)
++                vision_meta = {"projector": "inkling2v", "source": mmproj.name}
++            elif base and "vision/mmproj" in base.sections:
++                off, sz = base.sections["vision/mmproj"][:2]
++                def _copy_mmproj():
++                    with open(base.path, "rb") as bf:
++                        bf.seek(off)
++                        rem = sz
++                        while rem > 0:
++                            chunk = bf.read(min(rem, 64 << 20))
++                            if not chunk:
++                                break
++                            rem -= len(chunk)
++                            yield chunk
++                job.chunks("vision/mmproj", _copy_mmproj(), sz)
++                bmeta = json.loads(base.read("meta"))
++                vision_meta = bmeta.get("vision")
++
++            # 4. meta
++            meta = {
++                "format": "basalt",
++                "version": 2,
++                "name": name,
++                "arch": ARCH,
++                "converter": {"tool": "tools/convert/convert.py"},
++                "sources": [fingerprint(p) for p in paths],
++                "gguf_kv": kv,
++                "tensors": gguf_entries,
++                "license": {"name": str(kv.get("general.license", "apache-2.0"))},
++            }
++            if vision_meta:
++                meta["vision"] = vision_meta
++            job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
++            mw.close()
++        except BaseException:
++            if partial.exists():
++                partial.unlink()
++            raise
++
++        partial.replace(out)
++    print(f"done: {out} ({out.stat().st_size / (1 << 30):.2f} GiB) in {time.monotonic() - t0:.1f} s")
+diff --git a/tools/convert/test_inkling2_gguf.py b/tools/convert/test_inkling2_gguf.py
+new file mode 100644
+index 0000000..d117019
+--- /dev/null
++++ b/tools/convert/test_inkling2_gguf.py
+@@ -0,0 +1,312 @@
++"""Unit tests for tools/convert/inkling2_gguf.py (Inkling 2 GGUF -> .basalt conversion)."""
++from __future__ import annotations
++
++import json
++import pathlib
++import subprocess
++import sys
++import tempfile
++import unittest
++
++import numpy as np
++
++ROOT = pathlib.Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT / "tools"))
++sys.path.insert(0, str(ROOT / "tools" / "convert"))
++
++from gguf_reader import GGUFFile  # noqa: E402
++from gguf_writer import GGUFWriter  # noqa: E402
++from model_file import ModelFile  # noqa: E402
++import inkling2_gguf as IG  # noqa: E402
++import model_sections as S  # noqa: E402
++
++
++# mode MIXED: an ISTA GSQ-RCO-shaped GGUF. Per layer (gate_up, down) expert types, and the dense types.
++MIXED_EXPERTS = [("IQ1_S", "Q2_0"), ("IQ3_S", "IQ4_NL")]
++MIXED_DENSE = {"attn_q.weight": "Q5_K", "attn_k.weight": "IQ4_XS", "attn_v.weight": "Q8_0",
++               "attn_output.weight": "Q6_K", "attn_sink_proj.weight": "BF16"}
++MIXED_OUTPUT = "Q6_K"
++# byte offsets of each block's fp16 scales, set to a small finite value so the dequantized weights are finite
++_FP16_FIELDS = {"Q5_K": (0, 2), "Q6_K": (208,), "IQ4_XS": (0,)}
++
++
++def _random_blocks(rng: np.random.RandomState, type_name: str, n_values: int) -> bytes:
++    """Random blocks of a quantized type; their scale fields finite where the type is dequantized by the test."""
++    block_elems, block_bytes = IG.BLOCK_GEOMETRY[type_name]
++    b = rng.randint(0, 256, size=(n_values // block_elems, block_bytes)).astype(np.uint8)
++    for off in _FP16_FIELDS.get(type_name, ()):
++        d = (rng.rand(b.shape[0]) * 2e-3 + 1e-4).astype(np.float16)
++        b[:, off:off + 2] = d.view(np.uint8).reshape(-1, 2)
++    return b.tobytes()
++
++
++def _write_synthetic_inkling2_gguf(path: pathlib.Path, mode: str = "BF16") -> None:
++    """Create a tiny valid inkling2_loop GGUF (2 layers, 2 experts, hidden=64 (MIXED: 256), inter=64)."""
++    rng = np.random.RandomState(42)
++    n_layers = 2
++    n_expert = 2
++    hidden = 256 if mode == "MIXED" else 64
++    inter = 64
++    vocab_padded = 16
++    vocab_unpadded = 12
++
++    gw = GGUFWriter()
++    gw.add("general.architecture", "inkling2_loop")
++    gw.add("general.type", "model")
++    gw.add("general.name", f"Inkling2-Tiny-{mode}")
++    gw.add("general.license", "apache-2.0")
++    gw.add("general.sampling.temp", 1.0, "f32")
++    gw.add("inkling2_loop.block_count", n_layers, "u32")
++    gw.add("inkling2_loop.context_length", 1024, "u32")
++    gw.add("inkling2_loop.embedding_length", hidden, "u32")
++    gw.add("inkling2_loop.vocab_size", vocab_padded, "u32")
++    gw.add("inkling2_loop.vocab_size_unpadded", vocab_unpadded, "u32")
++    gw.add("inkling2_loop.attention.head_count", [2] * n_layers, "array:u32")
++    gw.add("inkling2_loop.attention.head_count_kv", [1] * n_layers, "array:u32")
++    gw.add("inkling2_loop.attention.key_length", 32, "u32")
++    gw.add("inkling2_loop.attention.key_length_swa", 32, "u32")
++    gw.add("inkling2_loop.attention.layer_norm_rms_epsilon", 1e-6, "f32")
++    gw.add("inkling2_loop.attention.sliding_window", 64, "u32")
++    gw.add("inkling2_loop.attention.sliding_window_pattern", [True, False], "array:bool")
++    gw.add("inkling2_loop.attention.relative_length", 8, "u32")
++    gw.add("inkling2_loop.attention.relative_extent", 64, "u32")
++    gw.add("inkling2_loop.attention.qk_clip", 22.6, "f32")
++    gw.add("inkling2_loop.attention.relative_clip", 8.0, "f32")
++    gw.add("inkling2_loop.attention.log_scale_floor", 64, "u32")
++    gw.add("inkling2_loop.attention.log_scale_alpha", 0.1, "f32")
++    gw.add("inkling2_loop.shortconv.l_cache", 4, "u32")
++    gw.add("inkling2_loop.attn_res.block_size", 2, "u32")
++    gw.add("inkling2_loop.expert_count", n_expert, "u32")
++    gw.add("inkling2_loop.expert_used_count", 1, "u32")
++    gw.add("inkling2_loop.expert_feed_forward_length", inter, "u32")
++    gw.add("inkling2_loop.expert_weights_scale", 8.0, "f32")
++    gw.add("inkling2_loop.activation.situ_beta", 4.0, "f32")
++    gw.add("inkling2_loop.activation.situ_linear_beta", 25.0, "f32")
++    gw.add("inkling2_loop.final_logit_softcapping", 30.0, "f32")
++    gw.add("inkling2_loop.loop.start", 1, "u32")
++    gw.add("inkling2_loop.loop.end", 2, "u32")
++    gw.add("inkling2_loop.loop.count", 2, "u32")
++    gw.add("inkling2_loop.loop.gate_rank", 16, "u32")
++
++    # Minimal tokenizer metadata
++    toks = [f"t{i}" for i in range(vocab_unpadded)]
++    gw.add("tokenizer.ggml.model", "gpt2")
++    gw.add("tokenizer.ggml.tokens", toks, "array:string")
++    gw.add("tokenizer.ggml.token_type", [1] * vocab_unpadded, "array:i32")
++    gw.add("tokenizer.ggml.merges", [], "array:string")
++    gw.add("tokenizer.chat_template", "{{ messages }}")
++
++    def add_mat(name: str, shape: list[int], fmt: str):
++        arr = rng.randn(*reversed(shape)).astype(np.float32) * 0.05
++        if fmt == "F32":
++            gw.add_raw(name, shape, "F32", arr.tobytes())
++        elif fmt == "BF16":
++            gw.add_raw(name, shape, "BF16", IG._f32_to_bf16(arr).tobytes())
++        elif fmt == "Q8_0":
++            gw.add_raw(name, shape, "Q8_0", S.q8_0(arr.reshape(-1, shape[0])))
++        elif fmt == "Q4_K" and mode == "Q4_K":
++            # Dummy Q4_K bytes for refusal test
++            gw.add_raw(name, shape, "Q4_K", b"\x00" * (arr.size // 256 * 144))
++        else:
++            gw.add_raw(name, shape, fmt, _random_blocks(rng, fmt, arr.size))
++
++    mixed = mode == "MIXED"
++    add_mat("token_embd.weight", [hidden, vocab_padded], "BF16")
++    add_mat("output.weight", [hidden, vocab_padded], MIXED_OUTPUT if mixed else "BF16")
++    add_mat("token_embd_norm.weight", [hidden], "F32")
++    add_mat("output_norm.weight", [hidden], "F32")
++    add_mat("output_res_query.weight", [hidden], "F32")
++
++    proj_fmt = "Q8_0" if mode == "Q8_0" else "BF16"
++    exp_fmt = mode
++
++    def dense(suffix: str) -> str:
++        return MIXED_DENSE[suffix] if mixed else proj_fmt
++
++    for l in range(n_layers):
++        add_mat(f"blk.{l}.attn_q.weight", [hidden, hidden], dense("attn_q.weight"))
++        add_mat(f"blk.{l}.attn_k.weight", [hidden, 32], dense("attn_k.weight"))
++        add_mat(f"blk.{l}.attn_v.weight", [hidden, 32], dense("attn_v.weight"))
++        add_mat(f"blk.{l}.attn_output.weight", [hidden, hidden], dense("attn_output.weight"))
++        add_mat(f"blk.{l}.attn_sink_proj.weight", [hidden, 2], dense("attn_sink_proj.weight"))
++        add_mat(f"blk.{l}.attn_rel_bias.weight", [8, 64], "F32")
++        add_mat(f"blk.{l}.attn_norm.weight", [hidden], "F32")
++        add_mat(f"blk.{l}.ffn_norm.weight", [hidden], "F32")
++        add_mat(f"blk.{l}.ffn_gate_inp.weight", [hidden, n_expert], "F32")
++        add_mat(f"blk.{l}.exp_probs_b.bias", [n_expert], "F32")
++        gu_fmt, dn_fmt = MIXED_EXPERTS[l] if mixed else (exp_fmt, exp_fmt)
++        add_mat(f"blk.{l}.ffn_gate_up_exps.weight", [hidden, 2 * inter, n_expert], gu_fmt)
++        add_mat(f"blk.{l}.ffn_down_exps.weight", [inter, hidden, n_expert], dn_fmt)
++        if l == 1:
++            add_mat(f"blk.{l}.loop_q_ctrl_down.weight", [2 * hidden, 16], "F32")
++
++    gw.write(path)
++
++
++class Inkling2GgufTest(unittest.TestCase):
++    def _run_convert(self, gguf_path: pathlib.Path, out_path: pathlib.Path):
++        return subprocess.run(
++            [sys.executable, str(ROOT / "tools" / "convert" / "convert.py"),
++             "--gguf", str(gguf_path), "--out", str(out_path), "--workers", "2", "--force"],
++            capture_output=True, text=True,
++        )
++
++    def test_bf16_gguf_to_nvfp4_basalt(self):
++        with tempfile.TemporaryDirectory() as d:
++            td = pathlib.Path(d)
++            src = td / "tiny-bf16.gguf"
++            out = td / "tiny.basalt"
++            _write_synthetic_inkling2_gguf(src, "BF16")
++            r = self._run_convert(src, out)
++            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
++
++            m = ModelFile(str(out))
++            for sec in ("experts", "experts.layout", "gguf", "meta"):
++                self.assertIn(sec, m.sections)
++                self.assertTrue(m.verify(sec))
++            meta = json.loads(m.read("meta"))
++            self.assertEqual(meta["arch"], "inkling2")
++            kv = meta["gguf_kv"]
++            self.assertEqual(kv["general.architecture"], "inkling2")
++            self.assertEqual(kv["inkling2.attention.head_count"], 2)
++            self.assertEqual(kv["inkling2.attention.head_count_kv"], 1)
++            self.assertEqual(kv["inkling2.expert_gate_softcap"], 4.0)
++            self.assertEqual(kv["inkling2.expert_up_softcap"], 25.0)
++
++            tensors = meta["tensors"]
++            # Vocab trimmed from 16 -> 12
++            self.assertEqual(tensors["token_embd.weight"]["shape"], [64, 12])
++            self.assertEqual(tensors["output.weight"]["shape"], [64, 12])
++            # attn_sink_proj renamed to attn_sink and quantized to Q8_0
++            self.assertIn("blk.0.attn_sink.weight", tensors)
++            self.assertEqual(tensors["blk.0.attn_sink.weight"]["type"], "Q8_0")
++            self.assertEqual(tensors["blk.0.attn_q.weight"]["type"], "Q8_0")
++            # Loop controller converted F32 -> BF16
++            self.assertEqual(tensors["blk.1.loop_q_ctrl_down.weight"]["type"], "BF16")
++            # attn_rel_bias transposed [d_rel, rel_extent] -> [rel_extent, d_rel]
++            self.assertEqual(tensors["blk.0.attn_rel_bias.weight"]["shape"], [64, 8])
++
++            # Experts layout is NVFP4 (type 40)
++            layout = m.read("experts.layout").decode()
++            self.assertIn("0 40 40 0 ", layout)
++
++    def test_q8_0_gguf_passthrough(self):
++        with tempfile.TemporaryDirectory() as d:
++            td = pathlib.Path(d)
++            src = td / "tiny-q8.gguf"
++            out = td / "tiny-q8.basalt"
++            _write_synthetic_inkling2_gguf(src, "Q8_0")
++            r = self._run_convert(src, out)
++            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
++
++            m = ModelFile(str(out))
++            layout = m.read("experts.layout").decode()
++            self.assertIn("0 8 8 0 ", layout)
++
++    def test_mixed_quant_gguf(self):
++        """ISTA GSQ-RCO shape: IQ experts kept as stored (Q2_0/IQ4_NL down), K-quant/IQ4_XS attention -> Q8_0,
++        Q6_K output head -> BF16."""
++        with tempfile.TemporaryDirectory() as d:
++            td = pathlib.Path(d)
++            src = td / "tiny-mixed.gguf"
++            out = td / "tiny-mixed.basalt"
++            _write_synthetic_inkling2_gguf(src, "MIXED")
++            r = self._run_convert(src, out)
++            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
++
++            g = GGUFFile(src)
++            by_name = {t.name: t for t in g.tensors}
++
++            def src_raw(name: str) -> bytes:
++                t = by_name[name]
++                with open(src, "rb") as f:
++                    f.seek(g.data_start + t.offset)
++                    return f.read(t.expected_bytes())
++
++            m = ModelFile(str(out))
++            for sec in ("experts", "experts.layout", "gguf", "meta"):
++                self.assertTrue(m.verify(sec))
++
++            # experts: [gate_up of e | down of e] per expert, the GGUF's bytes, each layer in its own types
++            hidden, inter, n_expert = 256, 64, 2
++            want, offset, lines = b"", 0, []
++            for l, (gt, dt) in enumerate(MIXED_EXPERTS):
++                gu, dn = src_raw(f"blk.{l}.ffn_gate_up_exps.weight"), src_raw(f"blk.{l}.ffn_down_exps.weight")
++                gu_eb, dn_eb = len(gu) // n_expert, len(dn) // n_expert
++                self.assertEqual(gu_eb, 2 * inter * IG._row_bytes(gt, hidden))
++                self.assertEqual(dn_eb, hidden * IG._row_bytes(dt, inter))
++                for e in range(n_expert):
++                    want += gu[e * gu_eb:(e + 1) * gu_eb] + dn[e * dn_eb:(e + 1) * dn_eb]
++                ids = {"IQ1_S": 19, "Q2_0": 42, "IQ3_S": 21, "IQ4_NL": 20}
++                lines.append(f"{l} {ids[gt]} {ids[dt]} {offset} {gu_eb + dn_eb}")
++                offset += n_expert * (gu_eb + dn_eb)
++            self.assertEqual(m.read("experts"), want)
++            layout = m.read("experts.layout").decode().splitlines()
++            self.assertEqual(layout[1:], lines)
++
++            meta = json.loads(m.read("meta"))
++            tensors = meta["tensors"]
++            packed = m.read("gguf")
++
++            def pack_raw(name: str) -> bytes:
++                t = tensors[name]
++                return packed[t["offset"]:t["offset"] + t["bytes"]]
++
++            def deq(raw: bytes, type_name: str) -> np.ndarray:
++                return IG.ggufq.dequantize(np.frombuffer(raw, dtype=np.uint8),
++                                           IG.ggufq.GGMLQuantizationType[type_name]).reshape(-1)
++
++            for l in range(2):
++                for suffix, st in MIXED_DENSE.items():
++                    dst = f"blk.{l}." + IG.RENAME_SUFFIX.get(suffix, suffix)
++                    self.assertEqual(tensors[dst]["type"], "Q8_0", dst)
++                    raw = src_raw(f"blk.{l}.{suffix}")
++                    if st == "Q8_0":
++                        self.assertEqual(pack_raw(dst), raw, dst)
++                        continue
++                    ref = deq(raw, st) if st != "BF16" else IG._read_f32(str(src), g.data_start + by_name[
++                        f"blk.{l}.{suffix}"].offset, len(raw), "BF16")
++                    got = deq(pack_raw(dst), "Q8_0")
++                    self.assertTrue(np.isfinite(ref).all(), dst)
++                    # within Q8_0 rounding: d = amax / 127 per 32-value block, codes rounded against d, then d stored
++                    # as fp16 (relative error <= 2^-11): |err| <= d / 2 + 127 * d * 2^-11
++                    step = np.repeat(np.abs(ref.reshape(-1, 32)).max(axis=1) / 127.0, 32)
++                    self.assertTrue((np.abs(got - ref) <= step * (0.5 + 127 / 2048) + 1e-12).all(), dst)
++
++            # output head: Q6_K -> BF16 (round to nearest even), padded vocab rows dropped
++            self.assertEqual(tensors["output.weight"]["type"], "BF16")
++            self.assertEqual(tensors["output.weight"]["shape"], [hidden, 12])
++            ref = deq(src_raw("output.weight"), MIXED_OUTPUT)[:hidden * 12]
++            self.assertEqual(pack_raw("output.weight"), IG._f32_to_bf16(ref).tobytes())
++
++    def test_unsupported_quant_refused(self):
++        with tempfile.TemporaryDirectory() as d:
++            td = pathlib.Path(d)
++            src = td / "tiny-q4k.gguf"
++            out = td / "tiny-q4k.basalt"
++            _write_synthetic_inkling2_gguf(src, "Q4_K")
++            r = self._run_convert(src, out)
++            self.assertNotEqual(r.returncode, 0)
++            self.assertIn("blk.0.ffn_gate_up_exps.weight is Q4_K", r.stderr)
++            self.assertIn("supports BF16, F16 (rounded to NVFP4) and IQ1_M, IQ1_S", r.stderr)
++
++    def test_q2_0_gate_up_refused(self):
++        """Q2_0 gate/up has no softcapped SwiGLU on the CPU: refused, naming the layer."""
++        with tempfile.TemporaryDirectory() as d:
++            td = pathlib.Path(d)
++            src = td / "tiny-q2gu.gguf"
++            out = td / "tiny-q2gu.basalt"
++            saved = list(MIXED_EXPERTS)
++            MIXED_EXPERTS[1] = ("Q2_0", "Q2_0")
++            try:
++                _write_synthetic_inkling2_gguf(src, "MIXED")
++            finally:
++                MIXED_EXPERTS[:] = saved
++            r = self._run_convert(src, out)
++            self.assertNotEqual(r.returncode, 0)
++            self.assertIn("layer 1 gate_up experts are Q2_0", r.stderr)
++            self.assertFalse(out.exists())
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/gguf_writer.py b/tools/gguf_writer.py
+index 961a090..e1e39ed 100644
+--- a/tools/gguf_writer.py
++++ b/tools/gguf_writer.py
+@@ -21,7 +21,8 @@ from gguf_reader import GGUF_MAGIC, GGUFFile  # noqa: E402
+ 
+ # writable ggml_type ids, matching GGML_TYPES in gguf_reader.py
+ TYPE_IDS = {"F32": 0, "F16": 1, "Q5_K": 13, "Q6_K": 14, "Q8_0": 8, "Q2_0": 42, "IQ2_XXS": 16, "IQ1_S": 19, "IQ4_NL": 20,
+-            "MXFP4": 39, "BF16": 30, "Q4_K": 12, "F8_E4M3_RAW": 43}
++            "MXFP4": 39, "BF16": 30, "Q4_K": 12, "F8_E4M3_RAW": 43,
++            "IQ2_XS": 17, "IQ3_XXS": 18, "IQ3_S": 21, "IQ2_S": 22, "IQ4_XS": 23, "IQ1_M": 29}
+ DEFAULT_ALIGNMENT = 32
+ 
+ _META_IDS = {"u8": 0, "i8": 1, "u16": 2, "i16": 3, "u32": 4, "i32": 5, "f32": 6,
+-- 
+2.56.0
+
