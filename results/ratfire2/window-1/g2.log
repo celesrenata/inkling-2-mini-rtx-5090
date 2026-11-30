@@ -1,0 +1,14 @@
+run rf2win: 4 cells -> results/ratfire2/window-1/g2/rf2win
+  1x16Ki    mix=homog:coding     agents=1   ctx/agent=16384   total positions=16384
+  1x16Ki    mix=homog:struct     agents=1   ctx/agent=16384   total positions=16384
+  4x16Ki    mix=homog:coding     agents=4   ctx/agent=16384   total positions=65536
+  4x16Ki    mix=homog:struct     agents=4   ctx/agent=16384   total positions=65536
+calibrated chars/token = 4.000 {'error': 'server_error:{\'type\': \'server_error\', \'message\': "the engine ended (no exit status), last error in its log: basalt: error: inkling2 experts_gate_up: the experts\' formats or shape; the next request restarts it"}'}
+[1/4] 1x16Ki homog:coding ...
+    ok 0/3 err 3 cancelled 0  ttft p50/p95 None/None  agg 0.0 tok/s  jain None
+[2/4] 1x16Ki homog:struct ...
+    ok 0/3 err 3 cancelled 0  ttft p50/p95 None/None  agg 0.0 tok/s  jain None
+[3/4] 4x16Ki homog:coding ...
+    ok 0/12 err 12 cancelled 0  ttft p50/p95 None/None  agg 0.0 tok/s  jain None
+[4/4] 4x16Ki homog:struct ...
+    ok 0/12 err 12 cancelled 0  ttft p50/p95 None/None  agg 0.0 tok/s  jain None

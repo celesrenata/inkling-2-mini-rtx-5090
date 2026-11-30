@@ -1,0 +1,2 @@
+{"exp":"a-mse","ready":1,"load_s":6,"model":"/var/lib/vllm/models/ratfire2-A-mse-allnvfp4-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/b1aa060799b992bf/engine.log"}
+{"exp":"g2","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-G2-IQ3_S-nativedense-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/d948dfaa7873d806/engine.log"}
