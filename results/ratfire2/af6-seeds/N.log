@@ -1,0 +1,12 @@
+inkling2-quality run plan: profile=full3 kv=nvfp4 seed=2001 max-context=144384
+token counter: exact
+  codeedit       32K x20, 128K x10  (30 prompt hashes)
+estimated wall time: 226 s (ESTIMATE from documented speeds, not a measurement)
+done in 248 s; results in results/ratfire2/af6-seeds/codeedit-N-s2001/results.json
+seed 2001 rc=0
+inkling2-quality run plan: profile=full3 kv=nvfp4 seed=2002 max-context=144384
+token counter: exact
+  codeedit       32K x20, 128K x10  (30 prompt hashes)
+estimated wall time: 226 s (ESTIMATE from documented speeds, not a measurement)
+done in 234 s; results in results/ratfire2/af6-seeds/codeedit-N-s2002/results.json
+seed 2002 rc=0

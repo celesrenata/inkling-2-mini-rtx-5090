@@ -18,3 +18,14 @@ Two lost restarts this step (82 s and 18 s of downtime): a pack copy dropped by 
 
 ## Reading
 A-f6 is at least as good as A-mse and is the better A variant to carry forward, but neither KLD nor this sample shows it equal to native on code edits. Settling that needs a second qualification seed (native on live production, no downtime; A-f6 about 8 min of window for code edit alone).
+
+## Two more qualification seeds (2001, 2002), code edit only (2026-11-30 ~10:45-11:05)
+Native on live production (248 s + 234 s, no downtime); A-f6 in one window of 661 s (restored, verified). Raw: `results/ratfire2/af6-seeds/`.
+| seed | native | A-f6 |
+|---|---|---|
+| 2000 | 30/30 | 29/30 |
+| 2001 | 30/30 | 30/30 |
+| 2002 | 30/30 | 30/30 |
+| pooled (n=90, 20 distinct tasks) | 90/90 | 89/90 |
+Paired: 1 worse, 0 better. Items with an unintended change: native 9, A-f6 8. 47 of 90 answers byte-identical to native.
+Reading: on the code-edit qualification set A-f6 is within one item of native (-1.1 pp; with 1 discordant pair the exact test cannot separate them). A-mse's 3-of-30 on seed 2000 now looks partly like seed-2000 bad luck plus a slightly worse rule; A-mse was not rerun on 2001/2002. This clears the specific blocker that stopped A1M; it is not the formal three-seed qualification of the whole suite (toolcall was run on seed 2000 only for A-mse, not for A-f6).
