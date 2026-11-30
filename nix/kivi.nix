@@ -7,8 +7,8 @@ let
   # the frozen canary candidate: the whole series plus FP8 prompt attention (0201 rebased on 0027; BASALT_PROMPT_ATTN=fp8 selects it,
   # unset or f16 runs the f16 prompt kernel)
   candidate = patchPick (base ++ [ "0012" "0013" "0014" "0015" "0016" "0017" "0018" "0019" "0020" "0021" "0022" "0023" "0024" "0025" "0026" "0027" "0028" "0029" "0201" ]);
-  # RATFIRE experimental: the candidate plus 0030 (BASALT_CKPT_STRIDE); production stays on `candidate`
-  ratfire = patchPick (base ++ [ "0012" "0013" "0014" "0015" "0016" "0017" "0018" "0019" "0020" "0021" "0022" "0023" "0024" "0025" "0026" "0027" "0028" "0029" "0201" "0030" ]);
+  # RATFIRE experimental: the candidate plus 0030 (BASALT_CKPT_STRIDE) and 0031 (BASALT_CKPT_MSG); production stays on `candidate`
+  ratfire = patchPick (base ++ [ "0012" "0013" "0014" "0015" "0016" "0017" "0018" "0019" "0020" "0021" "0022" "0023" "0024" "0025" "0026" "0027" "0028" "0029" "0201" "0030" "0031" ]);
 in
 {
   basalt-ratfire = mk { patches = ratfire; pname = "basalt-inkling2-ratfire"; };
