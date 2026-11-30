@@ -1,6 +1,6 @@
 # Project Inkling, Operation RATFIRE II: status for the orchestrating model (2026-11-30 ~13:15 PST)
 
-Supersedes `docs/status-2026-11-30-ratfire.md` for what production runs. Evidence: `docs/ratfire2-00` .. `ratfire2-14`, `docs/ratfire2-recommendation.md`, results under `results/ratfire2/`. Local repo `main` is about 150 commits ahead of origin, not pushed.
+Supersedes `docs/status-2026-11-30-ratfire.md` for what production runs. Evidence: `docs/ratfire2-00` .. `ratfire2-14`, `docs/ratfire2-recommendation.md`, results under `results/ratfire2/`. Local repo `main` is 156 commits ahead of origin (including this report), not pushed.
 
 ## 1. What production runs now
 - Host esnixi, `inkling2-rtx.service`, 127.0.0.1:18081 (tunnel 192.168.133.3:18081), model id `inkling-2-mini`. **Declarative**, no runtime drop-in: NixOS system-482 `/nix/store/l9j1isli89zr9mrjmlwl8i8rwryfrwzy-nixos-system-esnixi-26.11.20261121.2786a2a`.
