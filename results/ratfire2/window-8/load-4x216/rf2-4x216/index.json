@@ -1,0 +1,11 @@
+[
+ {
+  "cell": "4x216Ki",
+  "mix": "homog:coding",
+  "dir": "4x216Ki__homog-coding",
+  "ok": 4,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 42.90281470882875
+ }
+]

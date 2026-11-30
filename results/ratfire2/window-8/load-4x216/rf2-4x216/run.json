@@ -1,0 +1,43 @@
+{
+ "run": "rf2-4x216",
+ "argv": [
+  "/Users/celes/sources/celesrenata/inkling-2-mini-rtx-5090/tools/ratfire2/../inkling2-load/inkling2-load",
+  "run",
+  "--run-id",
+  "rf2-4x216",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "4x216Ki",
+  "--mix",
+  "homog:coding",
+  "--turns",
+  "1",
+  "--calibrate",
+  "--gpu",
+  "ssh:root@192.168.133.3",
+  "--out",
+  "results/ratfire2/window-8/load-4x216"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "519ae7f",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796061351.8607712,
+ "calibration": {
+  "points": [
+   [
+    2000,
+    691
+   ],
+   [
+    8000,
+    2693
+   ]
+  ]
+ },
+ "chars_per_token": 2.997002997002997
+}
