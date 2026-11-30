@@ -1,16 +1,16 @@
-From 76b7de285353511513aa1706cd63064c4580b9aa Mon Sep 17 00:00:00 2001
+From 4644986a25772f5658a77a6e6681b842b262db51 Mon Sep 17 00:00:00 2001
 From: celes <c@x>
 Date: Sun, 29 Nov 2026 22:04:10 -0800
 Subject: [PATCH] serve: a batch slot keeps every checkpoint of its
  conversation (BASALT_CKPT_SLOT_ALL)
 
 ---
- src/program/serve/prompt_parts.hpp | 22 +++++++++++++++++++++-
+ src/program/serve/prompt_parts.hpp | 19 +++++++++++++++++++
  src/program/serve/runtime.cpp      | 11 ++++++++++-
- 2 files changed, 31 insertions(+), 2 deletions(-)
+ 2 files changed, 29 insertions(+), 1 deletion(-)
 
 diff --git a/src/program/serve/prompt_parts.hpp b/src/program/serve/prompt_parts.hpp
-index e9d233d9..d22cf7cf 100644
+index e9d233d9..d5d4669d 100644
 --- a/src/program/serve/prompt_parts.hpp
 +++ b/src/program/serve/prompt_parts.hpp
 @@ -1,6 +1,7 @@
@@ -21,7 +21,7 @@ index e9d233d9..d22cf7cf 100644
  #include <algorithm>
  #include <cstddef>
  #include <cstdint>
-@@ -8,11 +9,18 @@
+@@ -8,6 +9,12 @@
  #include <vector>
  
  namespace basalt::program::serve {
@@ -34,14 +34,7 @@ index e9d233d9..d22cf7cf 100644
  
  /// The chain's root of a prompt read from token 0: its first turn boundary below `below` (the end of the system prompt,
  /// with the tools), when at least `min_tokens` precede it; -1 for none.  A boundary whose role is `reply_role` opens
- /// the model's own reply: that is the new turn's header (a prompt with no system turn), which no other chat shares, so
--/// it is no root and the read is not cut there.  `reply_role` -1: the template's turn token opens no reply.
-+/// it is no root and the read is not cut there.  `reply_role` -1: the 
-+template's turn token opens no reply.
- inline int64_t root_boundary(const std::vector<int64_t>& ids, int64_t below, int64_t turn_token, int64_t reply_role,
-                              int64_t min_tokens) {
-     if (turn_token < 0 || min_tokens <= 0) return -1;
-@@ -40,6 +48,18 @@ void select_slot_checkpoints(std::vector<Checkpoint>& checks, const std::vector<
+@@ -40,6 +47,18 @@ void select_slot_checkpoints(std::vector<Checkpoint>& checks, const std::vector<
          }
      }
      if (best == checks.size()) return;
