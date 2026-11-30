@@ -9,8 +9,12 @@ let
   candidate = patchPick (base ++ [ "0012" "0013" "0014" "0015" "0016" "0017" "0018" "0019" "0020" "0021" "0022" "0023" "0024" "0025" "0026" "0027" "0028" "0029" "0201" ]);
   # RATFIRE experimental: the candidate plus 0030 (BASALT_CKPT_STRIDE) and 0031 (BASALT_CKPT_MSG); production stays on `candidate`
   ratfire = patchPick (base ++ [ "0012" "0013" "0014" "0015" "0016" "0017" "0018" "0019" "0020" "0021" "0022" "0023" "0024" "0025" "0026" "0027" "0028" "0029" "0201" "0030" "0031" "0032" ]);
+  # RATFIRE experimental: ratfire plus patches-fuse 0201/0202 rebased (0033/0034, BASALT_INK_FUSE bits 1 and 2)
+  ratfireFuse = ratfire ++ patchPick [ "0033" "0034" ];
 in
 {
+  basalt-ratfire-fuse = mk { patches = ratfireFuse; pname = "basalt-inkling2-ratfire-fuse"; };
+  basalt-ratfire-fuse-tests = mk { patches = ratfireFuse; withTests = true; pname = "basalt-inkling2-ratfire-fuse-tests"; };
   basalt-ratfire = mk { patches = ratfire; pname = "basalt-inkling2-ratfire"; };
   basalt-candidate = mk { patches = candidate; pname = "basalt-inkling2-candidate"; };
   basalt-candidate-tests = mk { patches = candidate; withTests = true; pname = "basalt-inkling2-candidate-tests"; };
