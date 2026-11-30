@@ -1,0 +1,105 @@
+From fbeaefea5e1de132a113e6574460f642fb7c5536 Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Mon, 30 Nov 2026 01:12:31 -0800
+Subject: [PATCH] xt: multi-chunk MXFP8 stages (BASALT_XT_MXU=2 or 3)
+
+---
+ src/kernels/cuda/expert_tile.cuh       | 16 ++++++++--------
+ src/models/inkling2/kernels/experts.cu | 18 +++++++++++++++---
+ 2 files changed, 23 insertions(+), 11 deletions(-)
+
+diff --git a/src/kernels/cuda/expert_tile.cuh b/src/kernels/cuda/expert_tile.cuh
+index 2c9a87ef..c4c76935 100644
+--- a/src/kernels/cuda/expert_tile.cuh
++++ b/src/kernels/cuda/expert_tile.cuh
+@@ -38,19 +38,19 @@ constexpr int kChunk = 128;          ///< k a pipeline stage carries
+ constexpr int kTicketCh = 64;        ///< channels one finish ticket counts
+ constexpr int kMaxGroups = 256;      ///< groups (experts) a call has at most
+ 
+-/// The tile shape of a call: work items of ROWS weight rows x TT entries, NS stages of U chunks each (U > 1: NVFP4 only,
+-/// a stage reads U x 72 contiguous bytes a row; the products still run chunk by chunk in K order, so the bits are U's
++/// The tile shape of a call: work items of ROWS weight rows x TT entries, NS stages of U chunks each (a stage reads U chunks'
++/// contiguous bytes a row, 72 NVFP4 or 132 MXFP8 each; the products still run chunk by chunk in K order, so the bits are U's
+ /// alone of nothing).
+ template<int TY, int K, int TT_, int ROWS_, int NS_, int U_ = 1>
+ struct Cfg {
+     static constexpr int TT = TT_, ROWS = ROWS_, NS = NS_, NT = 2 * ROWS_, U = U_;
+     static constexpr int ROWB = TY == kNvfp4 ? K / 64 * 36 : K / 128 * 132;   ///< bytes of a weight row
+-    static constexpr int CB = (TY == kNvfp4 ? 72 : 132) * U;                   ///< bytes of a row's stage
+-    static constexpr int WSZ = TY == kNvfp4 ? 72 * U : 136;  ///< bytes staged a row a stage: 8-byte pieces from the 8-aligned byte at or before it
++    static constexpr int CHB = TY == kNvfp4 ? 72 : 132;                        ///< bytes of a row's chunk
++    static constexpr int CB = CHB * U;                                         ///< bytes of a row's stage
++    static constexpr int WSZ = TY == kNvfp4 ? 72 * U : (132 * U + 4 + 7) / 8 * 8;  ///< bytes staged a row a stage: 8-byte pieces from the 8-aligned byte at or before it
+     static constexpr int WP = WSZ / 8;
+     static constexpr int KC = K / (kChunk * U);
+     static constexpr int AST = 2 * kChunk * U + 16;      ///< a staged activation stage's stride (16 more: no bank conflicts)
+-    static_assert(U == 1 || TY == kNvfp4, "multi-chunk stages: NVFP4 only");
+     static constexpr int W_SLOT = ROWS * WSZ, A_SLOT = TT * AST, SLOT = W_SLOT + A_SLOT;
+     static constexpr int SMEM = NS * SLOT;
+     static_assert(K % (kChunk * U_) == 0 && ROWS % 16 == 0 && TT % 8 == 0 && W_SLOT % 16 == 0, "tile shape");
+@@ -302,13 +302,13 @@ __device__ __forceinline__ void item_loop(uint8_t* smem, const uint8_t* const* r
+         const uint8_t* W = smem + (q % C::NS) * C::SLOT;
+         const uint8_t* A = W + C::W_SLOT;
+         // MXFP8: the chunk's offset in a staged row (the row's start plus q blocks of 132 bytes, mod 8)
+-        const int qa = TY == kMxfp8 ? ((oa + 4 * q) & 7) : 0, qb = TY == kMxfp8 ? ((ob + 4 * q) & 7) : 0;
++        const int qa = TY == kMxfp8 ? ((oa + 4 * q * C::U) & 7) : 0, qb = TY == kMxfp8 ? ((ob + 4 * q * C::U) & 7) : 0;
+ #pragma unroll
+         for (int uh = 0; uh < 2 * C::U; ++uh) {   // the stage's chunks in K order, two halves of 64 each
+             const int u = uh >> 1, h = uh & 1;
+             uint32_t pa[8], pb[8];
+-            decode_row<TY>(W + ra * C::WSZ + 72 * u, qa, h, c, pa);
+-            decode_row<TY>(W + rb * C::WSZ + 72 * u, qb, h, c, pb);
++            decode_row<TY>(W + ra * C::WSZ + C::CHB * u, qa, h, c, pa);
++            decode_row<TY>(W + rb * C::WSZ + C::CHB * u, qb, h, c, pb);
+             uint4 b[NB][2];
+ #pragma unroll
+             for (int nb = 0; nb < NB; ++nb) {
+diff --git a/src/models/inkling2/kernels/experts.cu b/src/models/inkling2/kernels/experts.cu
+index ad1fa626..e2af2462 100644
+--- a/src/models/inkling2/kernels/experts.cu
++++ b/src/models/inkling2/kernels/experts.cu
+@@ -127,6 +127,14 @@ template<int TY, int K> using Mid = xt::Cfg<TY, K, 16, 128, 2>;
+ // BASALT_XT_U=3: NVFP4 8- and 16-entry tiles whose stages carry three chunks (216 contiguous bytes a row)
+ template<int K> using SmallU = xt::Cfg<xt::kNvfp4, K, 8, 64, 2, 3>;
+ template<int K> using MidU = xt::Cfg<xt::kNvfp4, K, 16, 128, 2, 3>;
++// BASALT_XT_MXU=2: MXFP8 8- and 16-entry gate/up tiles at two chunks a stage; =3: MXFP8 8-entry gate/up and down at three
++template<int K> using MxSmallU2 = xt::Cfg<xt::kMxfp8, K, 8, 64, 2, 2>;
++template<int K> using MxMidU2 = xt::Cfg<xt::kMxfp8, K, 16, 128, 2, 2>;
++template<int K> using MxSmallU3 = xt::Cfg<xt::kMxfp8, K, 8, 64, 2, 3>;
++static int xt_mxu() {
++    static const int v = [] { const char* e = std::getenv("BASALT_XT_MXU"); return e == nullptr ? 0 : std::atoi(e); }();
++    return v;
++}
+ static bool xt_u3() {
+     static const bool v = [] { const char* e = std::getenv("BASALT_XT_U"); return e != nullptr && e[0] == '3'; }();
+     return v;
+@@ -198,11 +206,14 @@ void experts_gate_up(const ExpertCall& e, void* stream) {
+     cudaStream_t s = (cudaStream_t) stream;
+     const bool mx = e.L.gu_type == xt::kMxfp8;
+     if (e.pairs < kSmallPairs) {
+-        if (mx) gate_up_one<xt::kMxfp8, Small<xt::kMxfp8, kWidth>>(e, s);
++        if (mx && xt_mxu() == 2) gate_up_one<xt::kMxfp8, MxSmallU2<kWidth>>(e, s);
++        else if (mx && xt_mxu() == 3) gate_up_one<xt::kMxfp8, MxSmallU3<kWidth>>(e, s);
++        else if (mx) gate_up_one<xt::kMxfp8, Small<xt::kMxfp8, kWidth>>(e, s);
+         else if (xt_u3()) gate_up_one<xt::kNvfp4, SmallU<kWidth>>(e, s);
+         else gate_up_one<xt::kNvfp4, Small<xt::kNvfp4, kWidth>>(e, s);
+     } else if (e.pairs < kWidePairs) {
+-        if (mx) gate_up_one<xt::kMxfp8, Mid<xt::kMxfp8, kWidth>>(e, s);
++        if (mx && xt_mxu() == 2) gate_up_one<xt::kMxfp8, MxMidU2<kWidth>>(e, s);
++        else if (mx) gate_up_one<xt::kMxfp8, Mid<xt::kMxfp8, kWidth>>(e, s);
+         else if (xt_u3()) gate_up_one<xt::kNvfp4, MidU<kWidth>>(e, s);
+         else gate_up_one<xt::kNvfp4, Mid<xt::kNvfp4, kWidth>>(e, s);
+     } else {
+@@ -239,7 +250,8 @@ void down_any(const ExpertCall& e, const MoeFinish& mf, int rows, bool fin, void
+     const Finish f = finish_of(e, mf, rows);
+     const bool mx = e.L.gu_type == xt::kMxfp8;
+     if (e.pairs < kSmallPairs) {
+-        if (mx) down_one<xt::kMxfp8, Small<xt::kMxfp8, kFf>>(e, f, fin, s);
++        if (mx && xt_mxu() == 3) down_one<xt::kMxfp8, MxSmallU3<kFf>>(e, f, fin, s);
++        else if (mx) down_one<xt::kMxfp8, Small<xt::kMxfp8, kFf>>(e, f, fin, s);
+         else if (xt_u3()) down_one<xt::kNvfp4, SmallU<kFf>>(e, f, fin, s);
+         else down_one<xt::kNvfp4, Small<xt::kNvfp4, kFf>>(e, f, fin, s);
+     } else if (e.pairs < kWidePairs) {
+-- 
+2.56.1
+
