@@ -16,3 +16,20 @@ Like the RATFIRE drop-in before it, this lives in /run: a reboot returns to the 
 ## Checks run against the deployed service (no extra restarts)
 - **Four slots near full:** `4x240Ki homog:coding --fill 0.93`: four concurrent prompts of 228,312-228,489 tokens (about 913k positions live at once), 4/4 ok, no errors in the journal; concurrent prefill 81.3 s, replies 289-512 tokens. Raw: `results/ratfire2/af6-prod/load-4x240/`.
 - **Needle and crossfile** (development seed 101, 32K/128K, same prompts as the native reference in `quality-3/N`): crossfile 98.8% vs native 98.8% (1/1 discordant, pass). Needle 90.0% vs native 93.3%: 2 worse / 1 better of 30 (one 32K item lost, one 128K item gained, plus one more), exact p_loss 0.50; the harness G2 bound for needle fails at this n (lower -13.3 < -10). A-mse scored needle 93.3% on the same prompts. Small-sample result; watch, not a rollback trigger on its own. Raw: `results/ratfire2/af6-prod/needle-crossfile/`, gates `compare-nc/`.
+
+## Persistent configuration (prepared and built, NOT switched; 2026-11-30 ~12:50)
+Host config repo `/home/celes/sources/celesrenata/nix-flakes-refactored` (working tree, uncommitted; it already held other uncommitted work, and before these edits it evaluated to exactly the running system `6nv8p8gs...`, so the edits below are the only change):
+- `flake.nix`: `inkling2.url = "git+file:///home/celes/sources/celesrenata/inkling-2-mini-rtx-5090?ref=ratfire2&rev=db25d00d..."` (this repository's local main, pushed to the host checkout as branch `ratfire2`; replaces `/home/celes/inkling-repo-p2`). Not a public revision.
+- `flake.lock`: only `inkling2` and its `basalt` input changed (`nix flake update inkling2`).
+- `esnixi/inkling2-engine.nix`: profile enum gains `nvfp4f6-4x200k-dkv` and `nvfp4f6-4x240k-af6`; new option `ratfire = off|spec|dkv` mapped to the flake module's `ratfire.{enable,enginePackage}`.
+- `esnixi/vllm-proxy.nix`: `profile = "nvfp4f6-4x240k-af6"; ratfire = "dkv"; modelFile = /var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt`.
+Backups of the three edited files: `/root/rf2-hostbak-*`, lock `/tmp/rf2-flake.lock.bak`.
+Built system: `/nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a` (GC root `/nix/var/nix/gcroots/ratfire2-system`). `nix store diff-closures` against the running system: only `basalt-inkling2-ratfire-dkv` added, and it is the same store path (`5bk2sk44...`) that was tested and is serving now. The generated unit's ExecStart and environment equal the running runtime drop-in (model, engine, `--max-context 245760`, `--prompt-cache 24 --checkpoint-pool-mib 8192`, all RATFIRE values, `BASALT_DSPARK_KV=int8`); the rest of the unit is identical.
+
+Apply (one restart of inkling2-rtx, nothing else changes):
+```
+rm /run/systemd/system/inkling2-rtx.service.d/ratfire-ckpt.conf     # let the declarative unit govern
+/nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a/bin/switch-to-configuration switch
+nix-env -p /nix/var/nix/profiles/system --set /nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a   # boot entry
+```
+(equivalently `nixos-rebuild switch --flake path:/home/celes/sources/celesrenata/nix-flakes-refactored#esnixi`, which rebuilds the same path). Rollback: `nixos-rebuild switch --rollback`, or restore the backed-up files and rebuild.
