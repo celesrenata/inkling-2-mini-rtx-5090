@@ -33,3 +33,11 @@ nix-env -p /nix/var/nix/profiles/system --set /nix/store/26cz7792jvds5r4fdjwnicd
 /nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a/bin/switch-to-configuration switch   # activates and installs the boot entry
 ```
 (equivalently `nixos-rebuild switch --flake path:/home/celes/sources/celesrenata/nix-flakes-refactored#esnixi`, which rebuilds the same path). Rollback: `nixos-rebuild switch --rollback`, or restore the backed-up files and rebuild.
+
+## Update 2026-11-30 ~13:07: six slots, persistent
+- The 4 x 245,760 generation (`26cz7792...`, system-481) had been switched in at 12:51 and the runtime drop-in removed (production was declarative from then on).
+- This repository at `cdee1ae` adds profile `nvfp4f6-6x256k-af6` (module eval check passes); pushed to the host checkout's `ratfire2` branch. Host config: flake input rev `cdee1ae`, profile enum extended, `vllm-proxy.nix` profile `nvfp4f6-6x256k-af6`; `nix flake update inkling2` only.
+- New generation `/nix/store/l9j1isli89zr9mrjmlwl8i8rwryfrwzy-nixos-system-esnixi-26.11.20261121.2786a2a` (system-482): store-path closure identical by name to system-481; the inkling2-rtx unit differs only in `--parallel 6 --max-context 262144`. Switched with `switch-to-configuration switch` (one inkling2-rtx restart). The activation also started `libvirtd.service` (socket/dispatcher reactivation, unrelated to this change). `open-webui.service` was already in failed state before the switch and still is.
+- Verified: unit active, `/health` `max_context 262144`, engine `KV pool: 11354 MiB, 958416 positions across the 6 slots (159736 a slot when all are full; one slot can reach 262144)`, `slots 6 x up to 262144`, a chat request answered.
+- Rollback: `nixos-rebuild switch --rollback` (to system-481, 4 x 245,760), or set the profile back in `esnixi/vllm-proxy.nix`.
+- Host config repo edits remain uncommitted in its working tree (it holds other unrelated uncommitted work).
