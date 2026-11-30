@@ -12,8 +12,10 @@ cat > "$W/bin/systemctl" <<'E'
 st=$STUB/st; cmd=$1; shift
 case $cmd in
   is-active) [ "${1:-}" = --quiet ] && shift; [ -f "$st/$1.active" ] ;;
+  show) echo 0 ;;
+  is-failed) exit 1 ;;
   stop) echo "stop $1" >> "$STUB/calls"; rm -f "$st/$1.active"; [ -f "$STUB/lease.stuck" ] || rm -f "$STUB/lease.held" ;;
-  start) echo "start $1" >> "$STUB/calls"; [ -f "$st/$1.failstart" ] && exit 1; touch "$st/$1.active"; touch "$STUB/lease.held" ;;
+  start) [ "${1:-}" = --no-block ] && shift; echo "start $1" >> "$STUB/calls"; [ -f "$st/$1.failstart" ] && exit 1; touch "$st/$1.active"; touch "$STUB/lease.held" ;;
 esac
 E
 cat > "$W/bin/flock" <<'E'

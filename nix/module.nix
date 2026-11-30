@@ -115,12 +115,17 @@ in
       qwenUnit = mkOption { type = types.str; default = "qwen27b.service"; description = "The production Qwen unit."; };
       qwenPort = mkOption { type = types.port; default = 8010; description = "Qwen's loopback port."; };
       qwenModel = mkOption { type = types.str; default = "qwen3.8-27b-nvfp4"; description = "Model id Qwen must report on /v1/models after a switch back."; };
-      inklingModel = mkOption { type = types.str; default = ""; description = "Model id Inkling must report on /v1/models (empty: any)."; };
+      inklingModel = mkOption { type = types.str; default = "inkling-2-mini"; description = "Model id Inkling must report on /v1/models (empty: any)."; };
       drainTimeoutSec = mkOption { type = types.ints.positive; default = 900; description = "How long a switch waits for the outgoing engine's active and queued requests to finish before it reports blocked (nothing is stopped)."; };
       omnirouteUrl = mkOption { type = types.nullOr types.str; default = null; description = "OmniRoute base URL whose management API switches routing (PATCH /api/providers/<id> isActive). null: routing is not managed and a switch is refused unless NO_ROUTING=1."; };
       omnirouteKeyFile = mkOption { type = types.nullOr types.str; default = null; description = "File holding an OmniRoute management key (never put the key in the configuration)."; };
       qwenConnections = mkOption { type = types.listOf types.str; default = [ ]; description = "OmniRoute provider connection ids of the Qwen engine."; };
       inklingConnections = mkOption { type = types.listOf types.str; default = [ ]; description = "OmniRoute provider connection ids of the Inkling engine."; };
+    };
+    modelAlias = mkOption {
+      type = types.str;
+      default = "inkling-2-mini";
+      description = "The model id the server lists and expects (--alias). Without it the id is the display name \"Inkling 2 Mini\", which is not a usable OmniRoute model id.";
     };
     extraArgs = mkOption {
       type = types.listOf types.str;
@@ -146,7 +151,8 @@ in
       startLimitBurst = 5;
       requires = [ "arcane-gpu-lock.service" ];
       after = [ "arcane-gpu-lock.service" "network.target" ];
-      environment = { ARCANE_GPU_LOCK = cfg.gpuLockFile; }
+      # the server keeps its engine log and caches under $HOME; the unit's StateDirectory is the only writable place
+      environment = { ARCANE_GPU_LOCK = cfg.gpuLockFile; HOME = "/var/lib/inkling2-rtx"; XDG_CACHE_HOME = "/var/lib/inkling2-rtx/cache"; }
         // prof.env
         // { BASALT_PROMPT_ATTN = cfg.promptAttention; }
         // lib.optionalAttrs (cfg.promptQuantum > 0) { BASALT_PROMPT_QUANTUM = toString cfg.promptQuantum; };
@@ -154,7 +160,7 @@ in
         User = cfg.user;
         Group = cfg.group;
         ExecStart = ''
-          ${launcher} ${cfg.package}/bin/inkling2-api --model ${cfg.modelPath} --host ${cfg.host} --port ${toString cfg.port} ${lib.escapeShellArgs (prof.args ++ parkArgs ++ cfg.extraArgs)}
+          ${launcher} ${cfg.package}/bin/inkling2-api --model ${cfg.modelPath} --host ${cfg.host} --port ${toString cfg.port} --alias ${cfg.modelAlias} ${lib.escapeShellArgs (prof.args ++ parkArgs ++ cfg.extraArgs)}
         '';
         # readiness: the unit is active only once Basalt's /health answers (curl fails after readyTimeoutSec)
         ExecStartPost = "${pkgs.curl}/bin/curl --silent --fail --output /dev/null --retry 1000 --retry-delay 2 --retry-connrefused --retry-max-time ${toString cfg.readyTimeoutSec} ${healthUrl}";

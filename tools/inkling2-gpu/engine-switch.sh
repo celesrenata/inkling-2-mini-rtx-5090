@@ -70,12 +70,15 @@ identity_ok() {   # the engine answers /v1/models with the model it should serve
   want=$([ "$1" = qwen ] && echo "$QWEN_MODEL" || echo "$INKLING_MODEL")
   [ -z "$want" ] || grep -q "\"$want\"" <<<"$ids"
 }
-start_engine() {  # start_engine ENGINE: start, wait for health and identity
-  run systemctl start "$(unit_of "$1")" || return 1
+start_engine() {  # start_engine ENGINE: start, wait for health and identity; a unit that fails or restarts is a failure now
+  local u; u=$(unit_of "$1")
+  run systemctl start --no-block "$u" || return 1
   [ "$DRY" = 1 ] && return 0
   local t=0
   until healthy "$1" && identity_ok "$1"; do
-    t=$((t + 3)); [ "$t" -gt 600 ] && return 1; sleep 3
+    [ "$(systemctl show -p NRestarts --value "$u" 2>/dev/null || echo 0)" -gt 0 ] && { log "$u restarted after a failure"; return 1; }
+    systemctl is-failed --quiet "$u" && { log "$u failed"; return 1; }
+    t=$((t + 3)); [ "$t" -gt "${START_TIMEOUT:-600}" ] && return 1; sleep 3
   done
 }
 restore() {       # restore ENGINE: bring the previous engine back after a failed switch (only when it was serving)

@@ -1,0 +1,7 @@
+stage s1b-nospec tests=crossfile,toolcall,codeedit temperature=0 roles=loop,wrap_ok extra=--spec 0 build=/nix/store/as2m7anca6cg41grm2jncicfa5xvwi5v-basalt-inkling2-candidate-tests-0.5.7
+69a4bf2fd934505be39d3f0e376888b93f7efd29da083da2846273c9410686d5  /nix/store/as2m7anca6cg41grm2jncicfa5xvwi5v-basalt-inkling2-candidate-tests-0.5.7/bin/basalt
+28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99  /home/celes/inkling-models/Inkling-2-Mini-NVFP4-MX8.basalt
+BASALT_NVFP4_READER=d1
+BASALT_NVFP4_WRITER=f6
+BASALT_PROMPT_ATTN=fp8
+BASALT_PROMPT_QUANTUM=4096
