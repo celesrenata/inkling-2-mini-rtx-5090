@@ -1,0 +1,78 @@
+From db8b1efb6e47cb946fe36aef7b010b75accf8499 Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sun, 29 Nov 2026 21:56:31 -0800
+Subject: [PATCH] serve: selectable message-boundary checkpoints
+ (BASALT_CKPT_MSG, BASALT_CKPT_MSG_IDS)
+
+---
+ src/program/serve/request.hpp         | 21 ++++++++++++++++++++-
+ src/program/serve/request_prefill.cpp |  5 +++++
+ 2 files changed, 25 insertions(+), 1 deletion(-)
+
+diff --git a/src/program/serve/request.hpp b/src/program/serve/request.hpp
+index 0b400cc1..cf08e1c9 100644
+--- a/src/program/serve/request.hpp
++++ b/src/program/serve/request.hpp
+@@ -1,7 +1,9 @@
+ // src/program/serve/request_base.hpp - one request's state and the phases every model shares.
+ #pragma once
+ 
++#include <algorithm>
+ #include <cstdlib>
++#include <vector>
+ #include "state.hpp"
+ 
+ namespace basalt::program::serve {
+@@ -118,7 +120,7 @@ protected:
+     int64_t root_at{};
+     int64_t media_at{};
+     /// Whether the read stops at `to` with a conversation checkpoint: the root, the end of the last picture, the turn.
+-    bool part_checkpoint(int64_t to) const { return to == turn_at || to == root_at || to == media_at || is_stride(to); }
++    bool part_checkpoint(int64_t to) const { return to == turn_at || to == root_at || to == media_at || is_stride(to) || is_msg(to); }
+     /// BASALT_CKPT_STRIDE=N (tokens, 0 = off): the read also stops and checkpoints at every absolute multiple of N, so a
+     /// later prompt that diverges anywhere past a multiple resumes there, not at the root.
+     static int64_t stride() {
+@@ -126,6 +128,23 @@ protected:
+         return v;
+     }
+     bool is_stride(int64_t to) const { return stride() > 0 && to > 0 && to % stride() == 0 && to < n - 1; }
++    /// BASALT_CKPT_MSG=K with BASALT_CKPT_MSG_IDS=id,id,...: the read also checkpoints right before each of the last K
++    /// message-start tokens of the prompt (a client that rewrites its last message or two then resumes at its start).
++    static int msg_count() {
++        static const int v = [] { const char* e = std::getenv("BASALT_CKPT_MSG"); const int x = e ? std::atoi(e) : 0; return x > 0 ? x : 0; }();
++        return v;
++    }
++    static const std::vector<int32_t>& msg_ids() {
++        static const std::vector<int32_t> v = [] {
++            std::vector<int32_t> r;
++            if (const char* e = std::getenv("BASALT_CKPT_MSG_IDS"))
++                for (const char* p = e; *p;) { char* q; const long x = std::strtol(p, &q, 10); if (q == p) break; r.push_back((int32_t) x); p = *q ? q + 1 : q; }
++            return r;
++        }();
++        return v;
++    }
++    std::vector<int64_t> msg_at;
++    bool is_msg(int64_t to) const { return std::find(msg_at.begin(), msg_at.end(), to) != msg_at.end(); }
+     int64_t at{};
+     int64_t fold_p0{};
+     /// A batch admission's short prompt part that its slot reads in the batch windows (BSlot::pend): its first position,
+diff --git a/src/program/serve/request_prefill.cpp b/src/program/serve/request_prefill.cpp
+index c23584c1..e6075bb8 100644
+--- a/src/program/serve/request_prefill.cpp
++++ b/src/program/serve/request_prefill.cpp
+@@ -82,7 +82,12 @@ Flow Request::read_prompt() {
+     std::vector<int64_t> stops{root_at, media_at, turn_at, n - 1};
+     if (runtime_.o.prompt_cache > 0 && stride() > 0)
+         for (int64_t m = (read_from / stride() + 1) * stride(); m < n - 1; m += stride()) stops.push_back(m);
++    msg_at.clear();
++    if (runtime_.o.prompt_cache > 0 && msg_count() > 0 && !msg_ids().empty())
++        for (int64_t i = turn_end - 2; i > resume && (int) msg_at.size() < msg_count(); --i)
++            if (std::find(msg_ids().begin(), msg_ids().end(), ids[(size_t) i]) != msg_ids().end()) { msg_at.push_back(i); stops.push_back(i); }
+     std::sort(stops.begin(), stops.end());
++    stops.erase(std::unique(stops.begin(), stops.end()), stops.end());
+     for (const int64_t to : stops) {
+         if (to <= at) continue;
+         const Flow flow = read_to(to);
+-- 
+2.56.1
+
