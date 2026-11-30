@@ -1,0 +1,7 @@
+engine log idle for 19s
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-103757
+{"exp":"af6-s","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/c0a9e786df107c28/engine.log"}
+bench af6-s rc=0
+restoring production
+restored: healthy, engine and model match the record, restore_s=7
+window seconds: 661
