@@ -1,0 +1,3 @@
+{"exp":"n1b","ready":1,"load_s":6,"model":"/var/lib/vllm/models/Inkling-2-Mini-NVFP4-MX8.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/7d8d9b7ffc130ba5/engine.log"}
+{"exp":"g2","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-G2-IQ3_S-nativedense-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/d948dfaa7873d806/engine.log"}
+{"exp":"g1","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-G1-IQ3_S-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/763404f625a8ad49/engine.log"}
