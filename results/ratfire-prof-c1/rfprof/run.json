@@ -1,0 +1,31 @@
+{
+ "run": "rfprof",
+ "argv": [
+  "./inkling2-load",
+  "run",
+  "--run-id",
+  "rfprof",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "1x16Ki",
+  "--mix",
+  "homog:coding",
+  "--turns",
+  "3",
+  "--gpu",
+  "ssh:root@192.168.133.3",
+  "--out",
+  "/Users/celes/sources/celesrenata/inkling-2-mini-rtx-5090/tools/inkling2-load/../../results/ratfire-prof-c1"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "6676b0b",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796021694.6671948,
+ "calibration": null,
+ "chars_per_token": 4.0
+}

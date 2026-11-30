@@ -1,0 +1,33 @@
+{
+ "run": "20261129-220115",
+ "argv": [
+  "./inkling2-load",
+  "run",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "1x16Ki",
+  "2x16Ki",
+  "3x16Ki",
+  "4x16Ki",
+  "--mix",
+  "homog:coding",
+  "homog:struct",
+  "--turns",
+  "3",
+  "--gpu",
+  "ssh:root@192.168.133.3",
+  "--out",
+  "/Users/celes/sources/celesrenata/inkling-2-mini-rtx-5090/results/ratfire-baseline"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "b48f02d",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796018475.472009,
+ "calibration": null,
+ "chars_per_token": 4.0
+}

@@ -1,0 +1,32 @@
+{
+ "run": "20261129-221208",
+ "argv": [
+  "./inkling2-load",
+  "run",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "2x16Ki",
+  "4x16Ki",
+  "--mix",
+  "homog:coding",
+  "--turns",
+  "3",
+  "--keep-text",
+  "--canary",
+  "--gpu",
+  "ssh:root@192.168.133.3",
+  "--out",
+  "/Users/celes/sources/celesrenata/inkling-2-mini-rtx-5090/tools/inkling2-load/../../results/ratfire-slotall-1"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "bcd8626",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796019128.21152,
+ "calibration": null,
+ "chars_per_token": 4.0
+}
