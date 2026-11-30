@@ -1,0 +1,61 @@
+From d3d6b6448b0b7747da2e3c2f0f21eee0e1b121fe Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Mon, 30 Nov 2026 01:09:44 -0800
+Subject: [PATCH] serve: --draft-log also traces batch windows (B lines, file
+ .batch)
+
+---
+ src/program/serve/batch_round.cpp | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/src/program/serve/batch_round.cpp b/src/program/serve/batch_round.cpp
+index 1667d423..aee3631c 100644
+--- a/src/program/serve/batch_round.cpp
++++ b/src/program/serve/batch_round.cpp
+@@ -1,3 +1,5 @@
++#include <cstdio>
++#include <chrono>
+ // src/program/serve/batch_round.cpp - the batch slots' rounds, for every model (docs/design/batching.md): each active slot's
+ // window, the rows the windows share, the groups that run as one batch through the model's sessions, then each slot's
+ // accepted drafts, grammar, logprobs, tokens out and next drafts.
+@@ -6,10 +8,23 @@
+ #include "state.hpp"
+ 
+ #include "basalt/protocol.hpp"
++#include "basalt/core/diag.hpp"
+ 
+ #include <iterator>
+ 
+ namespace basalt::program::serve {
++namespace {
++// the batch windows' draft trace: --draft-log's file with ".batch" appended (opened once; null without --draft-log)
++FILE* batch_draft_log() {
++    static FILE* const f = [] {
++        FILE* x = basalt::core::diagnostics().draft_log.empty()
++                      ? nullptr : std::fopen((basalt::core::diagnostics().draft_log + ".batch").c_str(), "a");
++        if (x != nullptr) std::setvbuf(x, nullptr, _IOLBF, 0);
++        return x;
++    }();
++    return f;
++}
++}  // namespace
+ 
+ // A slot's window of one round: what it feeds, what it drew, and the penalty history rows of its draws.
+ struct SlotWin {
+@@ -236,6 +251,13 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
+             std::printf("ERR %s\n", r.message.c_str());
+             return false;
+         }
++        if (FILE* dl = batch_draft_log()) {   // --draft-log: B <ms since epoch> <slot> <T> <accepted> <lookup> <match> <chances...>
++            const long long now = (long long) std::chrono::duration_cast<std::chrono::milliseconds>(
++                                      std::chrono::system_clock::now().time_since_epoch()).count();
++            std::fprintf(dl, "B %lld %d %d %d %d %d", now, b, T, a, w.from_sfx ? 1 : 0, w.match);
++            if (!w.from_sfx) for (int j = 0; j + 1 < T; ++j) std::fprintf(dl, " %.4f", (double) w.chance[j]);
++            std::fputc('\n', dl);
++        }
+         if (w.solo) {
+             const double ms = s.window_cold() ? 0.0 : std::chrono::duration<double, std::milli>(Clock::now() - w.round0).count();
+             if (w.from_sfx) bpolicy->observe(true, T, a, w.match, ms);
+-- 
+2.56.1
+
