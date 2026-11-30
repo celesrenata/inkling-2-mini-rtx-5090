@@ -1,4 +1,4 @@
-From 5d7b2c5952b998bbba082ea5757b2c94471e12ca Mon Sep 17 00:00:00 2001
+From 979eb247a475105f352e13fc4f09dd37d068b41a Mon Sep 17 00:00:00 2001
 From: inkling <a@b>
 Date: Sun, 29 Nov 2026 18:36:18 -0800
 Subject: [PATCH] serve: prefix-cache observability (ideal vs observed reuse
@@ -6,21 +6,21 @@ Subject: [PATCH] serve: prefix-cache observability (ideal vs observed reuse
 
 serve/cachestats.py: EngineEvents turns the engine's cache stderr lines into counters and keeps each request's lookup line; PrefixStats keeps unbounded and capacity-bounded ledgers of hashed 256-token prompt blocks (ids are never stored or logged) and compares every finished request with both under one denominator, naming the reason for a loss (capacity, restore failure, incompatible state, slot displaced, scheduler, checkpoint gap, unattributed). Exposed on /metrics as basalt_prefix_* and basalt_cache_* ; BASALT_PREFIX_LEDGER=0 turns it off, BASALT_PREFIX_CAPACITY_TOKENS overrides the bound.
 ---
- serve/cachestats.py            | 265 +++++++++++++++++++++++++++++++++
+ serve/cachestats.py            | 268 +++++++++++++++++++++++++++++++++
  serve/prometheus.py            |  24 +++
  serve/server.py                |  12 +-
  serve/service.py               |  28 +++-
- serve/tests/test_cachestats.py | 182 ++++++++++++++++++++++
- 5 files changed, 508 insertions(+), 3 deletions(-)
+ serve/tests/test_cachestats.py | 197 ++++++++++++++++++++++++
+ 5 files changed, 526 insertions(+), 3 deletions(-)
  create mode 100644 serve/cachestats.py
  create mode 100644 serve/tests/test_cachestats.py
 
 diff --git a/serve/cachestats.py b/serve/cachestats.py
 new file mode 100644
-index 00000000..f7e56730
+index 00000000..9b0e0990
 --- /dev/null
 +++ b/serve/cachestats.py
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,268 @@
 +"""Prefix-cache observability: what the engine reused of each prompt against what an exact-prefix cache could have.
 +
 +Two parts, both content-free (token ids are hashed in blocks and never stored, logged or exported):
@@ -260,6 +260,11 @@ index 00000000..f7e56730
 +                "ideal_capacity": ideal_cap}
 +
 +    def _reason(self, ideal: int, reused: int, lookup: dict | None, window: set[str]) -> str:
++        # The request's own slot held more of this prompt than was reused: the prompt diverged from the held
++        # conversation before its end (a client that rewrites the last turn), the slot cannot rewind, and no
++        # checkpoint sat at the divergence. The displacement this causes is a symptom, not the reason.
++        if lookup and lookup["live_lcp"] > reused + self.block and "restore_failed" not in window:
++            return "checkpoint_gap"
 +        for reason, names in _EXPLAIN:
 +            if any(n in window for n in names):
 +                return reason
@@ -267,8 +272,6 @@ index 00000000..f7e56730
 +            if lookup["other_lcp"] >= ideal - self.block and lookup["other_lcp"] > reused + self.block \
 +                    and lookup["source"] not in ("slot", "slot_checkpoint"):
 +                return "scheduler"                  # another slot held the prefix and was not used
-+            if lookup["live_lcp"] > reused + self.block:
-+                return "checkpoint_gap"             # the slot's own conversation shares more than any checkpoint kept
 +        return "unattributed"
 +
 +    def snapshot(self) -> dict:
@@ -427,10 +430,10 @@ index 81079ff8..2492c977 100644
                              self.history.append({
 diff --git a/serve/tests/test_cachestats.py b/serve/tests/test_cachestats.py
 new file mode 100644
-index 00000000..30eae654
+index 00000000..d070f6c5
 --- /dev/null
 +++ b/serve/tests/test_cachestats.py
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,197 @@
 +"""Prefix-cache observability: the engine's cache lines become counters, and each finished request is compared with the
 +exact-prefix ideal of the prompts before it (content-free: hashed token blocks only)."""
 +from __future__ import annotations
@@ -552,6 +555,21 @@ index 00000000..30eae654
 +        st.observe(prompt(5, 2), 0, time.monotonic())
 +        self.assertEqual(st.snapshot()["sessions"], {"same": 1, "other": 2, "none": 1})
 +        self.assertNotIn("sess-a", repr(st.sessions))
++
++
++class LiveCase(unittest.TestCase):
++    def test_a_rewritten_last_turn_is_a_checkpoint_gap_even_when_the_slot_was_displaced(self):
++        """Menagerie canary task 1 (2026-11-29): the slot's conversation was dropped because the prompt diverged from
++        it before its end; the loss is the missing checkpoint at the divergence, not the displacement."""
++        ev = EngineEvents()
++        st = PrefixStats(None, events=ev)
++        base = prompt(1, 60)
++        st.observe(base, 0, time.monotonic())
++        t0 = time.monotonic()
++        ev.line("cache: slot 2 conversation of 15748 tokens displaced by a request that does not continue it (dropped)")
++        nxt = base[:59 * BLOCK] + prompt(9, 2)
++        ev.line(LOOKUP.format(prompt=len(nxt), resume=56 * BLOCK, source="checkpoint", live=59 * BLOCK, other=0, oslot=-1))
++        self.assertEqual(st.observe(nxt, 56 * BLOCK, t0)["reason"], "checkpoint_gap")
 +
 +
 +class Render(unittest.TestCase):
