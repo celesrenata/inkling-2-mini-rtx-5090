@@ -40,7 +40,9 @@ ENVS=(); for f in "$@"; do ENVS+=("/root/$(basename "$f")"); done
 
 if [ "${SKIP_BASE:-0}" != 1 ]; then bench N1-live; fi
 W=$(R "bash /root/gpu-experiment.sh begin ${ENVS[*]}") || { echo "preflight failed: $W"; exit 1; }
-W=$(echo "$W" | tail -1); echo "window dir $W"; echo "$W" > "$OUT/window-dir.txt"
+W=$(echo "$W" | tail -1)
+case $W in /var/lib/inkling2-rtx/ratfire2/window-*) ;; *) echo "preflight failed, production untouched: $W"; exit 1;; esac
+echo "window dir $W"; echo "$W" > "$OUT/window-dir.txt"
 T_BEGIN=$(date +%s)
 restore() {
   trap - EXIT INT TERM
