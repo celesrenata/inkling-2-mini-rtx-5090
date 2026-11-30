@@ -22,5 +22,5 @@ systemctl daemon-reload
 systemctl reset-failed inkling2-rtx 2>/dev/null
 systemctl restart --no-block inkling2-rtx
 sleep 5
-for i in $(seq 1 100); do sleep 3; curl -sf -m3 localhost:18081/health >/dev/null && { echo "up: bin=$(basename $(dirname $(dirname $BIN))) stride=$STRIDE msg=$MSG slot_all=$SLOTALL extra=${EXTRA:-} env=${EXTRA_ENV:-}"; exit 0; }; done
+for i in $(seq 1 100); do sleep 3; { systemctl is-failed -q inkling2-rtx || [ "$(systemctl show -p SubState --value inkling2-rtx)" = auto-restart ]; } && { echo "FAILED to start:"; journalctl -u inkling2-rtx -n 5 -o cat | grep -i error; exit 1; }; curl -sf -m3 localhost:18081/health >/dev/null && { echo "up: bin=$(basename $(dirname $(dirname $BIN))) stride=$STRIDE msg=$MSG slot_all=$SLOTALL extra=${EXTRA:-} env=${EXTRA_ENV:-}"; exit 0; }; done
 echo "NOT UP"; exit 1
