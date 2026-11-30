@@ -1,0 +1,10 @@
+02:25:59 starts_in_window=2
+engine log idle for 534s
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-022617
+{"exp":"a-mse","ready":1,"load_s":6,"model":"/var/lib/vllm/models/ratfire2-A-mse-allnvfp4-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/b1aa060799b992bf/engine.log"}
+bench a-mse rc=0
+{"exp":"g2","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-G2-IQ3_S-nativedense-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/d948dfaa7873d806/engine.log"}
+bench g2 rc=1
+restoring production
+restored: healthy, engine and model match the record, restore_s=7
+window seconds: 199

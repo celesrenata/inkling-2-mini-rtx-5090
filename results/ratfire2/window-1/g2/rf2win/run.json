@@ -1,0 +1,37 @@
+{
+ "run": "rf2win",
+ "argv": [
+  "/Users/celes/sources/celesrenata/inkling-2-mini-rtx-5090/tools/ratfire2/../inkling2-load/inkling2-load",
+  "run",
+  "--run-id",
+  "rf2win",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "1x16Ki",
+  "4x16Ki",
+  "--mix",
+  "homog:coding",
+  "homog:struct",
+  "--turns",
+  "3",
+  "--keep-text",
+  "--calibrate",
+  "--gpu",
+  "ssh:root@192.168.133.3",
+  "--out",
+  "results/ratfire2/window-1/g2"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "1bef1f5",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796034458.55125,
+ "calibration": {
+  "error": "server_error:{'type': 'server_error', 'message': \"the engine ended (no exit status), last error in its log: basalt: error: inkling2 experts_gate_up: the experts' formats or shape; the next request restarts it\"}"
+ },
+ "chars_per_token": 4.0
+}
