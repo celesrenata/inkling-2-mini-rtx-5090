@@ -17,8 +17,11 @@ let
   ratfireL2pf = ratfire ++ patchPick [ "0036" ];
   # RATFIRE experimental: ratfire plus 0036 and 0037 (BASALT_XT_L2PF, BASALT_XT_U)
   ratfireXu = ratfire ++ patchPick [ "0036" "0037" ];
+  ratfireXu6 = ratfire ++ patchPick [ "0036" "0037" "0038" ];
 in
 {
+  basalt-ratfire-xu6 = mk { patches = ratfireXu6; pname = "basalt-inkling2-ratfire-xu6"; };
+  basalt-ratfire-xu6-tests = mk { patches = ratfireXu6; withTests = true; pname = "basalt-inkling2-ratfire-xu6-tests"; };
   basalt-ratfire-xu = mk { patches = ratfireXu; pname = "basalt-inkling2-ratfire-xu"; };
   basalt-ratfire-xu-tests = mk { patches = ratfireXu; withTests = true; pname = "basalt-inkling2-ratfire-xu-tests"; };
   basalt-ratfire-l2pf = mk { patches = ratfireL2pf; pname = "basalt-inkling2-ratfire-l2pf"; };
