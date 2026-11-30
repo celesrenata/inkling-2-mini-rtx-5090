@@ -6,6 +6,7 @@
 #   preflight <exp.env>...         everything that can fail, checked BEFORE production stops
 #   begin <exp.env>...             preflight all, record identity; prints the window directory
 #   swap <windowdir> <exp.env>     install the experiment drop-in, restart once, wait until healthy; prints JSON
+#   stop <windowdir>               stop production for a GPU job that needs the lease itself (restore starts it again)
 #   restore <windowdir>            remove experiment drop-ins, restart once, verify the recorded identity
 #
 # exp.env (plain KEY=VALUE, sourced):
@@ -126,6 +127,14 @@ swap() {
   [ $ready = 1 ] || { journalctl -u "$UNIT" -n 15 -o cat --no-pager > "$w/$EXP_ID.fail.log"; exit 3; }
 }
 
+stop_unit() { # stop production (the lease is released when the unit exits); restore starts it again
+  local w=$1; [ -d "$w" ] || die "no window dir $w"
+  systemctl stop "$UNIT" || die "stop failed"
+  for _ in $(seq 1 30); do systemctl is-active -q "$UNIT" || break; sleep 1; done
+  systemctl is-active -q "$UNIT" && die "unit still active after stop"
+  echo "stopped"
+}
+
 restore() {
   local w t0 want wantm
   w=$1; t0=$(now)
@@ -154,6 +163,7 @@ case $cmd in
   preflight) preflight "$@";;
   begin) begin "$@";;
   swap) swap "${1:?windowdir}" "${2:?exp.env}";;
+  stop) stop_unit "${1:?windowdir}";;
   restore) restore "${1:?windowdir}";;
   *) sed -n '2,20p' "$0"; exit 2;;
 esac
