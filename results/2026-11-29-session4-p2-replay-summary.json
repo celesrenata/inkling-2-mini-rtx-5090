@@ -1,0 +1,47 @@
+{
+ "window_start_utc": "2026-11-25T16:30:21.608000+00:00",
+ "window_minutes": 120.0,
+ "speed": 2.0,
+ "max_tokens_cap": 512,
+ "requests": 785,
+ "ok": 785,
+ "errors": {},
+ "prompt_tokens": 27050525,
+ "cached_tokens": 10203715,
+ "reuse": 0.3772094996307835,
+ "recorded_qwen": {
+  "input_tokens": 44828759,
+  "cache_read": 21204288,
+  "reuse": 0.4730063573698304
+ },
+ "finish": {
+  "length": 68,
+  "stop": 692,
+  "tool_calls": 25
+ },
+ "ttft_s": {
+  "p50": 1.5734122290014056,
+  "p95": 4.159591288000229
+ },
+ "e2e_s": {
+  "p50": 3.2778374159970554,
+  "p95": 21.45312594198913
+ },
+ "by_prompt_size": {
+  "0K+": {
+   "n": 351,
+   "ttft_p50": 1.2418671269988408,
+   "ttft_p95": 4.343102849001298,
+   "reuse": 0.441001532824507
+  },
+  "32K+": {
+   "n": 434,
+   "ttft_p50": 1.7775589520024369,
+   "ttft_p95": 3.729570857001818,
+   "reuse": 0.33852258297543664
+  }
+ },
+ "completion_tokens": 289638,
+ "requests_with_tool_calls": 25,
+ "skipped_over_max_input": 0
+}
