@@ -1,0 +1,81 @@
+From 5209e6842599756611df28bf7c16d732667115d0 Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Sun, 29 Nov 2026 21:38:13 -0800
+Subject: [PATCH] serve: selectable stride checkpoints inside a prompt read
+ (BASALT_CKPT_STRIDE), absolute multiples so later prompts find them
+
+---
+ src/program/serve/request.hpp         | 10 +++++++++-
+ src/program/serve/request_prefill.cpp |  8 +++++++-
+ src/program/serve/session_engine.cpp  |  2 +-
+ 3 files changed, 17 insertions(+), 3 deletions(-)
+
+diff --git a/src/program/serve/request.hpp b/src/program/serve/request.hpp
+index 0b4c9a94..0b400cc1 100644
+--- a/src/program/serve/request.hpp
++++ b/src/program/serve/request.hpp
+@@ -1,6 +1,7 @@
+ // src/program/serve/request_base.hpp - one request's state and the phases every model shares.
+ #pragma once
+ 
++#include <cstdlib>
+ #include "state.hpp"
+ 
+ namespace basalt::program::serve {
+@@ -117,7 +118,14 @@ protected:
+     int64_t root_at{};
+     int64_t media_at{};
+     /// Whether the read stops at `to` with a conversation checkpoint: the root, the end of the last picture, the turn.
+-    bool part_checkpoint(int64_t to) const { return to == turn_at || to == root_at || to == media_at; }
++    bool part_checkpoint(int64_t to) const { return to == turn_at || to == root_at || to == media_at || is_stride(to); }
++    /// BASALT_CKPT_STRIDE=N (tokens, 0 = off): the read also stops and checkpoints at every absolute multiple of N, so a
++    /// later prompt that diverges anywhere past a multiple resumes there, not at the root.
++    static int64_t stride() {
++        static const int64_t v = [] { const char* e = std::getenv("BASALT_CKPT_STRIDE"); const long long x = e ? std::atoll(e) : 0; return (int64_t) (x > 0 ? x : 0); }();
++        return v;
++    }
++    bool is_stride(int64_t to) const { return stride() > 0 && to > 0 && to % stride() == 0 && to < n - 1; }
+     int64_t at{};
+     int64_t fold_p0{};
+     /// A batch admission's short prompt part that its slot reads in the batch windows (BSlot::pend): its first position,
+diff --git a/src/program/serve/request_prefill.cpp b/src/program/serve/request_prefill.cpp
+index 71623824..c23584c1 100644
+--- a/src/program/serve/request_prefill.cpp
++++ b/src/program/serve/request_prefill.cpp
+@@ -1,5 +1,7 @@
+ // src/program/serve/request_prefill.cpp - request read_prompt operations.
+ #include "prompt_parts.hpp"
++#include <algorithm>
++#include <cstdlib>
+ #include "request.hpp"
+ 
+ namespace basalt::program::serve {
+@@ -77,7 +79,11 @@ Flow Request::read_prompt() {
+     fold_p0 = n - 1;
+     defer_read = -1;
+     prompt_parts_begin();
+-    for (const int64_t to : {root_at, media_at, turn_at, n - 1}) {
++    std::vector<int64_t> stops{root_at, media_at, turn_at, n - 1};
++    if (runtime_.o.prompt_cache > 0 && stride() > 0)
++        for (int64_t m = (read_from / stride() + 1) * stride(); m < n - 1; m += stride()) stops.push_back(m);
++    std::sort(stops.begin(), stops.end());
++    for (const int64_t to : stops) {
+         if (to <= at) continue;
+         const Flow flow = read_to(to);
+         if (flow == Flow::quit) break;   // stopped while reading: the rest of the request runs, and ends as cancelled
+diff --git a/src/program/serve/session_engine.cpp b/src/program/serve/session_engine.cpp
+index 25e95f54..73c06409 100644
+--- a/src/program/serve/session_engine.cpp
++++ b/src/program/serve/session_engine.cpp
+@@ -1186,7 +1186,7 @@ Flow SessionRequest::read_to(int64_t to) {
+         }
+     }
+     if (part_checkpoint(to) &&
+-        !rt_.checkpoint_at(to, to == root_at ? ConvCheckpoint::kRoot : ConvCheckpoint::kTurnEnd, ids)) {
++        !rt_.checkpoint_at(to, to == root_at ? ConvCheckpoint::kRoot : (to == turn_at || to == media_at ? ConvCheckpoint::kTurnEnd : ConvCheckpoint::kPeriodic), ids)) {
+         std::printf("ERR saving a conversation checkpoint failed: %s\n", runtime_.err.c_str());
+         return Flow::error;
+     }
+-- 
+2.56.1
+
