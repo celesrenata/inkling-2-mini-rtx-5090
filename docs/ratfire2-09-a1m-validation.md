@@ -27,3 +27,6 @@ Harness gates (`inkling2-quality compare`, `results/ratfire2/window-6/compare-N-
 
 ## Reading
 A1M is the first candidate that reaches the primary capacity target (1,048,576 positions, 4 slots of 256 Ki, all experts resident) with: KLD 0.0082 vs 0.0066, wikitext top-1 96.0% vs 96.5%, no measurable throughput loss at 16 Ki or 64-128 Ki, identical checkpoint parity, and a targeted screen within 2 pp of native on every test. The tool-call and code-edit-safety gates are not resolved at this sample size; they need the larger qualification split before any production decision.
+
+## Correction (2026-11-30 ~10:00): A1M's four-slot pool is 983,040 positions, not 1,048,576
+The engine log of the A1M runs reads `KV pool: 11605 MiB, 983040 positions across the 4 slots (245760 a slot when all are full; one slot can reach 262144)`. The 1,048,576 figure in doc 08 came from a one-slot probe; four slots spend about 816 MiB of the pool on their own rings. So A1M guarantees 4 x 245,760 (the "balanced compressed" profile), and 262,144 only for a slot while others are smaller. The 4 x 157k load probe stayed within the guaranteed size.
