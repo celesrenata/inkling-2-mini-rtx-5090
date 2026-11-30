@@ -1,0 +1,45 @@
+{
+ "run": "rf2-4x240",
+ "argv": [
+  "tools/inkling2-load/inkling2-load",
+  "run",
+  "--run-id",
+  "rf2-4x240",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "4x240Ki",
+  "--mix",
+  "homog:coding",
+  "--turns",
+  "1",
+  "--fill",
+  "0.93",
+  "--calibrate",
+  "--gpu",
+  "ssh:root@192.168.133.3",
+  "--out",
+  "results/ratfire2/af6-prod/load-4x240"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "db90b1e",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796071436.391264,
+ "calibration": {
+  "points": [
+   [
+    2000,
+    691
+   ],
+   [
+    8000,
+    2693
+   ]
+  ]
+ },
+ "chars_per_token": 2.997002997002997
+}

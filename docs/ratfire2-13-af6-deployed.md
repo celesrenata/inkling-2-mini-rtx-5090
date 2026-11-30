@@ -12,3 +12,7 @@ Engine readout after the switch: `KV pool: 11605 MiB, 983040 positions across th
 
 ## Not persistent
 Like the RATFIRE drop-in before it, this lives in /run: a reboot returns to the frozen unit (`inkling2-candidate`, native, no RATFIRE settings). The declarative equivalent is the module profile `nvfp4f6-4x240k-af6` with `ratfire.enginePackage = basalt-ratfire-dkv` and the A-f6 `modelPath` (docs/ratfire2-recommendation.md section 4); applying it needs a host rebuild with the flake input repointed.
+
+## Checks run against the deployed service (no extra restarts)
+- **Four slots near full:** `4x240Ki homog:coding --fill 0.93`: four concurrent prompts of 228,312-228,489 tokens (about 913k positions live at once), 4/4 ok, no errors in the journal; concurrent prefill 81.3 s, replies 289-512 tokens. Raw: `results/ratfire2/af6-prod/load-4x240/`.
+- **Needle and crossfile** (development seed 101, 32K/128K, same prompts as the native reference in `quality-3/N`): crossfile 98.8% vs native 98.8% (1/1 discordant, pass). Needle 90.0% vs native 93.3%: 2 worse / 1 better of 30 (one 32K item lost, one 128K item gained, plus one more), exact p_loss 0.50; the harness G2 bound for needle fails at this n (lower -13.3 < -10). A-mse scored needle 93.3% on the same prompts. Small-sample result; watch, not a rollback trigger on its own. Raw: `results/ratfire2/af6-prod/needle-crossfile/`, gates `compare-nc/`.

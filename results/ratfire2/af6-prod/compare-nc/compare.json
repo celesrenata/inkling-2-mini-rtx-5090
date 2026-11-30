@@ -1,0 +1,255 @@
+{
+ "profile": "full",
+ "capacity_refused": [],
+ "a_kv": "nvfp4",
+ "b_kv": "nvfp4",
+ "tests": {},
+ "gates": {
+  "G1": {
+   "n_items": 110,
+   "n_clusters": 90,
+   "delta_pp": -0.9090909090909091,
+   "lower": -4.385964912280702,
+   "upper": 2.5,
+   "reps": 10000,
+   "discordance": {
+    "n": 110,
+    "worse": 3,
+    "better": 2,
+    "discordant_frac": 0.045454545454545456
+   },
+   "binomial": {
+    "discordant": 5,
+    "worse": 3,
+    "better": 2,
+    "p_loss": 0.5,
+    "p_two_sided": 1.0
+   },
+   "gate": "pass"
+  },
+  "G2": {
+   "needle": {
+    "n_items": 30,
+    "n_clusters": 10,
+    "delta_pp": -3.3333333333333335,
+    "lower": -13.333333333333334,
+    "upper": 6.666666666666667,
+    "reps": 10000,
+    "discordance": {
+     "n": 30,
+     "worse": 2,
+     "better": 1,
+     "discordant_frac": 0.1
+    },
+    "binomial": {
+     "discordant": 3,
+     "worse": 2,
+     "better": 1,
+     "p_loss": 0.5,
+     "p_two_sided": 1.0
+    },
+    "gate": "FAIL",
+    "fp8_mean": 0.9333333333333333
+   },
+   "crossfile": {
+    "n_items": 80,
+    "n_clusters": 80,
+    "delta_pp": 0.0,
+    "lower": -2.5,
+    "upper": 2.5,
+    "reps": 10000,
+    "discordance": {
+     "n": 80,
+     "worse": 1,
+     "better": 1,
+     "discordant_frac": 0.025
+    },
+    "binomial": {
+     "discordant": 2,
+     "worse": 1,
+     "better": 1,
+     "p_loss": 0.75,
+     "p_two_sided": 1.0
+    },
+    "gate": "pass",
+    "fp8_mean": 0.9875
+   }
+  },
+  "T": {
+   "n_items": 90,
+   "n_clusters": 90,
+   "delta_pp": 0.0,
+   "lower": 0.0,
+   "upper": 0.0,
+   "reps": 10000,
+   "rate_a_pp": 0.0,
+   "rate_b_pp": 0.0,
+   "gate": "pass",
+   "proposal": false,
+   "enforced": true
+  },
+  "S": {
+   "gate": "n/a"
+  },
+  "U": {
+   "gate": "n/a"
+  },
+  "A": {
+   "n_items": 90,
+   "n_clusters": 90,
+   "delta_pp": -2.2222222222222223,
+   "lower": -5.555555555555555,
+   "upper": 0.0,
+   "reps": 10000,
+   "discordance": {
+    "n": 90,
+    "worse": 2,
+    "better": 0,
+    "discordant_frac": 0.022222222222222223
+   },
+   "binomial": {
+    "discordant": 2,
+    "worse": 2,
+    "better": 0,
+    "p_loss": 0.25,
+    "p_two_sided": 0.5
+   },
+   "gate": "INCONCLUSIVE"
+  },
+  "G3": {
+   "gate": "n/a"
+  },
+  "G4": {
+   "gate": "n/a",
+   "contexts": {}
+  }
+ },
+ "truncation": {
+  "a": {
+   "total": 0,
+   "by_test": {}
+  },
+  "b": {
+   "total": 0,
+   "by_test": {}
+  },
+  "tests": {
+   "crossfile": {
+    "all": {
+     "n": 80,
+     "a": 0.9875,
+     "b": 0.9875
+    },
+    "excl_truncated": {
+     "n": 80,
+     "a": 0.9875,
+     "b": 0.9875
+    },
+    "truncated_a": 0,
+    "truncated_b": 0
+   },
+   "needle": {
+    "all": {
+     "n": 30,
+     "a": 0.9333333333333333,
+     "b": 0.9
+    },
+    "excl_truncated": {
+     "n": 30,
+     "a": 0.9333333333333333,
+     "b": 0.9
+    },
+    "truncated_a": 0,
+    "truncated_b": 0
+   }
+  }
+ },
+ "gates_excl_trunc": {
+  "G1": {
+   "n_items": 110,
+   "n_clusters": 90,
+   "delta_pp": -0.9090909090909091,
+   "lower": -4.385964912280702,
+   "upper": 2.5,
+   "reps": 10000,
+   "discordance": {
+    "n": 110,
+    "worse": 3,
+    "better": 2,
+    "discordant_frac": 0.045454545454545456
+   },
+   "binomial": {
+    "discordant": 5,
+    "worse": 3,
+    "better": 2,
+    "p_loss": 0.5,
+    "p_two_sided": 1.0
+   },
+   "gate": "pass"
+  },
+  "G2": {
+   "needle": {
+    "n_items": 30,
+    "n_clusters": 10,
+    "delta_pp": -3.3333333333333335,
+    "lower": -13.333333333333334,
+    "upper": 6.666666666666667,
+    "reps": 10000,
+    "discordance": {
+     "n": 30,
+     "worse": 2,
+     "better": 1,
+     "discordant_frac": 0.1
+    },
+    "binomial": {
+     "discordant": 3,
+     "worse": 2,
+     "better": 1,
+     "p_loss": 0.5,
+     "p_two_sided": 1.0
+    },
+    "gate": "FAIL"
+   },
+   "crossfile": {
+    "n_items": 80,
+    "n_clusters": 80,
+    "delta_pp": 0.0,
+    "lower": -2.5,
+    "upper": 2.5,
+    "reps": 10000,
+    "discordance": {
+     "n": 80,
+     "worse": 1,
+     "better": 1,
+     "discordant_frac": 0.025
+    },
+    "binomial": {
+     "discordant": 2,
+     "worse": 1,
+     "better": 1,
+     "p_loss": 0.75,
+     "p_two_sided": 1.0
+    },
+    "gate": "pass"
+   }
+  },
+  "note": "reported, not in verdict"
+ },
+ "validity": {
+  "items_in_G1": 110,
+  "min_items": 300,
+  "fp8_scores": {
+   "needle": 0.9333333333333333,
+   "crossfile": 0.9875
+  },
+  "noise_floor_reported": false,
+  "noise_floor_cited": null,
+  "fp8_below_70pct": [],
+  "ok": false
+ },
+ "verdict": "FAIL",
+ "tests_dropped_common_only": [
+  "codeedit",
+  "toolcall"
+ ]
+}

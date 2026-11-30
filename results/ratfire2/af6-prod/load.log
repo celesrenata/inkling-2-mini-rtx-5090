@@ -1,0 +1,5 @@
+run rf2-4x240: 1 cells -> results/ratfire2/af6-prod/load-4x240/rf2-4x240
+  4x240Ki   mix=homog:coding     agents=4   ctx/agent=245760  total positions=983040
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/1] 4x240Ki homog:coding ...
+    ok 4/4 err 0 cancelled 0  ttft p50/p95 81.26511772951926/81.26919907054108  agg 18.904511305394365 tok/s  jain 0.9326005014558885
