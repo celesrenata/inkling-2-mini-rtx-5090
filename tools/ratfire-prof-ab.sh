@@ -3,7 +3,7 @@
 #   ratfire-prof-ab.sh start <basalt-bin> <name> [ENV=VAL ...]   stop production, start the profiled server
 #   ratfire-prof-ab.sh cap <name>                                 start a capture
 #   ratfire-prof-ab.sh stop                                       stop capture and the profiled server (production stays down)
-#   ratfire-prof-ab.sh restore                                    bring production back (ratfire build, stride/msg/slot-all)
+#   ratfire-prof-ab.sh restore                                    bring production back (ratfire-xu build, U=3, stride/msg/slot-all)
 set -u
 NSYS=/nix/store/sas94gbhj8nwgl3a6k8f8fgibaqm1jiq-cuda13.4-nsight_systems-2026.3.2.476/target-linux-x64/nsys
 case "$1" in
@@ -24,6 +24,6 @@ stop)
   sleep 3
   ;;
 restore)
-  bash /root/ratfire-set.sh /nix/store/qfx3fm39kv04b3a0nw01mzdr9az0akap-basalt-inkling2-ratfire-0.5.7/bin/basalt 2048 2 1
+  EXTRA_ENV='BASALT_XT_U=3' bash /root/ratfire-set.sh /nix/store/bff9dw6a0m0nmpvbk4yib48f5rlzkl3g-basalt-inkling2-ratfire-xu-0.5.7/bin/basalt 2048 2 1
   ;;
 esac

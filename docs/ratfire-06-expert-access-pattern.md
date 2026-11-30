@@ -36,7 +36,10 @@ Expert time -19%, gate_up -26 to -30%, all decode kernels -8 to -10%.
 ## Production
 Adopted 01:2x PST through the runtime drop-in: `basalt-ratfire-xu` with `BASALT_XT_U=3` plus the checkpoint settings (stride 2048, msg 2, slot-all). A reboot returns to the frozen configuration. Rollback: `ratfire-set.sh` with the ratfire binary and no `EXTRA_ENV`, or delete the drop-in.
 
+## U=6 (patch 0038, rejected)
+`BASALT_XT_U=6`: the 8-entry NVFP4 gate/up tile at six chunks a stage (432 B a row, 80 KB of shared memory, one CTA an SM); the rest stays at U=3. Parity identical to U=0. Controlled A/B, two runs each: gate_up 8-entry 72.2 / 70.1 us at U=3 vs 74.7 / 76.9 us at U=6; aggregate 556 / 556 vs 561 / 557 tok/s; replies 16/16 identical. Occupancy loss cancels the longer runs. U=3 stays.
+Incident: the A/B script's `restore` pointed at the pre-0037 build, so production ran without U=3 for a few minutes after the A/B; fixed (restore now sets `basalt-ratfire-xu` with `BASALT_XT_U=3`).
+
 ## Next in this line
-- Wider stages (U=6, 432 B a row: 1,558 GB/s in the microbenchmark) for gate_up; down's K=1152 takes U=3 or 9 only. Shared memory allows one CTA an SM at U=6 for the 8-entry tile.
 - MXFP8 tiles (the 6 MXFP8 layers): 132 B chunks, a different staging path; same idea, not attempted.
 - Wide tiles (32 entries, prefill-like batches): not measured.
