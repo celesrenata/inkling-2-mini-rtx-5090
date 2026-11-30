@@ -1,0 +1,94 @@
+From d9a016e03353f56297c168df8a69235fde3c316f Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Mon, 30 Nov 2026 00:25:00 -0800
+Subject: [PATCH] xt: gate_up grid-stride items (BASALT_XT_PERSIST=1 sizes the
+ grid to the resident CTAs)
+
+---
+ src/kernels/cuda/expert_tile.cuh       | 13 +++++++++----
+ src/models/inkling2/kernels/experts.cu | 19 ++++++++++++++++---
+ 2 files changed, 25 insertions(+), 7 deletions(-)
+
+diff --git a/src/kernels/cuda/expert_tile.cuh b/src/kernels/cuda/expert_tile.cuh
+index 65302480..43e28275 100644
+--- a/src/kernels/cuda/expert_tile.cuh
++++ b/src/kernels/cuda/expert_tile.cuh
+@@ -326,20 +326,23 @@ __device__ __forceinline__ float chains(const float (&a)[4][4], int i) {
+ /// down's activation layout (f16 for an NVFP4 down, bf16 for MXFP8). X: the rows of the entries' tokens [row][n_embd].
+ template<int TY, int K, class C>
+ __global__ void __launch_bounds__(C::NT, 2) gate_up_kernel(Plan P, NativeExpertLayout L, const uint16_t* __restrict__ X,
+-                                                           uint16_t* __restrict__ H) {
++                                                           uint16_t* __restrict__ H, int n_items) {
+ #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+     extern __shared__ __align__(128) uint8_t smem[];
+     __shared__ int s_t[3];
+     __shared__ int s_arow[C::TT];
+     __shared__ const uint8_t* s_rowp[C::ROWS];
+     const int nblk = 2 * (int) L.n_ff / C::ROWS;
+-    const int tile = (int) blockIdx.x / nblk, rblk = (int) blockIdx.x - tile * nblk;
+     pdl_wait();   // the plan
+     pdl_launch_dependents();
++    // BASALT_XT_PERSIST: a grid smaller than the items walks them with a stride; every item's arithmetic is the same,
++    // and items come in tile order, so the first item past the call's tiles ends the block.  Grid = items: one each.
++    for (int item = (int) blockIdx.x; item < n_items; item += (int) gridDim.x) {
++    const int tile = item / nblk, rblk = item - tile * nblk;
+     if (threadIdx.x < 32) find_tile<C::TT>(P, tile, s_t);
+     __syncthreads();
+     const int gi = s_t[0];
+-    if (gi < 0) return;
++    if (gi < 0) break;
+     const int e0 = s_t[1], n = s_t[2], i0 = rblk * C::ROWS / 2;
+     const uint8_t* blob = reinterpret_cast<const uint8_t*>(P.ptr[gi]);
+     for (int r = threadIdx.x; r < C::ROWS; r += C::NT) {
+@@ -376,8 +379,10 @@ __global__ void __launch_bounds__(C::NT, 2) gate_up_kernel(Plan P, NativeExpertL
+         case 3: if constexpr (C::TT >= 24) run(std::integral_constant<int, 3>{}); break;
+         default: if constexpr (C::TT >= 32) run(std::integral_constant<int, 4>{}); break;
+     }
++    __syncthreads();   // the next item rewrites s_t, s_arow, s_rowp and the stages
++    }
+ #else
+-    (void) P; (void) L; (void) X; (void) H;
++    (void) P; (void) L; (void) X; (void) H; (void) n_items;
+     __trap();
+ #endif
+ }
+diff --git a/src/models/inkling2/kernels/experts.cu b/src/models/inkling2/kernels/experts.cu
+index cbfe0a4b..56ced80e 100644
+--- a/src/models/inkling2/kernels/experts.cu
++++ b/src/models/inkling2/kernels/experts.cu
+@@ -2,6 +2,8 @@
+ // kernels/cuda/expert_tile.cuh) with the experts' finish in the down's blocks: each segment's experts' sum, its
+ // convolution over the rows before it in the window (the ring before the window) and the residual, run by the down block
+ // that completes the segment's ticket for a range of channels: the same arithmetic whichever block runs it.
++#include <cstdlib>
++#include <algorithm>
+ #include "basalt/kernels/pdl.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include "kernels/cuda/expert_tile.cuh"
+@@ -146,9 +148,20 @@ void gate_up_one(const ExpertCall& e, cudaStream_t s) {
+         set_dev = dev;
+     }
+     const int tiles = xt::max_tiles(e.pairs, e.n_expert, C::TT);
+-    const dim3 grid((unsigned) (tiles * (2 * kFf / C::ROWS)));
+-    bk::launch_pdl(kern, grid, dim3(C::NT), (size_t) C::SMEM, s, plan_of(e), e.L, static_cast<const uint16_t*>(e.x),
+-                   static_cast<uint16_t*>(e.h));
++    const int n_items = tiles * (2 * kFf / C::ROWS);
++    static thread_local int persist_ctas = -1;   // BASALT_XT_PERSIST=1: at most the CTAs resident at once
++    if (persist_ctas < 0) {
++        persist_ctas = 0;
++        if (const char* v = std::getenv("BASALT_XT_PERSIST"); v != nullptr && v[0] == '1') {
++            int sms = 0, per = 0;
++            cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev);
++            cudaOccupancyMaxActiveBlocksPerMultiprocessor(&per, kern, C::NT, (size_t) C::SMEM);
++            persist_ctas = std::max(1, sms * per);
++        }
++    }
++    const int ctas = persist_ctas > 0 ? std::min(n_items, persist_ctas) : n_items;
++    bk::launch_pdl(kern, dim3((unsigned) ctas), dim3(C::NT), (size_t) C::SMEM, s, plan_of(e), e.L,
++                   static_cast<const uint16_t*>(e.x), static_cast<uint16_t*>(e.h), n_items);
+ }
+ 
+ template<int TY, class C>
+-- 
+2.56.1
+
