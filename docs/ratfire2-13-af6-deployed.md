@@ -29,7 +29,7 @@ Built system: `/nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-2
 Apply (one restart of inkling2-rtx, nothing else changes):
 ```
 rm /run/systemd/system/inkling2-rtx.service.d/ratfire-ckpt.conf     # let the declarative unit govern
-/nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a/bin/switch-to-configuration switch
-nix-env -p /nix/var/nix/profiles/system --set /nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a   # boot entry
+nix-env -p /nix/var/nix/profiles/system --set /nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a   # new system generation
+/nix/store/26cz7792jvds5r4fdjwnicdhj93fs60r-nixos-system-esnixi-26.11.20261121.2786a2a/bin/switch-to-configuration switch   # activates and installs the boot entry
 ```
 (equivalently `nixos-rebuild switch --flake path:/home/celes/sources/celesrenata/nix-flakes-refactored#esnixi`, which rebuilds the same path). Rollback: `nixos-rebuild switch --rollback`, or restore the backed-up files and rebuild.
