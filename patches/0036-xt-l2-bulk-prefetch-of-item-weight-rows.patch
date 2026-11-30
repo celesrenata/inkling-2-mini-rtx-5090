@@ -1,0 +1,130 @@
+From afca4819b988e097bbd7dac52d9e14cd4b81e99b Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Mon, 30 Nov 2026 00:38:59 -0800
+Subject: [PATCH] xt: optional L2 bulk prefetch of an item's weight rows
+ (BASALT_XT_L2PF=1)
+
+---
+ src/kernels/cuda/expert_tile.cuh       | 21 +++++++++++++++++----
+ src/models/inkling2/kernels/experts.cu | 10 ++++++++--
+ 2 files changed, 25 insertions(+), 6 deletions(-)
+
+diff --git a/src/kernels/cuda/expert_tile.cuh b/src/kernels/cuda/expert_tile.cuh
+index 65302480..2f9d898f 100644
+--- a/src/kernels/cuda/expert_tile.cuh
++++ b/src/kernels/cuda/expert_tile.cuh
+@@ -189,6 +189,14 @@ struct Plan {
+     const int32_t* tok = nullptr;
+ };
+ 
++/// BASALT_XT_L2PF (the kernels' `pf`): one bulk prefetch into L2 of a contiguous run of an item's weight rows, so DRAM
++/// streams the run instead of serving 72-byte pieces at the row stride; the staged reads then hit L2.  A hint only: the
++/// bytes, the loads and the arithmetic are unchanged.  The run is widened to 16-byte bounds (inside the blob pool).
++__device__ __forceinline__ void l2_prefetch_run(const uint8_t* p, size_t bytes) {
++    const uintptr_t a = reinterpret_cast<uintptr_t>(p) & ~(uintptr_t) 15;
++    const size_t n = (reinterpret_cast<uintptr_t>(p) + bytes - a + 15) & ~(size_t) 15;
++    asm volatile("cp.async.bulk.prefetch.L2.global [%0], %1;" :: "l"(a), "r"((uint32_t) n) : "memory");
++}
+ /// Work item `item` of a grid of tiles x nblk: its group, first entry and entries (group -1: past the call's tiles).
+ template<int TT>
+ __device__ __forceinline__ void find_tile(const Plan& P, int tile, int* s_t) {
+@@ -326,7 +334,7 @@ __device__ __forceinline__ float chains(const float (&a)[4][4], int i) {
+ /// down's activation layout (f16 for an NVFP4 down, bf16 for MXFP8). X: the rows of the entries' tokens [row][n_embd].
+ template<int TY, int K, class C>
+ __global__ void __launch_bounds__(C::NT, 2) gate_up_kernel(Plan P, NativeExpertLayout L, const uint16_t* __restrict__ X,
+-                                                           uint16_t* __restrict__ H) {
++                                                           uint16_t* __restrict__ H, int pf) {
+ #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+     extern __shared__ __align__(128) uint8_t smem[];
+     __shared__ int s_t[3];
+@@ -346,6 +354,10 @@ __global__ void __launch_bounds__(C::NT, 2) gate_up_kernel(Plan P, NativeExpertL
+         const bool up = r >= C::ROWS / 2;
+         s_rowp[r] = blob + (up ? L.up_off : 0) + (size_t) (i0 + (up ? r - C::ROWS / 2 : r)) * C::ROWB;
+     }
++    if (pf && threadIdx.x == 0) {   // the item's gate rows and its up rows: two contiguous runs
++        l2_prefetch_run(blob + (size_t) i0 * C::ROWB, (size_t) (C::ROWS / 2) * C::ROWB);
++        l2_prefetch_run(blob + L.up_off + (size_t) i0 * C::ROWB, (size_t) (C::ROWS / 2) * C::ROWB);
++    }
+     if (threadIdx.x < C::TT) s_arow[threadIdx.x] = (int) threadIdx.x < n ? P.tok[e0 + threadIdx.x] : 0;
+     __syncthreads();
+     const uint64_t pol = evict_first_policy();
+@@ -377,7 +389,7 @@ __global__ void __launch_bounds__(C::NT, 2) gate_up_kernel(Plan P, NativeExpertL
+         default: if constexpr (C::TT >= 32) run(std::integral_constant<int, 4>{}); break;
+     }
+ #else
+-    (void) P; (void) L; (void) X; (void) H;
++    (void) P; (void) L; (void) X; (void) H; (void) pf;
+     __trap();
+ #endif
+ }
+@@ -401,7 +413,7 @@ __device__ __forceinline__ void run_finishes(const F& f, const int* s_fin, int n
+ /// gate/up: the plan and the first weights before its wait.
+ template<int TY, int K, class C, class F>
+ __global__ void __launch_bounds__(C::NT, 2) down_kernel(Plan P, NativeExpertLayout L, const uint16_t* __restrict__ H,
+-                                                        float* __restrict__ out, F f, bool fin) {
++                                                        float* __restrict__ out, F f, bool fin, int pf) {
+ #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+     extern __shared__ __align__(128) uint8_t smem[];
+     __shared__ int s_t[3];
+@@ -420,6 +432,7 @@ __global__ void __launch_bounds__(C::NT, 2) down_kernel(Plan P, NativeExpertLayo
+     const int e0 = s_t[1], n = s_t[2], n0 = rblk * C::ROWS;
+     const uint8_t* blob = reinterpret_cast<const uint8_t*>(P.ptr[gi]);
+     for (int r = tid; r < C::ROWS; r += C::NT) s_rowp[r] = blob + L.down_off + (size_t) (n0 + r) * C::ROWB;
++    if (pf && tid == 0) l2_prefetch_run(blob + L.down_off + (size_t) n0 * C::ROWB, (size_t) C::ROWS * C::ROWB);   // before the wait
+     if (tid < C::TT) s_arow[tid] = e0 + tid;
+     __syncthreads();
+     const uint64_t pol = evict_first_policy();
+@@ -491,7 +504,7 @@ __global__ void __launch_bounds__(C::NT, 2) down_kernel(Plan P, NativeExpertLayo
+     const int nf = s_nfin;
+     if (nf) run_finishes(f, s_fin, nf, tid, C::NT);
+ #else
+-    (void) P; (void) L; (void) H; (void) out; (void) f; (void) fin;
++    (void) P; (void) L; (void) H; (void) out; (void) f; (void) fin; (void) pf;
+     __trap();
+ #endif
+ }
+diff --git a/src/models/inkling2/kernels/experts.cu b/src/models/inkling2/kernels/experts.cu
+index cbfe0a4b..f19761b7 100644
+--- a/src/models/inkling2/kernels/experts.cu
++++ b/src/models/inkling2/kernels/experts.cu
+@@ -2,6 +2,7 @@
+ // kernels/cuda/expert_tile.cuh) with the experts' finish in the down's blocks: each segment's experts' sum, its
+ // convolution over the rows before it in the window (the ring before the window) and the residual, run by the down block
+ // that completes the segment's ticket for a range of channels: the same arithmetic whichever block runs it.
++#include <cstdlib>
+ #include "basalt/kernels/pdl.hpp"
+ #include "basalt/models/inkling2/kernels.hpp"
+ #include "kernels/cuda/expert_tile.cuh"
+@@ -125,6 +126,11 @@ template<int TY, int K> using Small = xt::Cfg<TY, K, 8, 64, 3>;
+ template<int TY, int K> using Mid = xt::Cfg<TY, K, 16, 128, 2>;
+ template<int TY, int K> using Wide = xt::Cfg<TY, K, 32, TY == xt::kNvfp4 ? 128 : 64, 2>;
+ 
++// BASALT_XT_L2PF=1: the expert kernels prefetch each item's weight rows into L2 as contiguous runs (expert_tile.cuh)
++int xt_l2pf() {
++    static const int v = [] { const char* e = std::getenv("BASALT_XT_L2PF"); return e != nullptr && e[0] == '1' ? 1 : 0; }();
++    return v;
++}
+ xt::Plan plan_of(const ExpertCall& e) {
+     xt::Plan p;
+     p.ptr = e.ptr;
+@@ -148,7 +154,7 @@ void gate_up_one(const ExpertCall& e, cudaStream_t s) {
+     const int tiles = xt::max_tiles(e.pairs, e.n_expert, C::TT);
+     const dim3 grid((unsigned) (tiles * (2 * kFf / C::ROWS)));
+     bk::launch_pdl(kern, grid, dim3(C::NT), (size_t) C::SMEM, s, plan_of(e), e.L, static_cast<const uint16_t*>(e.x),
+-                   static_cast<uint16_t*>(e.h));
++                   static_cast<uint16_t*>(e.h), xt_l2pf());
+ }
+ 
+ template<int TY, class C>
+@@ -164,7 +170,7 @@ void down_one(const ExpertCall& e, const Finish& f, bool fin, cudaStream_t s) {
+     const int tiles = xt::max_tiles(e.pairs, e.n_expert, C::TT);
+     const dim3 grid((unsigned) (tiles * (kWidth / C::ROWS)));
+     bk::launch_pdl(kern, grid, dim3(C::NT), (size_t) C::SMEM, s, plan_of(e), e.L, static_cast<const uint16_t*>(e.h),
+-                   const_cast<float*>(f.a.rows), f, fin);
++                   const_cast<float*>(f.a.rows), f, fin, xt_l2pf());
+ }
+ 
+ void check_call(const ExpertCall& e, const char* what) {
+-- 
+2.56.1
+
