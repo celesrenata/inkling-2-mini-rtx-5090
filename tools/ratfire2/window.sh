@@ -15,7 +15,8 @@ OUT=${1:?results dir}; shift
 [ $# -gt 0 ] || { echo "no exp.env"; exit 2; }
 CELLS=${CELLS:-1x16Ki 4x16Ki}; MIXES=${MIXES:-homog:coding homog:struct}; TURNS=${TURNS:-3}
 mkdir -p "$OUT"
-R() { ssh -o BatchMode=yes "$HOST" "$@"; }
+R() { ssh -n -o BatchMode=yes "$HOST" "$@"; }
+put() { for _ in 1 2 3; do scp -q "$1" "$HOST:$2" && return 0; sleep 2; done; echo "scp $1 failed"; return 1; }
 
 bench() { # <tag>
   local tag=$1
@@ -33,8 +34,8 @@ echo "engine log idle for ${idle}s"
 if [ "${FORCE:-0}" != 1 ] && [ "${idle:-0}" -lt 180 ]; then echo "recent traffic; wait or FORCE=1"; exit 3; fi
 
 R 'install -d -o vllm -g vllm -m 755 /var/lib/inkling2-rtx/ratfire2-draft'
-scp -q "$HERE/gpu-experiment.sh" "$HOST:/root/gpu-experiment.sh" || exit 1
-for f in "$@"; do scp -q "$f" "$HOST:/root/$(basename "$f")" || exit 1; done
+put "$HERE/gpu-experiment.sh" /root/gpu-experiment.sh || exit 1
+for f in "$@"; do put "$f" "/root/$(basename "$f")" || exit 1; done
 ENVS=(); for f in "$@"; do ENVS+=("/root/$(basename "$f")"); done
 
 if [ "${SKIP_BASE:-0}" != 1 ]; then bench N1-live; fi
