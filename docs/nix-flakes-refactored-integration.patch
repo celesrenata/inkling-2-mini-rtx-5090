@@ -12,7 +12,7 @@
      hyprland.url = "github:hyprwm/Hyprland";                     # Official Hyprland flake (0.56)
 --- a/esnixi/vllm-proxy.nix
 +++ b/esnixi/vllm-proxy.nix
-@@ -1,7 +1,7 @@
+@@ -1,13 +1,14 @@
  { ... }:
  
  {
@@ -21,9 +21,16 @@
  
    # The mkyt native engine is the sole 5090 coder. The source-built vLLM
    # coder (esnixi/vllm.nix: vllm.service, vllm-5090-fallback, vllm-switcher)
+   # and its overlay were removed, so there is no vLLM rollback path any more;
+   # OmniRoute reaches the coder directly on 8010.
+   my.engines.qwen3Native.enable = true;
++  my.engines.inkling2Native.enable = true;   # inactive unit + inkling2-engine-switch; never started at boot
+   # Concurrency 4. KV pool = AUTO-FILL (0), which is the true reliable maximum.
+   #
+   # The device BUDGET is a hard ceiling (~29.52 GiB, set by an internal reserve,
 --- /dev/null
 +++ b/esnixi/inkling2-engine.nix
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,80 @@
 +{ config, lib, pkgs, inputs, ... }:
 +# inkling2-engine.nix -- Basalt serving Inkling 2 Mini on the 5090, a thin wrapper around the
 +# inkling-2-mini-rtx-5090 flake's module (inputs.inkling2.nixosModules.default). Mirrors qwen3-engine.nix.
@@ -87,6 +94,19 @@
 +        omnirouteKeyFile = cfg.routing.keyFile;
 +        qwenConnections = cfg.routing.qwenConnections;
 +        inklingConnections = cfg.routing.inklingConnections;
++      };
++    };
++    # OmniRoute (remote, over WireGuard) reaches the engine the way it reaches Qwen's nginx: a socat on the tunnel IP.
++    # Harmless while the unit is stopped (connection refused); the engine itself stays on loopback.
++    systemd.services.omniroute-inkling-proxy = {
++      description = "Expose the Inkling engine (loopback ${toString cfg.port}) only through the OmniRoute WireGuard tunnel";
++      after = [ "wireguard-omniroute.service" ];
++      wants = [ "wireguard-omniroute.service" ];
++      wantedBy = [ "multi-user.target" ];
++      serviceConfig = {
++        ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:${toString cfg.port},bind=192.168.133.3,reuseaddr,fork TCP:127.0.0.1:${toString cfg.port}";
++        Restart = "always";
++        RestartSec = "10s";
 +      };
 +    };
 +  };
