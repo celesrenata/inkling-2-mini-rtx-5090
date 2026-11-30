@@ -12,7 +12,7 @@ T0=$(date +%s)
 restore() { trap - EXIT INT TERM; R "bash /root/gpu-experiment.sh restore $W" | tee "$OUT/restore.log"; echo "window seconds $(( $(date +%s) - T0 ))" | tee -a "$OUT/restore.log"; }
 trap restore EXIT INT TERM
 R "bash /root/gpu-experiment.sh stop $W" || exit 1
-R "rm -rf /root/kvprobe; BASALT=$BASALT PACKS='$PACKS' CTXS='$CTXS' nohup bash /root/kvprobe-job.sh > /root/kvprobe.log 2>&1 &"
+R "rm -rf /root/kvprobe; BASALT=$BASALT PACKS='$PACKS' CTXS='$CTXS' ENVX='${ENVX:-}' nohup bash /root/kvprobe-job.sh > /root/kvprobe.log 2>&1 &"
 for _ in $(seq 1 90); do sleep 10; R 'test -f /root/kvprobe/done' && break; done
 scp -q "$HOST:/root/kvprobe/*.txt" "$OUT/" 2>/dev/null
 cat "$OUT/summary.txt"
