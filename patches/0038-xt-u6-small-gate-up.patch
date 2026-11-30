@@ -1,0 +1,41 @@
+From 25a404e8464007708e4c7c0c1982f85dd58c401e Mon Sep 17 00:00:00 2001
+From: celes <c@x>
+Date: Mon, 30 Nov 2026 01:00:17 -0800
+Subject: [PATCH] xt: BASALT_XT_U=6 (8-entry NVFP4 gate/up at six chunks a
+ stage)
+
+---
+ src/models/inkling2/kernels/experts.cu | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/experts.cu b/src/models/inkling2/kernels/experts.cu
+index ad1fa626..300bc924 100644
+--- a/src/models/inkling2/kernels/experts.cu
++++ b/src/models/inkling2/kernels/experts.cu
+@@ -127,10 +127,13 @@ template<int TY, int K> using Mid = xt::Cfg<TY, K, 16, 128, 2>;
+ // BASALT_XT_U=3: NVFP4 8- and 16-entry tiles whose stages carry three chunks (216 contiguous bytes a row)
+ template<int K> using SmallU = xt::Cfg<xt::kNvfp4, K, 8, 64, 2, 3>;
+ template<int K> using MidU = xt::Cfg<xt::kNvfp4, K, 16, 128, 2, 3>;
+-static bool xt_u3() {
+-    static const bool v = [] { const char* e = std::getenv("BASALT_XT_U"); return e != nullptr && e[0] == '3'; }();
++// BASALT_XT_U=6: as 3, and the 8-entry gate/up tile carries six chunks a stage (432 bytes a row, one CTA an SM)
++template<int K> using SmallU6 = xt::Cfg<xt::kNvfp4, K, 8, 64, 2, 6>;
++static int xt_u() {
++    static const int v = [] { const char* e = std::getenv("BASALT_XT_U"); return e == nullptr ? 0 : std::atoi(e); }();
+     return v;
+ }
++static bool xt_u3() { return xt_u() == 3 || xt_u() == 6; }
+ template<int TY, int K> using Wide = xt::Cfg<TY, K, 32, TY == xt::kNvfp4 ? 128 : 64, 2>;
+ 
+ // BASALT_XT_L2PF=1: the expert kernels prefetch each item's weight rows into L2 as contiguous runs (expert_tile.cuh)
+@@ -199,6 +202,7 @@ void experts_gate_up(const ExpertCall& e, void* stream) {
+     const bool mx = e.L.gu_type == xt::kMxfp8;
+     if (e.pairs < kSmallPairs) {
+         if (mx) gate_up_one<xt::kMxfp8, Small<xt::kMxfp8, kWidth>>(e, s);
++        else if (xt_u() == 6) gate_up_one<xt::kNvfp4, SmallU6<kWidth>>(e, s);
+         else if (xt_u3()) gate_up_one<xt::kNvfp4, SmallU<kWidth>>(e, s);
+         else gate_up_one<xt::kNvfp4, Small<xt::kNvfp4, kWidth>>(e, s);
+     } else if (e.pairs < kWidePairs) {
+-- 
+2.56.1
+
