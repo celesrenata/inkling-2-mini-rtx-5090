@@ -1,0 +1,8 @@
+run rf2win: 2 cells -> results/ratfire2/window-5/a-dkv/rf2win
+  1x128Ki   mix=homog:coding     agents=1   ctx/agent=131072  total positions=131072
+  4x64Ki    mix=homog:coding     agents=4   ctx/agent=65536   total positions=262144
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/2] 1x128Ki homog:coding ...
+    ok 2/2 err 0 cancelled 0  ttft p50/p95 2.600791458506137/4.800676721142372  agg 127.23825965745499 tok/s  jain 1.0
+[2/2] 4x64Ki homog:coding ...
+    ok 8/8 err 0 cancelled 0  ttft p50/p95 5.772127520496724/9.193420260277344  agg 227.96298548846582 tok/s  jain 0.9881627156194702

@@ -1,0 +1,20 @@
+[
+ {
+  "cell": "1x128Ki",
+  "mix": "homog:coding",
+  "dir": "1x128Ki__homog-coding",
+  "ok": 2,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 126.94917554969525
+ },
+ {
+  "cell": "4x64Ki",
+  "mix": "homog:coding",
+  "dir": "4x64Ki__homog-coding",
+  "ok": 8,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 228.29858966343633
+ }
+]
