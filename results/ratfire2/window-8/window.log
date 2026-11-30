@@ -1,0 +1,10 @@
+09:48:31 starts=1
+engine log idle for 16s
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-094833
+{"exp":"ndkv","ready":1,"load_s":7,"model":"/var/lib/vllm/models/Inkling-2-Mini-NVFP4-MX8.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/7d8d9b7ffc130ba5/engine.log"}
+bench ndkv rc=0
+{"exp":"ndkv-b","ready":1,"load_s":6,"model":"/var/lib/vllm/models/Inkling-2-Mini-NVFP4-MX8.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/7d8d9b7ffc130ba5/engine.log"}
+bench ndkv-b rc=0
+restoring production
+restored: healthy, engine and model match the record, restore_s=7
+window seconds: 503
