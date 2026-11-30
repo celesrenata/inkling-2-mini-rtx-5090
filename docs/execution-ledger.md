@@ -351,3 +351,9 @@ Readings: (1) No demonstrated regression of NVFP4 f6 vs Qwen on any gate; the op
 | 2026-11-30 | P0 persistence: `services.inkling2-rtx.ratfire.*` module options | written, parse-checked, not deployed |
 | 2026-11-30 | P0 lifecycle: `tools/ratfire2/gpu-experiment.sh` | preflight tested live, run/restore untested |
 | 2026-11-30 | Production identity verified against the brief | `docs/ratfire2-00-p0-preserve.md` |
+| 2026-11-30 | P1 graft: native DSpark onto GSQ-RCO IQ3_S (G1), native-dense hybrid (G2), manifests | done, docs 01-02 |
+| 2026-11-30 | P2 controlled comparison N/A/G1/G2, IQ kernels on RATFIRE engine (patches-ratfire-iq) | done, docs 03-04 |
+| 2026-11-30 | Quality screen (KLD), per-layer IQ sensitivity, hybrids H1-H3, IQ kernel Nsight profile | done, IQ rejected, docs 05-07 |
+| 2026-11-30 | Patch 0042 int8 drafter KV under NVFP4; capacity readout | done, docs 08, 11 |
+| 2026-11-30 | A1M / A-f6 validation and short qualification (code edit 3 seeds, tool call 1 seed) | done, docs 09, 10, 12 |
+| 2026-11-30 | Frontier and recommendation: NDKV now, A-f6 pending decision; module profiles + eval check | **awaiting authorization**, `docs/ratfire2-recommendation.md` |
