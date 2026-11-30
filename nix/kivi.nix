@@ -20,6 +20,7 @@ let
   ratfireXu6 = ratfire ++ patchPick [ "0036" "0037" "0038" ];
   ratfireTrace = ratfire ++ patchPick [ "0036" "0037" "0039" ];
   ratfireMx = ratfire ++ patchPick [ "0036" "0037" "0040" ];
+  ratfireSpec = ratfire ++ patchPick [ "0036" "0037" "0039" "0041" ];
 in
 {
   basalt-ratfire-xu6 = mk { patches = ratfireXu6; pname = "basalt-inkling2-ratfire-xu6"; };
@@ -27,6 +28,7 @@ in
   basalt-ratfire-trace = mk { patches = ratfireTrace; pname = "basalt-inkling2-ratfire-trace"; };
   basalt-ratfire-mx = mk { patches = ratfireMx; pname = "basalt-inkling2-ratfire-mx"; };
   basalt-ratfire-mx-tests = mk { patches = ratfireMx; withTests = true; pname = "basalt-inkling2-ratfire-mx-tests"; };
+  basalt-ratfire-spec = mk { patches = ratfireSpec; pname = "basalt-inkling2-ratfire-spec"; };
   basalt-ratfire-xu = mk { patches = ratfireXu; pname = "basalt-inkling2-ratfire-xu"; };
   basalt-ratfire-xu-tests = mk { patches = ratfireXu; withTests = true; pname = "basalt-inkling2-ratfire-xu-tests"; };
   basalt-ratfire-l2pf = mk { patches = ratfireL2pf; pname = "basalt-inkling2-ratfire-l2pf"; };
