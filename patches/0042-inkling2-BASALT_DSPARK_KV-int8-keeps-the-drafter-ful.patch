@@ -1,0 +1,64 @@
+From a6182e5d0cf31c65e5cee5292ad1736519bf0a61 Mon Sep 17 00:00:00 2001
+From: x <a@b>
+Date: Mon, 30 Nov 2026 04:08:19 -0800
+Subject: [PATCH] inkling2: BASALT_DSPARK_KV=int8 keeps the drafter
+ full-attention cache int8 under any main KV format
+
+---
+ src/models/inkling2/model.cpp   | 2 +-
+ src/models/inkling2/model.hpp   | 5 +++++
+ src/models/inkling2/session.cpp | 2 +-
+ 3 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/src/models/inkling2/model.cpp b/src/models/inkling2/model.cpp
+index 86b2ab5..fc9d190 100644
+--- a/src/models/inkling2/model.cpp
++++ b/src/models/inkling2/model.cpp
+@@ -463,7 +463,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan&
+         const auto own_on = [&](int c) { return session_bytes(g, want, fp8_, int8_, nvfp4_, cut_, c, k8v4_, kivi_, i4v_, k5v4_) + (c == 0 && dspark_ ? dspark_session_bytes(pack_) : 0); };
+         // a pool of `positions` positions of one session (its granules rounded as `round` says)
+         const auto one_on = [&](int c, int64_t positions, uint64_t round) {
+-            return pool_bytes(g, positions, fp8_, int8_, nvfp4_, round, cut_, c, k8v4_, kivi_, i4v_, k5v4_) + (c == 0 && dspark_ ? dspark_pool_bytes(pack_, positions, round, int8_) : 0);
++            return pool_bytes(g, positions, fp8_, int8_, nvfp4_, round, cut_, c, k8v4_, kivi_, i4v_, k5v4_) + (c == 0 && dspark_ ? dspark_pool_bytes(pack_, positions, round, dspark_cache_int8()) : 0);
+         };
+         // the least pool: every session at its first granule (the pool takes what is left after the experts; a conversation
+         // that outgrows it waits for room or is refused); with --kv-pool off every session holds the whole context
+diff --git a/src/models/inkling2/model.hpp b/src/models/inkling2/model.hpp
+index b121160..eba95e8 100644
+--- a/src/models/inkling2/model.hpp
++++ b/src/models/inkling2/model.hpp
+@@ -3,6 +3,8 @@
+ // the head rounded to Q8_0 as it loads), the token embedding in mapped host memory. With the layer split the second card
+ // holds the later layers' weights, experts and caches instead (cards(), card_of()).
+ #pragma once
++#include <cstdlib>
++#include <string>
+ 
+ #include "basalt/core/kv_pool.hpp"
+ #include "basalt/core/progress.hpp"
+@@ -98,6 +100,9 @@ public:
+     core::KvPool& kv_pool(int card) { return kv_pool_[card]; }
+     const core::KvPool& kv_pool(int card) const { return kv_pool_[card]; }
+     bool cache_int8() const { return int8_; }
++    /// The drafter's full-attention cache is int8 (codes + fp16 scale per 64 values) when the main KV is int8, or when BASALT_DSPARK_KV=int8.
++    bool dspark_cache_int8() const { return int8_ || dspark_kv_env_int8(); }
++    static bool dspark_kv_env_int8() { static const bool v = [] { const char* e = std::getenv("BASALT_DSPARK_KV"); return e && std::string(e) == "int8"; }(); return v; }
+     bool cache_nvfp4() const { return nvfp4_; }
+     bool cache_k8v4() const { return k8v4_; }   ///< --kv k8v4: E4M3 keys and NVFP4 values in the full visits
+     /// --kv kivi5 (kv_format.hpp): sealed 5-bit per-channel keys, an fp16 open ring and NVFP4 values in the full visits.
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index b80cfaa..0d051bc 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -475,7 +475,7 @@ public:
+             return false;
+         }
+         if (!dspark_.init(m_.dspark(), g_, m_.context(), std::max(call_rows, kPromptChunk), sh_->tap, m_.flags().diag_dump,   // DSPARK HOOK
+-                          m_.cache_int8(), err))
++                          m_.dspark_cache_int8(), err))
+             return false;
+         count_backed();
+         // the caches backed at start: with the pool a grow step of each (a short conversation's admission maps nothing, and
+-- 
+2.56.0
+
