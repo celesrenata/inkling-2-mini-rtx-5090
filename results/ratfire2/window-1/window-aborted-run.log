@@ -1,0 +1,24 @@
+engine log idle for 1543s
+bench N1-live rc=0
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-021500
+grep: unrecognized option '--checkpoint-pool-mib/identity.txt'
+Usage: grep [OPTION]... PATTERNS [FILE]...
+Try 'grep --help' for more information.
+/root/gpu-experiment.sh: line 102: --checkpoint-pool-mib/a-mse.conf: No such file or directory
+cp: unrecognized option '--checkpoint-pool-mib/a-mse.conf'
+Try 'cp --help' for more information.
+tee: unrecognized option '--checkpoint-pool-mib/swaps.jsonl'
+Try 'tee --help' for more information.
+bench a-mse rc=0
+grep: unrecognized option '--checkpoint-pool-mib/identity.txt'
+Usage: grep [OPTION]... PATTERNS [FILE]...
+Try 'grep --help' for more information.
+/root/gpu-experiment.sh: line 102: --checkpoint-pool-mib/g2.conf: No such file or directory
+cp: unrecognized option '--checkpoint-pool-mib/g2.conf'
+Try 'cp --help' for more information.
+tee: unrecognized option '--checkpoint-pool-mib/swaps.jsonl'
+Try 'tee --help' for more information.
+bench g2 rc=0
+restoring production
+restored: healthy, engine and model match the record, restore_s=6
+window seconds: 120

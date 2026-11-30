@@ -1,0 +1,167 @@
+{
+ "requests": {
+  "total": 3,
+  "ok": 3,
+  "errors": 0,
+  "cancelled": 0,
+  "cancel_phase": {},
+  "error_kinds": {},
+  "finish_reasons": {
+   "length": 3
+  }
+ },
+ "ttft_s": {
+  "n": 3,
+  "mean": 0.2811574030007857,
+  "p50": 0.1331365419900976,
+  "p95": 0.5337496044929139,
+  "p99": 0.5693596544931643,
+  "max": 0.5782621669932269
+ },
+ "queue_s": {
+  "n": 3,
+  "mean": 0.027144542002740007,
+  "p50": 0.02553791704121977,
+  "p95": 0.03144739168928936,
+  "p99": 0.03197267832467333,
+  "max": 0.032103999983519316
+ },
+ "itl_ms": {
+  "n": 1511,
+  "mean": 2.4997351641355614,
+  "p50": 0.07383397314697504,
+  "p95": 7.911875029094517,
+  "p99": 11.717975267674905,
+  "max": 22.098499990534037
+ },
+ "tpot_ms": {
+  "n": 3,
+  "mean": 2.463994183974305,
+  "p50": 2.4864001957327857,
+  "p95": 2.7875704012370126,
+  "p99": 2.814341086170722,
+  "max": 2.821033757404149
+ },
+ "completion_s": {
+  "n": 3,
+  "mean": 1.5402584310116556,
+  "p50": 1.403687042009551,
+  "p95": 1.9581980795250273,
+  "p99": 2.007487949526403,
+  "max": 2.019810417026747
+ },
+ "tokens": {
+  "prompt": 29568,
+  "cached": 16384,
+  "completion": 1536
+ },
+ "wall_s": 4.622808207990602,
+ "aggregate_completion_tok_s": 332.2655690852582,
+ "per_agent": {
+  "0": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 1536,
+   "tok_s_over_wall": 332.2655690852582,
+   "decode_tok_s": 405.845113800978,
+   "prefill_tok_s_by_ttft": 55232.84956841425,
+   "ttft_s_p50": 0.1331365419900976
+  }
+ },
+ "fairness": {
+  "n_agents": 1,
+  "jain_tok_s_over_wall": 1.0,
+  "jain_decode_tok_s": 1.0,
+  "jain_prefill_tok_s": 1.0,
+  "note": "jain_tok_s_over_wall mixes workload sizes in a heterogeneous mix; jain_decode_tok_s and jain_prefill_tok_s compare service rates and are the fairness figures to read there"
+ },
+ "cell": {
+  "name": "1x16Ki",
+  "agents": 1,
+  "ctx_per_agent": 16384,
+  "total_ctx_positions": 16384,
+  "mix": "homog:coding",
+  "kinds": [
+   "coding"
+  ],
+  "started_unix": 1796033648.1822379
+ },
+ "prompt_size": {
+  "mean_actual_tokens": 9856.0,
+  "mean_estimated_tokens": 9873.333333333334,
+  "max_actual_tokens": 9856,
+  "chars_per_token_used": 2.997002997002997
+ },
+ "server_metrics": {
+  "requests_running_max": null,
+  "requests_waiting_max": null,
+  "draft_tokens_offered": null,
+  "draft_tokens_accepted": null,
+  "draft_acceptance": null,
+  "prefix_cache_hit_tokens": null,
+  "prefix_cache_query_tokens": null,
+  "prefix_cache_hit_rate": null,
+  "server_ttft_mean_s": null,
+  "server_tpot_mean_s": null,
+  "gpu_memory_used_bytes_max": null,
+  "gpu_power_watts_max": null
+ },
+ "gpu": {
+  "samples": 4,
+  "gpus": {
+   "0": {
+    "power_w_mean": 339.32,
+    "power_w_max": 424.2,
+    "memory_used_mib_max": 22238.0,
+    "util_pct_mean": 76.25,
+    "energy_j_sampled": 1599.2377500000002
+   }
+  },
+  "energy_j_sampled_total": 1599.2377500000002,
+  "j_per_completion_token": 1.0411704101562502,
+  "note": "energy is the trapezoid integral of sampled power: an estimate bounded by the sampling interval"
+ },
+ "gpu_sampler": "ssh:root@192.168.133.3",
+ "queue_s_source": [
+  "first_event"
+ ],
+ "notes": [
+  "queue_s is submit to the first SSE event; Basalt sends a role chunk before a request has a slot, so against Basalt use --return-progress (queue_s then ends at the first prompt_progress chunk) and read basalt_requests_waiting from the metrics"
+ ],
+ "config": {
+  "name": "1x16Ki",
+  "agents": 1,
+  "ctx": 16384,
+  "mix": "homog:coding",
+  "base": "http://192.168.133.3:18081",
+  "model": "inkling-2-mini",
+  "turns": 3,
+  "duration": 0.0,
+  "think_ms": 0.0,
+  "stagger_ms": 0.0,
+  "cpt": 2.997002997002997,
+  "seed": 1,
+  "max_tokens": null,
+  "fill": null,
+  "fill_scale": 1.0,
+  "temperature": 0.0,
+  "canary": false,
+  "cancel_frac": 0.0,
+  "cancel_phase": "mixed",
+  "cancel_prefill_ms": 500,
+  "cancel_decode_chunks": 16,
+  "shared_prefix_chars": 0,
+  "session_header": "x-session-id",
+  "read_timeout": 3600.0,
+  "metrics_interval": 1.0,
+  "scrape_metrics": true,
+  "gpu": "ssh:root@192.168.133.3",
+  "gpu_interval": 2.0,
+  "gpu_index": null,
+  "keep_chunk_ts": true,
+  "extra_body": {},
+  "return_progress": false,
+  "keep_text": true
+ }
+}

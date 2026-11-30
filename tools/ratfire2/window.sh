@@ -51,7 +51,8 @@ restore() {
 trap restore EXIT INT TERM
 for e in "${ENVS[@]}"; do
   id=$(basename "$e" .env)
-  R "bash /root/gpu-experiment.sh swap $W $e" | tee -a "$OUT/swaps.jsonl" || { echo "swap $id failed"; continue; }
+  R "bash /root/gpu-experiment.sh swap $W $e" | tee -a "$OUT/swaps.jsonl"
+  if [ "${PIPESTATUS[0]}" != 0 ] || ! tail -1 "$OUT/swaps.jsonl" | grep -q '"ready":1'; then echo "swap $id failed; no bench"; continue; fi
   bench "$id"
   scp -q "$HOST:/var/lib/inkling2-rtx/ratfire2-draft/$id.draft*" "$OUT/" 2>/dev/null
 done
