@@ -1,0 +1,4 @@
+2026-11-29T16:18:14-08:00 P1 exit 0: 8 IDENTICAL 0 DIFFERS; parks 0, restores 5
+2026-11-29T17:18:22-08:00 P2 replay exit 0: "reuse":0.3772094996307835,"reuse":0.4730063573698304 parks 0 restores 0
+2026-11-29T17:18:22-08:00 session done
+2026-11-29T17:18:22-08:00 restarting qwen27b
