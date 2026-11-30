@@ -1,0 +1,6 @@
+basalt-bench: warning: NVML is unavailable: power limits and clocks are NOT recorded
+basalt-bench: starting /root/prof2/engine-G2.sh (log: /tmp/basalt-bench-1272818/engine.log)
+basalt-bench: loading 11.3 GiB
+basalt-bench: loading weights 11.3 / 11.3 GiB done (2 s)
+basalt-bench: engine ready in 4 s
+basalt-bench: error: conv (run 1): the engine exited during the request (see /tmp/basalt-bench-1272818/engine.log)
