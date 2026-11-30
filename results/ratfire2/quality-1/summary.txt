@@ -1,0 +1,4 @@
+N rc=0 146s
+A-mse rc=0 144s
+G2 rc=0 172s
+G1 rc=0 172s
