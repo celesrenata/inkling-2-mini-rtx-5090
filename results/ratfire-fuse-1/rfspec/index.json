@@ -1,0 +1,38 @@
+[
+ {
+  "cell": "1x16Ki",
+  "mix": "homog:coding",
+  "dir": "1x16Ki__homog-coding",
+  "ok": 3,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 294.3388045911216
+ },
+ {
+  "cell": "1x16Ki",
+  "mix": "homog:struct",
+  "dir": "1x16Ki__homog-struct",
+  "ok": 3,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 310.734014325425
+ },
+ {
+  "cell": "4x16Ki",
+  "mix": "homog:coding",
+  "dir": "4x16Ki__homog-coding",
+  "ok": 12,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 480.99665029899774
+ },
+ {
+  "cell": "4x16Ki",
+  "mix": "homog:struct",
+  "dir": "4x16Ki__homog-struct",
+  "ok": 12,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 582.5144327857071
+ }
+]

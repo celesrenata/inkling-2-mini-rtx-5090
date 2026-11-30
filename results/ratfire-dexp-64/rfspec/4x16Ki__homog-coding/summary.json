@@ -1,0 +1,185 @@
+{
+ "requests": {
+  "total": 12,
+  "ok": 0,
+  "errors": 12,
+  "cancelled": 0,
+  "cancel_phase": {},
+  "error_kinds": {
+   "RemoteDisconnected": 9,
+   "ConnectionResetError": 3
+  },
+  "finish_reasons": {}
+ },
+ "ttft_s": {
+  "n": 0,
+  "mean": null,
+  "p50": null,
+  "p95": null,
+  "p99": null,
+  "max": null
+ },
+ "queue_s": {
+  "n": 0,
+  "mean": null,
+  "p50": null,
+  "p95": null,
+  "p99": null,
+  "max": null
+ },
+ "itl_ms": {
+  "n": 0,
+  "mean": null,
+  "p50": null,
+  "p95": null,
+  "p99": null,
+  "max": null
+ },
+ "tpot_ms": {
+  "n": 0,
+  "mean": null,
+  "p50": null,
+  "p95": null,
+  "p99": null,
+  "max": null
+ },
+ "completion_s": {
+  "n": 0,
+  "mean": null,
+  "p50": null,
+  "p95": null,
+  "p99": null,
+  "max": null
+ },
+ "tokens": {
+  "prompt": 0,
+  "cached": 0,
+  "completion": 0
+ },
+ "wall_s": 0.05178475001594052,
+ "aggregate_completion_tok_s": 0.0,
+ "per_agent": {
+  "0": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 0,
+   "completion_tokens": 0,
+   "tok_s_over_wall": 0.0,
+   "decode_tok_s": null,
+   "prefill_tok_s_by_ttft": null,
+   "ttft_s_p50": null
+  },
+  "1": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 0,
+   "completion_tokens": 0,
+   "tok_s_over_wall": 0.0,
+   "decode_tok_s": null,
+   "prefill_tok_s_by_ttft": null,
+   "ttft_s_p50": null
+  },
+  "2": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 0,
+   "completion_tokens": 0,
+   "tok_s_over_wall": 0.0,
+   "decode_tok_s": null,
+   "prefill_tok_s_by_ttft": null,
+   "ttft_s_p50": null
+  },
+  "3": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 0,
+   "completion_tokens": 0,
+   "tok_s_over_wall": 0.0,
+   "decode_tok_s": null,
+   "prefill_tok_s_by_ttft": null,
+   "ttft_s_p50": null
+  }
+ },
+ "fairness": {
+  "n_agents": 4,
+  "jain_tok_s_over_wall": null,
+  "jain_decode_tok_s": null,
+  "jain_prefill_tok_s": null,
+  "note": "jain_tok_s_over_wall mixes workload sizes in a heterogeneous mix; jain_decode_tok_s and jain_prefill_tok_s compare service rates and are the fairness figures to read there"
+ },
+ "cell": {
+  "name": "4x16Ki",
+  "agents": 4,
+  "ctx_per_agent": 16384,
+  "total_ctx_positions": 65536,
+  "mix": "homog:coding",
+  "kinds": [
+   "coding",
+   "coding",
+   "coding",
+   "coding"
+  ],
+  "started_unix": 1796026182.278944
+ },
+ "prompt_size": {
+  "mean_actual_tokens": null,
+  "mean_estimated_tokens": null,
+  "max_actual_tokens": null,
+  "chars_per_token_used": 4.0
+ },
+ "gpu": {
+  "samples": 2,
+  "gpus": {
+   "0": {
+    "power_w_mean": 35.22,
+    "power_w_max": 35.22,
+    "memory_used_mib_max": 938.0,
+    "util_pct_mean": 4.0,
+    "energy_j_sampled": 7.18488
+   }
+  },
+  "energy_j_sampled_total": 7.18488,
+  "j_per_completion_token": null,
+  "note": "energy is the trapezoid integral of sampled power: an estimate bounded by the sampling interval"
+ },
+ "gpu_sampler": "ssh:root@192.168.133.3",
+ "queue_s_source": [],
+ "notes": [
+  "/metrics unreachable (ConnectionResetError): no server metrics for this cell"
+ ],
+ "config": {
+  "name": "4x16Ki",
+  "agents": 4,
+  "ctx": 16384,
+  "mix": "homog:coding",
+  "base": "http://192.168.133.3:18081",
+  "model": "inkling-2-mini",
+  "turns": 3,
+  "duration": 0.0,
+  "think_ms": 0.0,
+  "stagger_ms": 0.0,
+  "cpt": 4.0,
+  "seed": 1,
+  "max_tokens": null,
+  "fill": null,
+  "fill_scale": 1.0,
+  "temperature": 0.0,
+  "canary": false,
+  "cancel_frac": 0.0,
+  "cancel_phase": "mixed",
+  "cancel_prefill_ms": 500,
+  "cancel_decode_chunks": 16,
+  "shared_prefix_chars": 0,
+  "session_header": "x-session-id",
+  "read_timeout": 3600.0,
+  "metrics_interval": 1.0,
+  "scrape_metrics": true,
+  "gpu": "ssh:root@192.168.133.3",
+  "gpu_interval": 2.0,
+  "gpu_index": null,
+  "keep_chunk_ts": true,
+  "extra_body": {},
+  "return_progress": false,
+  "keep_text": true
+ }
+}

@@ -17,13 +17,16 @@ restore() { trap - EXIT INT TERM; R "bash /root/gpu-experiment.sh restore $W" | 
 trap restore EXIT INT TERM
 R "bash /root/gpu-experiment.sh stop $W" || exit 1
 # the job script runs on the host under flock and a per-job timeout; one job cannot hold the card past its timeout
+PACKS=${PACKS:-"N:Inkling-2-Mini-NVFP4-MX8.basalt A-mse:ratfire2-A-mse-allnvfp4-dspark.basalt G2:ratfire2-G2-IQ3_S-nativedense-dspark.basalt G1:ratfire2-G1-IQ3_S-dspark.basalt"}
+NPACKS=$(echo $PACKS | wc -w)
 ssh -o BatchMode=yes "$HOST" "cat > /root/rf2-quality.sh" <<JOB
 #!/usr/bin/env bash
 M=/var/lib/vllm/models
 KLD=/home/celes/inkling-models/inkling2-bf16-base.kld
 LOCK=/run/arcane-gpu/5090.lock
 mkdir -p /root/rf2-quality
-for p in N:Inkling-2-Mini-NVFP4-MX8.basalt A-mse:ratfire2-A-mse-allnvfp4-dspark.basalt G2:ratfire2-G2-IQ3_S-nativedense-dspark.basalt G1:ratfire2-G1-IQ3_S-dspark.basalt; do
+PACKS="$PACKS"
+for p in \$PACKS; do
   n=\${p%%:*}; f=\${p#*:}
   t0=\$(date +%s)
   BASALT_NVFP4_READER=d1 BASALT_NVFP4_WRITER=f6 timeout \${JOB_TIMEOUT:-900} flock -xn \$LOCK $BENCH --model \$M/\$f --quality 100 --kld-base \$KLD -- --kv nvfp4 > /root/rf2-quality/\$n.txt 2>&1
@@ -33,7 +36,7 @@ JOB
 R "rm -f /root/rf2-quality/summary.txt; nohup bash /root/rf2-quality.sh > /root/rf2-quality.log 2>&1 &"
 for _ in $(seq 1 240); do
   sleep 10
-  n=$(R 'cat /root/rf2-quality/summary.txt 2>/dev/null | wc -l'); [ "${n:-0}" -ge 4 ] && break
+  n=$(R 'cat /root/rf2-quality/summary.txt 2>/dev/null | wc -l'); [ "${n:-0}" -ge "$NPACKS" ] && break
 done
 scp -q "$HOST:/root/rf2-quality/*" "$OUT/" 2>/dev/null
 cat "$OUT/summary.txt" 2>/dev/null

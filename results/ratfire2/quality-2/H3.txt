@@ -1,0 +1,21 @@
+basalt-bench: warning: NVML is unavailable: power limits and clocks are NOT recorded
+basalt-bench: starting the engine for the quality gate
+basalt-bench: loading 14.0 GiB
+basalt-bench: loading weights 14.0 / 14.0 GiB done (2 s)
+basalt-bench: engine ready in 4 s
+  quality 10/100 chunks, 15 s
+  quality 20/100 chunks, 30 s
+  quality 30/100 chunks, 45 s
+  quality 40/100 chunks, 61 s
+  quality 50/100 chunks, 76 s
+  quality 60/100 chunks, 91 s
+  quality 70/100 chunks, 107 s
+  quality 80/100 chunks, 122 s
+  quality 90/100 chunks, 137 s
+  quality 100/100 chunks, 152 s
+
+quality gate: 100 chunks asked, T=1
+chunks 100  rows 25500
+PPL 7.1304 +/- 0.1097   base PPL 7.0633   ln(PPL/base) 0.00945
+KLD mean 0.01407  median 0.00703  p99 0.1200  max 1.8033
+same top-1 94.95%   mean |dlogp| of the base top-1 0.06021

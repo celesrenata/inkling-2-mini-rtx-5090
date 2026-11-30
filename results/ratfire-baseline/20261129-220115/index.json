@@ -1,0 +1,74 @@
+[
+ {
+  "cell": "1x16Ki",
+  "mix": "homog:coding",
+  "dir": "1x16Ki__homog-coding",
+  "ok": 3,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 255.6785392944433
+ },
+ {
+  "cell": "1x16Ki",
+  "mix": "homog:struct",
+  "dir": "1x16Ki__homog-struct",
+  "ok": 3,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 304.7073354310057
+ },
+ {
+  "cell": "2x16Ki",
+  "mix": "homog:coding",
+  "dir": "2x16Ki__homog-coding",
+  "ok": 6,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 267.0387349248852
+ },
+ {
+  "cell": "2x16Ki",
+  "mix": "homog:struct",
+  "dir": "2x16Ki__homog-struct",
+  "ok": 6,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 429.40344419010097
+ },
+ {
+  "cell": "3x16Ki",
+  "mix": "homog:coding",
+  "dir": "3x16Ki__homog-coding",
+  "ok": 9,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 317.93062382491837
+ },
+ {
+  "cell": "3x16Ki",
+  "mix": "homog:struct",
+  "dir": "3x16Ki__homog-struct",
+  "ok": 9,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 502.4883470077938
+ },
+ {
+  "cell": "4x16Ki",
+  "mix": "homog:coding",
+  "dir": "4x16Ki__homog-coding",
+  "ok": 12,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 370.8496361850558
+ },
+ {
+  "cell": "4x16Ki",
+  "mix": "homog:struct",
+  "dir": "4x16Ki__homog-struct",
+  "ok": 12,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 568.5677882406034
+ }
+]

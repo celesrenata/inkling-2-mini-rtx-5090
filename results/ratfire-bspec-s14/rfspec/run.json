@@ -1,0 +1,33 @@
+{
+ "run": "rfspec",
+ "argv": [
+  "./inkling2-load",
+  "run",
+  "--run-id",
+  "rfspec",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "4x16Ki",
+  "--mix",
+  "homog:coding",
+  "homog:struct",
+  "--turns",
+  "3",
+  "--keep-text",
+  "--gpu",
+  "off",
+  "--out",
+  "/Users/celes/sources/celesrenata/inkling-2-mini-rtx-5090/tools/inkling2-load/../../results/ratfire-bspec-s14"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "0378fe5",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796030696.653843,
+ "calibration": null,
+ "chars_per_token": 4.0
+}
