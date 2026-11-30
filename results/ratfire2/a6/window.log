@@ -1,0 +1,8 @@
+12:54:17 starts=1
+engine log idle for 110s
+window dir /var/lib/inkling2-rtx/ratfire2/window-20261130-125428
+{"exp":"a6","ready":1,"load_s":7,"model":"/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt","engine_log":"/var/lib/inkling2-rtx/.cache/basalt/c0a9e786df107c28/engine.log"}
+bench a6 rc=0
+restoring production
+restored: healthy, engine and model match the record, restore_s=6
+window seconds: 369
