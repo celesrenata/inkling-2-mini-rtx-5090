@@ -1,0 +1,33 @@
+From 9303d034bc2a9122f6c53704aaefd2f3869c2b8b Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 20:20:52 -0800
+Subject: [PATCH] serve: BASALT_STALL_S sets the no-progress limit (0: off) for
+ kernel-replaying profilers
+
+---
+ src/program/serve/protocol.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/program/serve/protocol.cpp b/src/program/serve/protocol.cpp
+index 0b5121c..c276ae8 100644
+--- a/src/program/serve/protocol.cpp
++++ b/src/program/serve/protocol.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ // src/program/serve/protocol.cpp - protocol operations for the persistent engine.
+ #include "basalt/core/gpu_mem_info.hpp"
+ #include "basalt/protocol.hpp"
+@@ -370,7 +371,9 @@ int Runtime::announce() {
+     // forever.  Before it does, it reports what every part was doing (stall_report), so one occurrence says where
+     // the wait is.
+     {
+-        const int limit = 60;   // one step (a prompt layer, a verify window) takes seconds
++        // one step (a prompt layer, a verify window) takes seconds. BASALT_STALL_S: another limit (0: off), for a profiler that
++        // replays every kernel (Nsight Compute) and stretches a step past a minute
++        const int limit = [] { const char* e = std::getenv("BASALT_STALL_S"); return e != nullptr ? std::atoi(e) : 60; }();
+         if (limit > 0)
+             std::thread([limit] {
+                 basalt::core::Progress& p = basalt::core::progress();
+-- 
+2.56.0
+

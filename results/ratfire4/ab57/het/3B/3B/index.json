@@ -1,0 +1,11 @@
+[
+ {
+  "cell": "6x32Ki",
+  "mix": "hetero",
+  "dir": "6x32Ki__hetero",
+  "ok": 12,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 543.9226415338552
+ }
+]

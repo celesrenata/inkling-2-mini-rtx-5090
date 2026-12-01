@@ -1,0 +1,128 @@
+From bde14466ca6eb7480a808c71ffdf74b99d55d3df Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 21:13:15 -0800
+Subject: [PATCH] inkling2 d1 attention: BASALT_ATTN_STEAL=1 runs the same
+ items on as many blocks as the card holds, each taking the next item from a
+ counter (same bits, no half-empty last wave)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 72 ++++++++++++++++++---
+ 1 file changed, 64 insertions(+), 8 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 123ea8d..2c61fd6 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -10,6 +10,8 @@
+ //   - the relative-state row is read from global (no shared copy).
+ // VER 1: arithmetic E2M1 decode of reader a (the byte_perm form).
+ #include "attn_nvfp4_d.hpp"
++#include <algorithm>
++#include <cstdlib>
+ #include "attn_mma.cuh"
+ #include "nvfp4_decode.cuh"
+ #include "basalt/kernels/pdl.hpp"
+@@ -52,10 +54,10 @@ __device__ __forceinline__ int score_off(int row, int key) {
+ }
+ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 * ((key >> 3) ^ (row & 7)) + (key & 7); }
+ 
++// One work item (bx, by, bz) = what block (bx, by, bz) of the grid computes; every early return is the whole block's.
+ template <int BM, int VER>
+-__global__ void __maxnreg__(200)
+-attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
+-                    float* __restrict__ part_ml, float* __restrict__ part_acc) {
++__device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int tiles_per_seg, int z, int z_stride,
++                                       float* __restrict__ part_ml, float* __restrict__ part_acc, int bx, int by, int bz) {
+     constexpr int HD = kHeadDim;
+     constexpr int LD = HD + 8;       // padded fp16 stride of the decoded tile: 272 B
+     constexpr int NT = HD / 32;      // tiles of 8 dims per warp in the PV product
+@@ -70,15 +72,13 @@ attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_
+     __shared__ int rpos[BM], rlo[BM];
+     extern __shared__ __align__(16) unsigned char ring[];   // 2 stages of [K slot | V slot]; Q (BM x LD fp16) aliases it at the start
+ 
+-    bk::pdl_wait();
+-    bk::pdl_launch_dependents();
+ 
+     const int tid = threadIdx.x, warp = tid >> 5, lane = tid & 31, g = lane >> 2, c = lane & 3;
+-    const int kvh = blockIdx.y, s = blockIdx.z;
++    const int kvh = by, s = bz;
+     const bk::WindowSegs& at = seg_table(a.seg);
+     const bool segmented = at.n > 0;
+-    const int seg = segmented ? (int) blockIdx.x / tiles_per_seg : 0;
+-    const int tile = segmented ? (int) blockIdx.x % tiles_per_seg : (int) blockIdx.x;
++    const int seg = segmented ? bx / tiles_per_seg : 0;
++    const int tile = segmented ? bx % tiles_per_seg : bx;
+     if (segmented && seg >= at.n) return;
+     const int row0 = segmented ? at.row0[seg] : 0;
+     const int rows = (segmented ? at.row0[seg + 1] : total_rows) - row0;
+@@ -344,11 +344,67 @@ attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_
+         }
+     }
+ }
++template <int BM, int VER>
++__global__ void __maxnreg__(200)
++attn_nvfp4_d_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
++                    float* __restrict__ part_ml, float* __restrict__ part_acc) {
++    bk::pdl_wait();
++    bk::pdl_launch_dependents();
++    d_item<BM, VER>(a, total_rows, tiles_per_seg, z, z_stride, part_ml, part_acc, (int) blockIdx.x, (int) blockIdx.y, (int) blockIdx.z);
++}
++// BASALT_ATTN_STEAL=1: the same items, as many blocks as fit the card at once, each taking the next item from a counter
++// until none is left. An item computes exactly what its block would (the same split, chunks and order: the same bits);
++// the last wave no longer runs half empty. The last block to finish zeroes the counters for the next call (calls on one
++// stream run in order; a dependent launched early waits for this grid's end before it reads them).
++__device__ int g_d_steal[2][2];
++template <int BM, int VER>
++__global__ void __maxnreg__(200)
++attn_nvfp4_d_steal(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stride,
++                   float* __restrict__ part_ml, float* __restrict__ part_acc, int gx, int gy, int n_items) {
++    bk::pdl_wait();
++    bk::pdl_launch_dependents();
++    int* ctr = g_d_steal[BM == 32 ? 1 : 0];
++    __shared__ int s_item;
++    for (;;) {
++        if (threadIdx.x == 0) s_item = atomicAdd(&ctr[0], 1);
++        __syncthreads();
++        const int it = s_item;
++        __syncthreads();
++        if (it >= n_items) break;
++        d_item<BM, VER>(a, total_rows, tiles_per_seg, z, z_stride, part_ml, part_acc, it % gx, (it / gx) % gy, it / (gx * gy));
++        __syncthreads();   // the item's shared memory is free before the next one stages its Q
++    }
++    if (threadIdx.x == 0 && atomicAdd(&ctr[1], 1) == (int) gridDim.x - 1) {
++        ctr[0] = 0;
++        ctr[1] = 0;
++        __threadfence();
++    }
++}
+ }  // namespace
+ 
+ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
+                     float* part_ml, float* part_acc) {
+     (void) mode;   // 5 = d1
++    static const bool steal = [] { const char* e = std::getenv("BASALT_ATTN_STEAL"); return e != nullptr && e[0] == '1'; }();
++    const int n_items = (int) (grid.x * grid.y * grid.z);
++    if (steal) {
++        static int resident[2] = {0, 0};   // blocks a card holds at once, a BM each (one card: the kernels' device)
++        const int k = m_rows > 16 ? 1 : 0;
++        if (resident[k] == 0) {
++            int dev = 0, sms = 0, per = 0;
++            cudaGetDevice(&dev);
++            cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev);
++            if (k) cudaOccupancyMaxActiveBlocksPerMultiprocessor(&per, attn_nvfp4_d_steal<32, 1>, 128, kRingBytes);
++            else cudaOccupancyMaxActiveBlocksPerMultiprocessor(&per, attn_nvfp4_d_steal<16, 1>, 128, kRingBytes);
++            resident[k] = std::max(1, sms * per);
++        }
++        if (n_items > resident[k]) {
++            const dim3 g((unsigned) resident[k]);
++            if (k) bk::launch_pdl(attn_nvfp4_d_steal<32, 1>, g, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc, (int) grid.x, (int) grid.y, n_items);
++            else bk::launch_pdl(attn_nvfp4_d_steal<16, 1>, g, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc, (int) grid.x, (int) grid.y, n_items);
++            return;
++        }
++    }
+     if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+     else bk::launch_pdl(attn_nvfp4_d_kernel<16, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+ }
+-- 
+2.56.0
+

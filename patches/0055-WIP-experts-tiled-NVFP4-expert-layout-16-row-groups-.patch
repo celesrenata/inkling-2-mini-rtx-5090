@@ -1,0 +1,435 @@
+From b30202c797ac9f17380cf49d86ba4fd6c7e04ca8 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 20:34:20 -0800
+Subject: [PATCH] WIP experts: tiled NVFP4 expert layout (16-row groups), tile
+ kernels on it, experts_tile, parity under BASALT_XT_TILED
+
+---
+ include/basalt/kernels/iq_kernels.hpp         |   3 +
+ include/basalt/models/inkling2/kernels.hpp    |   4 +
+ src/kernels/cuda/expert_tile.cuh              | 150 +++++++++++++++++-
+ src/models/inkling2/kernels/experts.cu        |  60 +++++++
+ .../inkling2/kernels/experts_parity.cpp       |  37 ++++-
+ 5 files changed, 241 insertions(+), 13 deletions(-)
+
+diff --git a/include/basalt/kernels/iq_kernels.hpp b/include/basalt/kernels/iq_kernels.hpp
+index 25756bf..2edd248 100644
+--- a/include/basalt/kernels/iq_kernels.hpp
++++ b/include/basalt/kernels/iq_kernels.hpp
+@@ -60,6 +60,9 @@ struct NativeExpertLayout {
+     /// > 0: the softcapped SwiGLU instead, h = gate_softcap tanh(g / gate_softcap) sigmoid(g) up_softcap tanh(u / up_softcap)
+     /// (the sigmoid sees the raw gate; the caps bound its linear factor and up). Both set together.
+     float gate_softcap = 0.0f, up_softcap = 0.0f;
++    /// 1: the blob's NVFP4 gate/up and down rows are in 16-row groups (kernels/cuda/expert_tile.cuh tiled_offset); only the
++    /// kernels that know it (the tile experts, the prompt's FP4 products) read such a blob.
++    int tiled = 0;
+ };
+ /// `swiglu_limit` rides in the layout, so every caller of `native_expert_grouped` (the VRAM cache,
+ /// the peer card, the remote tier) applies it without a signature change.
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index 22dbb89..05eab2b 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -434,6 +434,10 @@ struct MoeFinish {
+ 
+ /// The activation rows' element type of a layer whose experts are `type`: true for bf16.
+ constexpr bool expert_input_bf16(int type) { return type == 46; }
++/// Whether experts_tile takes this layout (NVFP4 throughout, the widths the kernels are built for).
++bool experts_tileable(const basalt::kernels::NativeExpertLayout& L);
++/// One expert blob from the row layout (src) to the tiled one (dst, another buffer of L.bytes): the same bytes, moved.
++void experts_tile(const void* src, void* dst, const basalt::kernels::NativeExpertLayout& L, void* stream);
+ /// Bytes of the experts' scratch for `pairs` (row, slot) pairs: the down's input rows.
+ size_t expert_h_bytes(int pairs, int64_t n_ff);
+ /// Ints of the finish tickets (zeroed once; each call leaves them zero).
+diff --git a/src/kernels/cuda/expert_tile.cuh b/src/kernels/cuda/expert_tile.cuh
+index 2c9a87e..ed939c8 100644
+--- a/src/kernels/cuda/expert_tile.cuh
++++ b/src/kernels/cuda/expert_tile.cuh
+@@ -41,12 +41,13 @@ constexpr int kMaxGroups = 256;      ///< groups (experts) a call has at most
+ /// The tile shape of a call: work items of ROWS weight rows x TT entries, NS stages of U chunks each (U > 1: NVFP4 only,
+ /// a stage reads U x 72 contiguous bytes a row; the products still run chunk by chunk in K order, so the bits are U's
+ /// alone of nothing).
+-template<int TY, int K, int TT_, int ROWS_, int NS_, int U_ = 1>
++template<int TY, int K, int TT_, int ROWS_, int NS_, int U_ = 1, int TL_ = 0>
+ struct Cfg {
+-    static constexpr int TT = TT_, ROWS = ROWS_, NS = NS_, NT = 2 * ROWS_, U = U_;
++    static constexpr int TT = TT_, ROWS = ROWS_, NS = NS_, NT = 2 * ROWS_, U = U_, TL = TL_;
+     static constexpr int ROWB = TY == kNvfp4 ? K / 64 * 36 : K / 128 * 132;   ///< bytes of a weight row
+     static constexpr int CB = (TY == kNvfp4 ? 72 : 132) * U;                   ///< bytes of a row's stage
+     static constexpr int WSZ = TY == kNvfp4 ? 72 * U : 136;  ///< bytes staged a row a stage: 8-byte pieces from the 8-aligned byte at or before it
++    static_assert(TL == 0 || TY == kNvfp4, "tiled weights: NVFP4 only");
+     static constexpr int WP = WSZ / 8;
+     static constexpr int KC = K / (kChunk * U);
+     static constexpr int AST = 2 * kChunk * U + 16;      ///< a staged activation stage's stride (16 more: no bank conflicts)
+@@ -331,6 +332,106 @@ __device__ __forceinline__ void item_loop(uint8_t* smem, const uint8_t* const* r
+     cp_wait<0>();
+ }
+ 
++/// The tiled NVFP4 layout (BASALT_XT_TILED, experts_tile): a weight matrix of R rows x K values (rows of K / 64 x 36 B)
++/// as R / 16 row groups, each its K / 128 chunks in K order, each chunk the group's 16 rows x 72 B (1,152 B): row r's
++/// chunk q at (r / 16) x 16 x row_bytes + q x 1152 + (r % 16) x 72. The same bytes as the row layout, moved; a stage of
++/// an item reads one contiguous run of U x 1,152 B a row group instead of 72 U bytes at the row stride.
++constexpr int kTileRows = 16, kTileChunk = 16 * 72;
++__host__ __device__ constexpr size_t tiled_offset(int r, int q, size_t row_bytes) {
++    return (size_t) (r / kTileRows) * kTileRows * row_bytes + (size_t) q * kTileChunk + (size_t) (r % kTileRows) * 72;
++}
++/// item_loop on tiled weights: rg[j] is the item's row group j (smem rows 16 j .. 16 j + 15) at its chunk 0. The products,
++/// their order and the activations' staging are item_loop's; only the weights' copies and where a row sits in a stage differ.
++template<int TY, int K, bool GU, class C, int NB>
++__device__ __forceinline__ void item_loop_t(uint8_t* smem, const uint8_t* const* rg, int n, const int* s_arow,
++                                            const uint16_t* __restrict__ X, float (&acc)[NB][4][4], bool pre_issued) {
++    static_assert(C::TL == 1 && C::ROWS % kTileRows == 0, "tiled items");
++    const int tid = threadIdx.x, lane = tid & 31, w = tid >> 5, g = lane >> 2, c = lane & 3;
++    const int ra = GU ? 8 * w + g : 16 * w + 2 * g;
++    const int rb = GU ? C::ROWS / 2 + 8 * w + g : 16 * w + 2 * g + 1;
++    constexpr int GP = C::U * kTileChunk / 16;              // 16-byte pieces a row group a stage
++    constexpr int WN = C::ROWS / kTileRows * GP;            // pieces a stage
++    constexpr int WS = (WN + C::NT - 1) / C::NT;
++    constexpr int AP = 16 * C::U;
++    constexpr int AS = (C::TT * AP + C::NT - 1) / C::NT;
++    const uint8_t* wsrc[WS];
++    uint32_t wdst[WS];
++#pragma unroll
++    for (int k = 0; k < WS; ++k) {
++        const int id = tid + C::NT * k, j = id / GP, p = id - j * GP;
++        wsrc[k] = id < WN ? rg[j] + 16 * p : nullptr;
++        wdst[k] = (uint32_t) (j * C::U * kTileChunk + 16 * p);
++    }
++    uint32_t aoff[AS];
++#pragma unroll
++    for (int k = 0; k < AS; ++k) {
++        const int id = tid + C::NT * k, t = id / AP, p = id - t * AP;
++        aoff[k] = id < C::TT * AP && t < n ? (uint32_t) (s_arow[t] * K + 8 * p) : ~0u;
++    }
++    const auto load_w = [&](int q, int s) {
++        uint8_t* ws = smem + s * C::SLOT;
++#pragma unroll
++        for (int k = 0; k < WS; ++k)
++            if (WN % C::NT == 0 || wsrc[k] != nullptr) cp_async16(ws + wdst[k], wsrc[k] + (size_t) q * C::U * kTileChunk);
++    };
++    const auto load_a = [&](int q, int s) {
++        uint8_t* as = smem + s * C::SLOT + C::W_SLOT;
++#pragma unroll
++        for (int k = 0; k < AS; ++k) {
++            const int id = tid + C::NT * k;
++            if (aoff[k] != ~0u) cp_async16(as + (id / AP) * C::AST + 16 * (id % AP), X + aoff[k] + q * kChunk * C::U);
++        }
++    };
++#pragma unroll
++    for (int q = 0; q < C::NS - 1; ++q) {
++        if (!pre_issued) load_w(q, q);
++        load_a(q, q);
++        cp_commit();
++    }
++#pragma unroll
++    for (int nb = 0; nb < NB; ++nb)
++#pragma unroll
++        for (int m = 0; m < 4; ++m) acc[nb][m][0] = acc[nb][m][1] = acc[nb][m][2] = acc[nb][m][3] = 0.0f;
++    const int pa0 = (ra / kTileRows) * C::U * kTileChunk + (ra % kTileRows) * 72;
++    const int pb0 = (rb / kTileRows) * C::U * kTileChunk + (rb % kTileRows) * 72;
++#pragma unroll 1
++    for (int q = 0; q < C::KC; ++q) {
++        cp_wait<C::NS - 2>();
++        __syncthreads();
++        if (q + C::NS - 1 < C::KC) {
++            load_w(q + C::NS - 1, (q + C::NS - 1) % C::NS);
++            load_a(q + C::NS - 1, (q + C::NS - 1) % C::NS);
++        }
++        cp_commit();
++        const uint8_t* W = smem + (q % C::NS) * C::SLOT;
++        const uint8_t* A = W + C::W_SLOT;
++#pragma unroll
++        for (int uh = 0; uh < 2 * C::U; ++uh) {
++            const int u = uh >> 1, h = uh & 1;
++            uint32_t pa[8], pb[8];
++            decode_row<TY>(W + pa0 + u * kTileChunk, 0, h, c, pa);
++            decode_row<TY>(W + pb0 + u * kTileChunk, 0, h, c, pb);
++            uint4 b[NB][2];
++#pragma unroll
++            for (int nb = 0; nb < NB; ++nb) {
++                const uint8_t* ar = A + (nb * 8 + g) * C::AST + 256 * u + 128 * h + 32 * c;
++                b[nb][0] = *reinterpret_cast<const uint4*>(ar);
++                b[nb][1] = *reinterpret_cast<const uint4*>(ar + 16);
++            }
++#pragma unroll
++            for (int m = 0; m < 4; ++m) {
++                const uint32_t a[4] = {pa[2 * m], pb[2 * m], pa[2 * m + 1], pb[2 * m + 1]};
++#pragma unroll
++                for (int nb = 0; nb < NB; ++nb) {
++                    const uint4& bb = b[nb][m >> 1];
++                    if (m & 1) mma16816<false>(acc[nb][m], a, bb.z, bb.w);
++                    else mma16816<false>(acc[nb][m], a, bb.x, bb.y);
++                }
++            }
++        }
++    }
++    cp_wait<0>();
++}
+ __device__ __forceinline__ float chains(const float (&a)[4][4], int i) {
+     return __fadd_rn(__fadd_rn(a[0][i], a[1][i]), __fadd_rn(a[2][i], a[3][i]));
+ }
+@@ -355,9 +456,17 @@ __global__ void __launch_bounds__(C::NT, 2) gate_up_kernel(Plan P, NativeExpertL
+     if (gi < 0) return;
+     const int e0 = s_t[1], n = s_t[2], i0 = rblk * C::ROWS / 2;
+     const uint8_t* blob = reinterpret_cast<const uint8_t*>(P.ptr[gi]);
+-    for (int r = threadIdx.x; r < C::ROWS; r += C::NT) {
+-        const bool up = r >= C::ROWS / 2;
+-        s_rowp[r] = blob + (up ? L.up_off : 0) + (size_t) (i0 + (up ? r - C::ROWS / 2 : r)) * C::ROWB;
++    if constexpr (C::TL) {   // row group j: gate rows i0 + 16 j.. then the up rows' groups (the up section follows the gate's)
++        for (int j = threadIdx.x; j < C::ROWS / kTileRows; j += C::NT) {
++            const bool up = j >= C::ROWS / 2 / kTileRows;
++            const int r = i0 + kTileRows * (up ? j - C::ROWS / 2 / kTileRows : j);
++            s_rowp[j] = blob + (up ? L.up_off : 0) + tiled_offset(r, 0, C::ROWB);
++        }
++    } else {
++        for (int r = threadIdx.x; r < C::ROWS; r += C::NT) {
++            const bool up = r >= C::ROWS / 2;
++            s_rowp[r] = blob + (up ? L.up_off : 0) + (size_t) (i0 + (up ? r - C::ROWS / 2 : r)) * C::ROWB;
++        }
+     }
+     if (pf && threadIdx.x == 0) {   // the item's gate rows and its up rows: two contiguous runs
+         l2_prefetch_run(blob + (size_t) i0 * C::ROWB, (size_t) (C::ROWS / 2) * C::ROWB);
+@@ -373,7 +482,8 @@ __global__ void __launch_bounds__(C::NT, 2) gate_up_kernel(Plan P, NativeExpertL
+     const auto run = [&](auto nbc) {
+         constexpr int NB = decltype(nbc)::value;
+         float acc[NB][4][4];
+-        item_loop<TY, K, true, C, NB>(smem, s_rowp, n, s_arow, X, acc, pol, false);
++        if constexpr (C::TL) item_loop_t<TY, K, true, C, NB>(smem, s_rowp, n, s_arow, X, acc, false);
++        else item_loop<TY, K, true, C, NB>(smem, s_rowp, n, s_arow, X, acc, pol, false);
+ #pragma unroll
+         for (int nb = 0; nb < NB; ++nb)
+ #pragma unroll
+@@ -436,12 +546,24 @@ __global__ void __launch_bounds__(C::NT, 2) down_kernel(Plan P, NativeExpertLayo
+     if (gi < 0) return;
+     const int e0 = s_t[1], n = s_t[2], n0 = rblk * C::ROWS;
+     const uint8_t* blob = reinterpret_cast<const uint8_t*>(P.ptr[gi]);
+-    for (int r = tid; r < C::ROWS; r += C::NT) s_rowp[r] = blob + L.down_off + (size_t) (n0 + r) * C::ROWB;
++    if constexpr (C::TL) {
++        for (int j = tid; j < C::ROWS / kTileRows; j += C::NT) s_rowp[j] = blob + L.down_off + tiled_offset(n0 + kTileRows * j, 0, C::ROWB);
++    } else {
++        for (int r = tid; r < C::ROWS; r += C::NT) s_rowp[r] = blob + L.down_off + (size_t) (n0 + r) * C::ROWB;
++    }
+     if (pf && tid == 0) l2_prefetch_run(blob + L.down_off + (size_t) n0 * C::ROWB, (size_t) C::ROWS * C::ROWB);   // before the wait
+     if (tid < C::TT) s_arow[tid] = e0 + tid;
+     __syncthreads();
+     const uint64_t pol = evict_first_policy();
+     // the first chunks' weights before the wait (constant data)
++    if constexpr (C::TL) {
++        constexpr int GP = C::U * kTileChunk / 16;
++        for (int q = 0; q < C::NS - 1; ++q)
++            for (int id = tid; id < C::ROWS / kTileRows * GP; id += C::NT) {
++                const int j = id / GP, p = id - j * GP;
++                cp_async16(smem + q * C::SLOT + j * C::U * kTileChunk + 16 * p, s_rowp[j] + (size_t) q * C::U * kTileChunk + 16 * p);
++            }
++    } else
+     for (int q = 0; q < C::NS - 1; ++q) {
+         uint8_t* ws = smem + q * C::SLOT;
+         for (int id = tid; id < C::ROWS * C::WP; id += C::NT) {
+@@ -459,7 +581,8 @@ __global__ void __launch_bounds__(C::NT, 2) down_kernel(Plan P, NativeExpertLayo
+     const auto run = [&](auto nbc) {
+         constexpr int NB = decltype(nbc)::value;
+         float acc[NB][4][4];
+-        item_loop<TY, K, false, C, NB>(smem, s_rowp, n, s_arow, H, acc, pol, true);
++        if constexpr (C::TL) item_loop_t<TY, K, false, C, NB>(smem, s_rowp, n, s_arow, H, acc, true);
++        else item_loop<TY, K, false, C, NB>(smem, s_rowp, n, s_arow, H, acc, pol, true);
+ #pragma unroll
+         for (int nb = 0; nb < NB; ++nb)
+ #pragma unroll
+@@ -514,6 +637,17 @@ __global__ void __launch_bounds__(C::NT, 2) down_kernel(Plan P, NativeExpertLayo
+ #endif
+ }
+ 
++/// One weight matrix from the row layout (src) to the tiled one (dst): R rows x row_bytes (a multiple of 72), 8-byte words.
++__global__ void __launch_bounds__(256) tile_matrix_kernel(const uint8_t* __restrict__ src, uint8_t* __restrict__ dst, int rows,
++                                                          int row_bytes) {
++    const int words = row_bytes / 8;   // 9 a chunk
++    const size_t n = (size_t) rows * words;
++    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x) {
++        const int r = (int) (i / words), wd = (int) (i % words), q = wd / 9, o = wd % 9;
++        *reinterpret_cast<uint2*>(dst + tiled_offset(r, q, (size_t) row_bytes) + 8 * o) =
++            *reinterpret_cast<const uint2*>(src + (size_t) r * row_bytes + 8 * wd);
++    }
++}
+ /// Tiles a call of `pairs` entries over at most `groups` groups can have.
+ constexpr int max_tiles(int pairs, int groups, int tt) { return (pairs + tt - 1) / tt + (pairs < groups ? pairs : groups); }
+ 
+diff --git a/src/models/inkling2/kernels/experts.cu b/src/models/inkling2/kernels/experts.cu
+index ad1fa62..7024962 100644
+--- a/src/models/inkling2/kernels/experts.cu
++++ b/src/models/inkling2/kernels/experts.cu
+@@ -132,6 +132,20 @@ static bool xt_u3() {
+     return v;
+ }
+ template<int TY, int K> using Wide = xt::Cfg<TY, K, 32, TY == xt::kNvfp4 ? 128 : 64, 2>;
++// BASALT_XT_TILED=1 (the layout L.tiled marks): NVFP4 weights in 16-row groups (expert_tile.cuh tiled_offset), so a stage
++// reads contiguous runs whatever its chunks: short stages, more of them, less shared memory, more blocks an SM.
++// BASALT_XT_TV picks the tiled tile set: a (default) U=1 x 4 stages small, U=1 x 3 mid; b U=3 x 2 (the row layout's shape);
++// c U=1 x 3 small and mid.
++template<int K> using SmallTa = xt::Cfg<xt::kNvfp4, K, 8, 64, 4, 1, 1>;
++template<int K> using MidTa = xt::Cfg<xt::kNvfp4, K, 16, 128, 3, 1, 1>;
++template<int K> using SmallTb = xt::Cfg<xt::kNvfp4, K, 8, 64, 2, 3, 1>;
++template<int K> using MidTb = xt::Cfg<xt::kNvfp4, K, 16, 128, 2, 3, 1>;
++template<int K> using SmallTc = xt::Cfg<xt::kNvfp4, K, 8, 64, 3, 1, 1>;
++template<int K> using WideT = xt::Cfg<xt::kNvfp4, K, 32, 128, 2, 1, 1>;
++static char xt_tv() {
++    static const char v = [] { const char* e = std::getenv("BASALT_XT_TV"); return e != nullptr && e[0] ? e[0] : 'a'; }();
++    return v;
++}
+ 
+ // BASALT_XT_L2PF=1: the expert kernels prefetch each item's weight rows into L2 as contiguous runs (expert_tile.cuh)
+ int xt_l2pf() {
+@@ -189,6 +203,22 @@ void check_call(const ExpertCall& e, const char* what) {
+ 
+ }  // namespace
+ 
++bool experts_tileable(const bk::NativeExpertLayout& L) {
++    return L.gu_type == xt::kNvfp4 && L.d_type == xt::kNvfp4 && L.up_type == xt::kNvfp4 && L.n_embd == kWidth && L.n_ff == kFf &&
++           L.up_row == L.gu_row && L.up_off == (size_t) L.n_ff * L.gu_row && L.gu_row % 72 == 0 && L.d_row % 72 == 0;
++}
++void experts_tile(const void* src, void* dst, const bk::NativeExpertLayout& L, void* stream) {
++    if (!experts_tileable(L) || src == dst) throw std::runtime_error("inkling2 experts_tile: the layout or the buffers");
++    cudaStream_t s = (cudaStream_t) stream;
++    const uint8_t* a = static_cast<const uint8_t*>(src);
++    uint8_t* b = static_cast<uint8_t*>(dst);
++    // gate and up as one matrix of 2 n_ff rows (the up section follows the gate's), then the down rows, then the scale tail
++    xt::tile_matrix_kernel<<<512, 256, 0, s>>>(a, b, (int) (2 * L.n_ff), (int) L.gu_row);
++    xt::tile_matrix_kernel<<<512, 256, 0, s>>>(a + L.down_off, b + L.down_off, (int) L.n_embd, (int) L.d_row);
++    const size_t body = L.down_off + (size_t) L.n_embd * L.d_row;
++    if (L.bytes > body) cudaMemcpyAsync(b + body, a + body, L.bytes - body, cudaMemcpyDeviceToDevice, s);
++    check("experts_tile");
++}
+ size_t expert_h_bytes(int pairs, int64_t n_ff) { return (size_t) pairs * (size_t) n_ff * 2; }
+ 
+ size_t expert_tickets() { return (size_t) bk::kWindowSegsMax * (kWidth / xt::kTicketCh); }
+@@ -197,6 +227,21 @@ void experts_gate_up(const ExpertCall& e, void* stream) {
+     check_call(e, "experts_gate_up");
+     cudaStream_t s = (cudaStream_t) stream;
+     const bool mx = e.L.gu_type == xt::kMxfp8;
++    if (e.L.tiled) {
++        const char v = xt_tv();
++        if (e.pairs < kSmallPairs) {
++            if (v == 'b') gate_up_one<xt::kNvfp4, SmallTb<kWidth>>(e, s);
++            else if (v == 'c') gate_up_one<xt::kNvfp4, SmallTc<kWidth>>(e, s);
++            else gate_up_one<xt::kNvfp4, SmallTa<kWidth>>(e, s);
++        } else if (e.pairs < kWidePairs) {
++            if (v == 'b') gate_up_one<xt::kNvfp4, MidTb<kWidth>>(e, s);
++            else gate_up_one<xt::kNvfp4, MidTa<kWidth>>(e, s);
++        } else {
++            gate_up_one<xt::kNvfp4, WideT<kWidth>>(e, s);
++        }
++        check("experts_gate_up");
++        return;
++    }
+     if (e.pairs < kSmallPairs) {
+         if (mx) gate_up_one<xt::kMxfp8, Small<xt::kMxfp8, kWidth>>(e, s);
+         else if (xt_u3()) gate_up_one<xt::kNvfp4, SmallU<kWidth>>(e, s);
+@@ -238,6 +283,21 @@ void down_any(const ExpertCall& e, const MoeFinish& mf, int rows, bool fin, void
+     cudaStream_t s = (cudaStream_t) stream;
+     const Finish f = finish_of(e, mf, rows);
+     const bool mx = e.L.gu_type == xt::kMxfp8;
++    if (e.L.tiled) {
++        const char v = xt_tv();
++        if (e.pairs < kSmallPairs) {
++            if (v == 'b') down_one<xt::kNvfp4, SmallTb<kFf>>(e, f, fin, s);
++            else if (v == 'c') down_one<xt::kNvfp4, SmallTc<kFf>>(e, f, fin, s);
++            else down_one<xt::kNvfp4, SmallTa<kFf>>(e, f, fin, s);
++        } else if (e.pairs < kWidePairs) {
++            if (v == 'b') down_one<xt::kNvfp4, MidTb<kFf>>(e, f, fin, s);
++            else down_one<xt::kNvfp4, MidTa<kFf>>(e, f, fin, s);
++        } else {
++            down_one<xt::kNvfp4, WideT<kFf>>(e, f, fin, s);
++        }
++        check("experts_down");
++        return;
++    }
+     if (e.pairs < kSmallPairs) {
+         if (mx) down_one<xt::kMxfp8, Small<xt::kMxfp8, kFf>>(e, f, fin, s);
+         else if (xt_u3()) down_one<xt::kNvfp4, SmallU<kFf>>(e, f, fin, s);
+diff --git a/src/models/inkling2/kernels/experts_parity.cpp b/src/models/inkling2/kernels/experts_parity.cpp
+index a199537..69f94eb 100644
+--- a/src/models/inkling2/kernels/experts_parity.cpp
++++ b/src/models/inkling2/kernels/experts_parity.cpp
+@@ -7,6 +7,7 @@
+ //     of 64 segments (the wide shape) and of 8 (the middle one); a call with experts off the card (the down writes the
+ //     card's rows, the others come in, then the finish) against the same call with every expert on it;
+ //   - --bench: us a call (gate/up + down) and GB/s of the experts' weights the call reads, at 1, 4, 8, 64, 256 and 320 rows.
++#include <cstdlib>
+ #include "basalt/core/device_copy.hpp"
+ #include "basalt/ggml/ggml.h"
+ #include "basalt/kernels/expert_rows.hpp"
+@@ -35,7 +36,9 @@ namespace bk = basalt::kernels;
+ namespace {
+ 
+ constexpr int E = kWidth, FF = 1152, NE = 128, K = 8;
+-constexpr int kBlobs = 16;   // distinct blobs behind the 128 experts' table entries (expert e reads blob e % kBlobs)
++// distinct blobs behind the 128 experts' table entries (expert e reads blob e % kBlobs); XT_BENCH_BLOBS=128 for --bench: every expert
++// its own blob, 573 MB, past the L2, as the model reads them
++static const int kBlobs = [] { const char* e = std::getenv("XT_BENCH_BLOBS"); const int v = e ? std::atoi(e) : 0; return v >= 1 && v <= 128 ? v : 16; }();
+ std::mt19937 rng(41);
+ int failures = 0;
+ 
+@@ -87,8 +90,13 @@ struct Experts {
+     std::vector<std::vector<float>> wg, wu, wd;   // [blob] dequantized, scales applied
+     uint8_t* blobs = nullptr;
+     std::vector<unsigned long long> table;        // [NE]
+-    unsigned long long* dtable = nullptr;
++    unsigned long long* dtable = nullptr;       // the tile kernels' table (tiled blobs under BASALT_XT_TILED=1)
++    unsigned long long* dtable_rows = nullptr;  // the row-layout blobs, for the kernels that read only those
+ };
++bool tiled_env() {
++    static const bool v = [] { const char* e = std::getenv("BASALT_XT_TILED"); return e != nullptr && e[0] == '1'; }();
++    return v;
++}
+ 
+ void random_rows(int type, uint8_t* dst, int rows, int k, size_t row_bytes) {
+     std::uniform_int_distribution<int> byte(0, 255);
+@@ -152,6 +160,18 @@ Experts make_experts(int type) {
+     X.table.resize(NE);
+     for (int e = 0; e < NE; ++e) X.table[(size_t) e] = (unsigned long long) (X.blobs + (size_t) (e % kBlobs) * stride);
+     X.dtable = dev(X.table);
++    X.dtable_rows = X.dtable;
++    if (tiled_env() && experts_tileable(X.L)) {   // the tile kernels read a tiled copy; the rest keep the row blobs
++        uint8_t* t = zeros<uint8_t>(h.size());
++        for (int b = 0; b < kBlobs; ++b) experts_tile(X.blobs + (size_t) b * stride, t + (size_t) b * stride, X.L, nullptr);
++        cudaDeviceSynchronize();
++        std::vector<unsigned long long> tt(NE);
++        for (int e = 0; e < NE; ++e) tt[(size_t) e] = (unsigned long long) (t + (size_t) (e % kBlobs) * stride);
++        X.dtable = dev(tt);
++        X.table = tt;   // the host copy the off-card check edits
++        X.L.tiled = 1;
++        std::printf("(tiled expert blobs)\n");
++    }
+     return X;
+ }
+ 
+@@ -322,9 +342,11 @@ void test_format(int type) {
+         void* scr = zeros<uint8_t>(bk::native_expert_scratch_bytes(c.rows * K, FF));
+         float *rows_old = zeros<float>((size_t) c.rows * K * E), *y = zeros<float>((size_t) c.rows * E),
+               *out_old = zeros<float>((size_t) c.rows * E), *ring_old = dev(ring0);
+-        moe_plan(c.d_ids, c.rows, K, NE, X.dtable, c.ptr, c.start, c.ng, c.dst, c.tok, st);
++        moe_plan(c.d_ids, c.rows, K, NE, X.dtable_rows, c.ptr, c.start, c.ng, c.dst, c.tok, st);
+         bk::native_quantize_q8_1(dx, xq, E, c.rows, st);
+-        bk::native_expert_grouped(X.L, c.ptr, c.start, c.ng, c.dst, c.tok, NE, c.rows * K, xq, scr, rows_old, st);
++        bk::NativeExpertLayout Lrows = X.L;
++        Lrows.tiled = 0;
++        bk::native_expert_grouped(Lrows, c.ptr, c.start, c.ng, c.dst, c.tok, NE, c.rows * K, xq, scr, rows_old, st);
+         moe_combine(rows_old, c.d_w, c.rows, K, y, st);
+         post_conv(y, c.d_pos, c.d_taps, ring_old, c.d_resid, c.rows, out_old, st);
+         cudaStreamSynchronize(st);
+@@ -440,7 +462,12 @@ void bench(int type, bool same) {
+     const Experts X = make_experts(type);
+     cudaStream_t st;
+     cudaStreamCreate(&st);
+-    for (const int R : {1, 4, 8, 64, 256, 320}) {
++    std::vector<int> rows_list = {1, 4, 8, 64, 256, 320};   // XT_BENCH_ROWS=2,5,16: other window sizes
++    if (const char* ev = std::getenv("XT_BENCH_ROWS")) {
++        rows_list.clear();
++        for (const char* q = ev; *q;) { rows_list.push_back(std::atoi(q)); while (*q && *q != 0x2c) ++q; if (*q) ++q; }
++    }
++    for (const int R : rows_list) {
+         Call c = make_call(R, bf, 100);
+         if (same) {
+             for (int r = 0; r < R; ++r)
+-- 
+2.56.0
+
