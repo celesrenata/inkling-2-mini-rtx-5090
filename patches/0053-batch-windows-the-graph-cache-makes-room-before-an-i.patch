@@ -1,0 +1,133 @@
+From 215c4972c350d5e230cf803beb07641b00e94c45 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 19:53:11 -0800
+Subject: [PATCH] batch windows: the graph cache makes room before an
+ instantiate allocates, bounds the measured bytes by the graph's node count
+ (cudaMemGetInfo is card-wide), and an out-of-memory instantiate makes older
+ graphs give way before a composition runs graphless
+
+---
+ include/basalt/model/batch_driver.hpp | 27 +++++++++++++++++++--------
+ include/basalt/model/batch_window.hpp | 19 ++++++++++++++++++-
+ tests/model/batch_window_test.cpp     | 12 ++++++++++++
+ 3 files changed, 49 insertions(+), 9 deletions(-)
+
+diff --git a/include/basalt/model/batch_driver.hpp b/include/basalt/model/batch_driver.hpp
+index e0a2bf8..cfbf366 100644
+--- a/include/basalt/model/batch_driver.hpp
++++ b/include/basalt/model/batch_driver.hpp
+@@ -115,6 +115,11 @@ public:
+             // a composition's first window runs as launched, then is captured for the next ones: the graph is built while
+             // the card runs the window
+             if (!batch_forward(v, err)) return {Status::Error, who + ": " + err};
++            // room first: the graphs least recently used go before this one allocates, so the card stays inside the budget
++            // the KV pool was sized beside (the largest graph so far stands in for this one's size; 12 MiB before any).
++            // Before the capture begins: destroying a graph while the stream captures invalidates the capture
++            constexpr uint64_t kMiB = 1ull << 20;
++            sh.graphs.make_room(std::max<uint64_t>(sh.graphs.largest(), 12 * kMiB));
+             core::CapturedGraph fresh;
+             if (!fresh.begin(st, err)) return {Status::Error, who + ": " + err};
+             const auto drop = [&] {   // the stream leaves the capture before the window's end syncs it
+@@ -138,21 +143,27 @@ public:
+             cudaMemGetInfo(&free0, &total_b);
+             const bool ended = fresh.end(st, err);
+             cudaMemGetInfo(&free1, &total_b);
+-            // the card's free memory around the instantiate, in the driver's 2 MiB steps; a graph that took nothing
+-            // new (inside memory the driver already held) still counts 1 MiB
+-            const uint64_t took = std::max<uint64_t>(free0 > free1 ? free0 - free1 : 0, 1ull << 20);
++            // the card's free memory around the instantiate, in the driver's 2 MiB steps. cudaMemGetInfo is the whole card's:
++            // another process's allocation or free in between moves it too, so the measure is held between the graph's own
++            // parameter storage (about 6 KiB a kernel node, in 2 MiB steps) and twice that plus one step
++            const uint64_t measured = free0 > free1 ? free0 - free1 : 0;
++            const uint64_t by_nodes = ((uint64_t) fresh.nodes() * 6144 + 2 * kMiB - 1) / (2 * kMiB) * (2 * kMiB);
++            const uint64_t took = std::clamp<uint64_t>(measured, std::max<uint64_t>(by_nodes, kMiB), 2 * by_nodes + 2 * kMiB);
+             if (!ended) {
+-                // the graph's own device memory is what the card is short of: this window ran direct above and the
+-                // composition keeps running without a graph; any other failure fails the window
++                // the graph's own device memory is what the card is short of: this window ran direct above. Older graphs give
++                // way and the composition tries again at its next window; with none left to give way it runs without one.
++                // Any other failure fails the window
+                 if (fresh.status() != cudaErrorMemoryAllocation) return {Status::Error, who + ": " + err};
+                 (void) cudaGetLastError();
+                 err.clear();
++                const size_t before = sh.graphs.size();
++                for (size_t k = 0; k < (before + 1) / 2; ++k) sh.graphs.evict_lru();
+                 if (!sh.graph_short_noted) {
+                     sh.graph_short_noted = true;
+-                    basalt::log::warn("basalt batch", "%s: a window's graph found no device memory: windows of its composition run without one",
+-                                      who.c_str());
++                    basalt::log::warn("basalt batch", "%s: a window's graph found no device memory: %zu older graphs gave way%s",
++                                      who.c_str(), before - sh.graphs.size(), before == 0 ? "; windows of its composition run without one" : "");
+                 }
+-                *seen = BatchShared::kGraphless;
++                *seen = before == 0 ? BatchShared::kGraphless : BatchShared::kSeenOnce;
+             } else {
+                 sh.graphs.insert(std::move(key), std::move(fresh), took);
+             }
+diff --git a/include/basalt/model/batch_window.hpp b/include/basalt/model/batch_window.hpp
+index 30d5f97..8bce795 100644
+--- a/include/basalt/model/batch_window.hpp
++++ b/include/basalt/model/batch_window.hpp
+@@ -102,11 +102,28 @@ public:
+         if (entries_.size() >= cap_ && !entries_.empty()) evict();
+         while (budget_ && !entries_.empty() && bytes_ + bytes > budget_) evict();
+         bytes_ += bytes;
++        largest_ = std::max(largest_, bytes);
+         entries_.push_back({std::move(key), std::move(graph), ++clock_, bytes});
+         return entries_.back().graph;
+     }
+ 
+     size_t size() const { return entries_.size(); }
++    /// The largest graph inserted so far (0 before the first): the room a new one is given before it allocates.
++    uint64_t largest() const { return largest_; }
++    /// Before a new graph allocates: least recently used graphs go until `bytes` more fit the budget (and one entry fits
++    /// the count cap), so the instantiate never takes the card past the budget. Every graph here has finished running:
++    /// a batch window syncs its stream before the next window starts, so a graph that goes is not in flight.
++    void make_room(uint64_t bytes) {
++        while (!entries_.empty() && (entries_.size() >= cap_ || (budget_ && bytes_ + bytes > budget_))) evict_lru();
++    }
++    /// The least recently used graph out (false when there is none).
++    bool evict_lru() {
++        if (entries_.empty()) return false;
++        auto old = std::min_element(entries_.begin(), entries_.end(), [](const Entry& a, const Entry& b) { return a.used < b.used; });
++        bytes_ -= old->bytes;
++        entries_.erase(old);
++        return true;
++    }
+ 
+ private:
+     struct Entry {
+@@ -118,7 +135,7 @@ private:
+     std::vector<Entry> entries_;
+     size_t cap_;
+     uint64_t clock_ = 0;
+-    uint64_t budget_ = 0, bytes_ = 0;
++    uint64_t budget_ = 0, bytes_ = 0, largest_ = 0;
+ };
+ 
+ }  // namespace basalt::model
+diff --git a/tests/model/batch_window_test.cpp b/tests/model/batch_window_test.cpp
+index 48e9a19..59bc95d 100644
+--- a/tests/model/batch_window_test.cpp
++++ b/tests/model/batch_window_test.cpp
+@@ -49,5 +49,17 @@ int main() {
+     check(lru.find({1}) && **lru.find({1}) == 1, "a composition found");
+     lru.insert({3}, std::make_unique<int>(3));   // {2} was used longest ago
+     check(lru.size() == 2 && lru.find({2}) == nullptr && lru.find({1}) && lru.find({3}), "the least recently used goes");
++
++    basalt::model::GraphLru<std::unique_ptr<int>> gb(8);   // byte budget: room is made before the new graph allocates
++    gb.set_byte_budget(10);
++    gb.insert({1}, std::make_unique<int>(1), 4);
++    gb.insert({2}, std::make_unique<int>(2), 4);
++    check(gb.largest() == 4 && gb.bytes() == 8, "bytes and the largest graph counted");
++    gb.find({1});
++    gb.make_room(4);   // 8 + 4 > 10: the least recently used ({2}) goes first
++    check(gb.size() == 1 && gb.find({1}) && gb.bytes() == 4, "make_room evicts before the allocation");
++    gb.make_room(4);
++    check(gb.size() == 1, "make_room keeps what fits");
++    check(gb.evict_lru() && gb.size() == 0 && gb.bytes() == 0 && !gb.evict_lru(), "evict_lru to empty");
+     return failures ? 1 : 0;
+ }
+-- 
+2.56.0
+
