@@ -1,0 +1,20 @@
+[
+ {
+  "cell": "6x16Ki",
+  "mix": "hetero",
+  "dir": "6x16Ki__hetero",
+  "ok": 18,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 487.07003925709415
+ },
+ {
+  "cell": "6x64Ki",
+  "mix": "hetero",
+  "dir": "6x64Ki__hetero",
+  "ok": 18,
+  "errors": 0,
+  "cancelled": 0,
+  "aggregate_completion_tok_s": 400.9937797540289
+ }
+]

@@ -47,7 +47,10 @@ let
       env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; BASALT_DSPARK_KV = "nvfp4"; };
     };
     # RATFIRE Stampede P0: as nvfp4f6-6x256k-af6-dkv4 on the engine with patches 0048 + 0049 (the KV pool sized again after the load
-    # from the card's free memory, the batch graphs under a byte budget; needs ratfire.enginePackage = basalt-ratfire-pool).
+    # from the card's free memory, the batch graphs under a byte budget; needs ratfire.enginePackage = basalt-ratfire-pool), and
+    # 0050-0053 (parked conversations restore instead of re-reading, checkpoint pool keeps turn ends, graph cache makes room
+    # before allocating; docs/ratfire4-02-stampede.md). Pair with conversationCacheMiB = 32768 so a reused slot parks its
+    # conversation instead of dropping it.
     # Engine readout 2026-11-30 (28.09 GiB free at the plan): 1,081,296 positions shared (180,216 a slot when all six are full);
     # four whole 262,144-position slots fit (docs/ratfire4-01-million-positions.md). Spare kept: 1 GiB plus the graphs' 384 MiB
     # budget and 192 MiB of late buffers.

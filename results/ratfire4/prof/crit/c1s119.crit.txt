@@ -1,0 +1,34 @@
+== c1s119: capture 5.78 s, kernels 496514, graph windows 3072
+  whole capture: span 5775.1 ms, busy 5279.2 ms (91%), idle 495.9 ms, summed kernels 8073.3 ms (overlap x1.53)
+    expert_gate_up  share   1216.8 ms  23.0%   solo  1047.1 ms
+    expert_down     share    842.4 ms  16.0%   solo   611.6 ms
+    expert_route    share    275.1 ms   5.2%   solo   143.2 ms
+    dense_q8        share    630.2 ms  11.9%   solo   277.5 ms
+    attn_decode     share   1271.6 ms  24.1%   solo  1176.5 ms
+    drafter         share    236.0 ms   4.5%   solo   236.0 ms
+    sampler         share      4.9 ms   0.1%   solo     2.9 ms
+    glue            share    802.3 ms  15.2%   solo   217.6 ms
+  [other-graph] windows 2460, window wall median 48 us, p90 287 us, total 241.9 ms
+  other-graph windows (span = sum of window walls): span 241.9 ms, busy 239.6 ms (99%), idle 2.3 ms, summed kernels 336.0 ms (overlap x1.40)
+    dense_q8        share      2.8 ms   1.2%   solo     2.8 ms
+    drafter         share    236.0 ms  98.5%   solo   236.0 ms
+    glue            share      0.9 ms   0.4%   solo     0.9 ms
+  [verify/decode] windows 612, window wall median 7734 us, p90 8950 us, total 4767.8 ms
+  verify/decode windows (span = sum of window walls): span 4767.8 ms, busy 4767.3 ms (100%), idle 0.5 ms, summed kernels 7432.2 ms (overlap x1.56)
+    expert_gate_up  share   1196.1 ms  25.1%   solo  1028.1 ms
+    expert_down     share    828.3 ms  17.4%   solo   599.8 ms
+    expert_route    share    271.2 ms   5.7%   solo   140.8 ms
+    dense_q8        share    619.3 ms  13.0%   solo   270.7 ms
+    attn_decode     share   1062.3 ms  22.3%   solo   968.1 ms
+    sampler         share      2.1 ms   0.0%   solo     0.1 ms
+    glue            share    788.1 ms  16.5%   solo   210.3 ms
+  eager (outside graphs; prompt chunks): span 272.3 ms, busy 272.3 ms (100%), idle 0.0 ms, summed kernels 305.1 ms (overlap x1.12)
+    expert_gate_up  share     20.7 ms   7.6%   solo    19.0 ms
+    expert_down     share     14.2 ms   5.2%   solo    11.7 ms
+    expert_route    share      3.8 ms   1.4%   solo     2.4 ms
+    dense_q8        share      8.1 ms   3.0%   solo     4.0 ms
+    attn_decode     share    209.4 ms  76.9%   solo   208.4 ms
+    sampler         share      2.8 ms   1.0%   solo     2.8 ms
+    glue            share     13.3 ms   4.9%   solo     6.4 ms
+  between graph windows: 3071 gaps, median 36 us, p90 285 us, sum 765.4 ms (includes prompt chunks and host pauses)
+  eager decode windows 7: wall median 11429 us, total wall 80.0 ms, busy 77.0 ms (96% of wall), kernels/window 754

@@ -5,9 +5,9 @@ Engine `basalt-ratfire-pool` = ratfire-dkv4 + 0048 + 0049 (`nix/kivi.nix`, store
 | engine | KV pool | positions, six slots | slots that can each hold 262,144 at once | measured |
 |---|---|---|---|---|
 | system-483 (dkv4) | 11,319 MiB | 1,022,358 | fewer than 4 (the reference probe waited at the fourth) | reference run below |
-| dkv4 + 0048 | 11,511 MiB | 1,042,020 | 4 | not run past the readout |
-| **dkv4 + 0048 + 0049 (pool)** | **11,767 MiB** | **1,081,296** | **4** | four sessions of about 258,300 tokens plus 512 output, 4/4 ok, errors 0 |
-Target 1,048,576 exceeded by 32,720 positions (about 360 MiB). The pool is sized from 28.09 GiB free at the plan; the figure moves with what the desktop holds when the engine starts (Scurry's module comment records 1,042,020 from a start with more free memory for the same reason).
+| dkv4 + 0048 | 11,511 MiB | 1,042,020 | 3 (1,042,020 / 262,144 = 3.97: four complete independent 262,144-position contexts do not fit; corrected 2026-11-30) | not run past the readout |
+| **dkv4 + 0048 + 0049 (pool)** | **11,767 MiB** | **1,081,296** | **4 arithmetically** (4 x 262,144 = 1,048,576 <= 1,081,296) | executed: four sessions of about 258,300 input tokens plus up to 512 output, 4/4 ok, errors 0 (not the exact 262,144 edge) |
+Target 1,048,576 exceeded by 32,720 positions (about 360 MiB). The physical pool is not a constant: it is sized from the card's free memory when the engine starts, so a desktop holding more VRAM at that moment gives a smaller pool (the 0050-0053 engine read 1,081,296 again on 2026-11-30 at 13,129 MiB free after the load). The pool is sized from 28.09 GiB free at the plan; the figure moves with what the desktop holds when the engine starts (Scurry's module comment records 1,042,020 from a start with more free memory for the same reason).
 
 ## Where the memory is (measured with `BASALT_MEM_TRACE=1`, patches 0046/0047, one `cudaMalloc` log line per call site)
 Device bytes allocated by the engine after the plan (MiB), against what the plan counted:
@@ -38,7 +38,7 @@ Host memory: the 8,192 MiB checkpoint pool is pinned host RAM and is not in any 
 Order A B B A, A = system-483 engine, B = pool engine; aggregate tok/s: A 398, B 437, B 421, A 429. A mean 413, B mean 429. The spread inside A is 8%, larger than the A/B difference, so this shows no regression and nothing more.
 
 ## Findings that are not P0 results
-- `restoring a parked conversation failed (its running state has another size); reading the prompt from the start` appears on system-483 as well whenever the pool is short and an idle conversation leaves VRAM (reference run: 5 times in one four-session probe). The restore then re-reads the whole prompt (about 24 s at 258k). Cause not yet found: `restore_image` in `session_engine.cpp` compares `state_a.size()` with `running_bytes()`. Candidate for P10.
+- `restoring a parked conversation failed (its running state has another size); reading the prompt from the start` appears on system-483 as well whenever the pool is short and an idle conversation leaves VRAM (reference run: 5 times in one four-session probe). The restore then re-reads the whole prompt (about 24 s at 258k). Fixed in patch 0050 (see `docs/ratfire4-02-stampede.md`): the check compared each stored state with the full ring capacity, while a state saved at an early position (a checkpoint at 12, 15, 2,048 tokens) is smaller.
 - Scurry's "no waits" result at 254k came from a pool that held four sessions with room to spare; at 258k with other parked conversations the system-483 pool is 3.97 sessions short and waits. The pool engine does not wait for four 258k sessions.
 - The host's OmniRoute clients send real 80k-token requests to port 18081 while an experimental server runs there, so a probe shares the pool with them. Idle conversations of those clients were parked to RAM as designed.
 

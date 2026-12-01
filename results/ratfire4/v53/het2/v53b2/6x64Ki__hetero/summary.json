@@ -1,0 +1,210 @@
+{
+ "requests": {
+  "total": 18,
+  "ok": 18,
+  "errors": 0,
+  "cancelled": 0,
+  "cancel_phase": {},
+  "error_kinds": {},
+  "finish_reasons": {
+   "stop": 14,
+   "length": 4
+  }
+ },
+ "ttft_s": {
+  "n": 18,
+  "mean": 4.140197291608072,
+  "p50": 0.7349261249764822,
+  "p95": 11.105217418726534,
+  "p99": 11.108567183762789,
+  "max": 11.109404625021853
+ },
+ "queue_s": {
+  "n": 18,
+  "mean": 0.018675495226893365,
+  "p50": 0.01722874998813495,
+  "p95": 0.033440259794588194,
+  "p99": 0.03537301836477126,
+  "max": 0.035856208007317036
+ },
+ "itl_ms": {
+  "n": 11941,
+  "mean": 8.1942173395001,
+  "p50": 0.02824998227879405,
+  "p95": 20.065916003659368,
+  "p99": 22.906058398075434,
+  "max": 1679.659875051584
+ },
+ "tpot_ms": {
+  "n": 18,
+  "mean": 8.569526957768518,
+  "p50": 8.118380991098741,
+  "p95": 13.007635482318934,
+  "p99": 13.589290265622287,
+  "max": 13.734703961448128
+ },
+ "completion_s": {
+  "n": 18,
+  "mean": 9.589029634219413,
+  "p50": 7.016356457985239,
+  "p95": 19.21107293933746,
+  "p99": 20.99090032146894,
+  "max": 21.435857167001814
+ },
+ "tokens": {
+  "prompt": 471219,
+  "cached": 318195,
+  "completion": 12090
+ },
+ "wall_s": 32.80256524996366,
+ "aggregate_completion_tok_s": 368.5687356422039,
+ "per_agent": {
+  "0": {
+   "kind": "struct",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 1659,
+   "tok_s_over_wall": 50.575312856113825,
+   "decode_tok_s": 95.45233577152582,
+   "prefill_tok_s_by_ttft": 4715.62886690946,
+   "ttft_s_p50": 0.4815462499973364
+  },
+  "1": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 2724,
+   "tok_s_over_wall": 83.04228584692831,
+   "decode_tok_s": 146.82109333626497,
+   "prefill_tok_s_by_ttft": 55401.075286653555,
+   "ttft_s_p50": 0.7529114169883542
+  },
+  "2": {
+   "kind": "reasoning",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 655,
+   "tok_s_over_wall": 19.967950524867124,
+   "decode_tok_s": 124.27213775558351,
+   "prefill_tok_s_by_ttft": 36725.132034665265,
+   "ttft_s_p50": 0.5713804580154829
+  },
+  "3": {
+   "kind": "toolloop",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 2392,
+   "tok_s_over_wall": 72.92112619157582,
+   "decode_tok_s": 115.20411097062393,
+   "prefill_tok_s_by_ttft": 6768.193967257003,
+   "ttft_s_p50": 0.4078765419544652
+  },
+  "4": {
+   "kind": "struct",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 1596,
+   "tok_s_over_wall": 48.65473135524875,
+   "decode_tok_s": 91.41970016240576,
+   "prefill_tok_s_by_ttft": 4914.84713594521,
+   "ttft_s_p50": 0.4736906659672968
+  },
+  "5": {
+   "kind": "coding",
+   "requests": 3,
+   "ok": 3,
+   "completion_tokens": 3064,
+   "tok_s_over_wall": 93.40732886747003,
+   "decode_tok_s": 162.919117797095,
+   "prefill_tok_s_by_ttft": 29507.36191409525,
+   "ttft_s_p50": 1.6763294590055011
+  }
+ },
+ "fairness": {
+  "n_agents": 6,
+  "jain_tok_s_over_wall": 0.8620905641772809,
+  "jain_decode_tok_s": 0.9577978982960813,
+  "jain_prefill_tok_s": 0.5901397644108176,
+  "note": "jain_tok_s_over_wall mixes workload sizes in a heterogeneous mix; jain_decode_tok_s and jain_prefill_tok_s compare service rates and are the fairness figures to read there"
+ },
+ "cell": {
+  "name": "6x64Ki",
+  "agents": 6,
+  "ctx_per_agent": 65536,
+  "total_ctx_positions": 393216,
+  "mix": "hetero",
+  "kinds": [
+   "struct",
+   "coding",
+   "reasoning",
+   "toolloop",
+   "struct",
+   "coding"
+  ],
+  "started_unix": 1796097766.22352
+ },
+ "prompt_size": {
+  "mean_actual_tokens": 26178.833333333332,
+  "mean_estimated_tokens": 30935.833333333332,
+  "max_actual_tokens": 59083,
+  "chars_per_token_used": 2.997
+ },
+ "server_metrics": {
+  "requests_running_max": null,
+  "requests_waiting_max": null,
+  "draft_tokens_offered": null,
+  "draft_tokens_accepted": null,
+  "draft_acceptance": null,
+  "prefix_cache_hit_tokens": null,
+  "prefix_cache_query_tokens": null,
+  "prefix_cache_hit_rate": null,
+  "server_ttft_mean_s": null,
+  "server_tpot_mean_s": null,
+  "gpu_memory_used_bytes_max": null,
+  "gpu_power_watts_max": null
+ },
+ "gpu": null,
+ "gpu_sampler": "off",
+ "queue_s_source": [
+  "first_event"
+ ],
+ "notes": [
+  "nvidia-smi not available on this machine: no GPU power/memory samples",
+  "queue_s is submit to the first SSE event; Basalt sends a role chunk before a request has a slot, so against Basalt use --return-progress (queue_s then ends at the first prompt_progress chunk) and read basalt_requests_waiting from the metrics"
+ ],
+ "config": {
+  "name": "6x64Ki",
+  "agents": 6,
+  "ctx": 65536,
+  "mix": "hetero",
+  "base": "http://127.0.0.1:18177",
+  "model": "inkling-2-mini",
+  "turns": 3,
+  "duration": 0.0,
+  "think_ms": 0.0,
+  "stagger_ms": 0.0,
+  "cpt": 2.997,
+  "seed": 1,
+  "max_tokens": 1024,
+  "fill": 0.9,
+  "fill_scale": 1.0,
+  "temperature": 0.0,
+  "canary": false,
+  "cancel_frac": 0.0,
+  "cancel_phase": "mixed",
+  "cancel_prefill_ms": 500,
+  "cancel_decode_chunks": 16,
+  "shared_prefix_chars": 0,
+  "session_header": "x-session-id",
+  "read_timeout": 3600.0,
+  "metrics_interval": 1.0,
+  "scrape_metrics": true,
+  "gpu": "auto",
+  "gpu_interval": 2.0,
+  "gpu_index": null,
+  "keep_chunk_ts": true,
+  "extra_body": {},
+  "return_progress": false,
+  "keep_text": false
+ }
+}

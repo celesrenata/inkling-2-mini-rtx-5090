@@ -29,7 +29,7 @@ let
   ratfireDkv4 = ratfireDkv ++ patchPick [ "0043" "0044" ];
   ratfireDkv4T = ratfireDkv4 ++ patchPick [ "0045" ];   # + the NVFP4 parity tests (test-only sources)
   ratfireMem = ratfireDkv4 ++ patchPick [ "0046" "0047" ];   # RATFIRE Stampede: + the cudaMalloc trace (diagnostic build only)
-  ratfirePool = ratfireDkv4 ++ patchPick [ "0048" "0049" "0050" "0051" "0052" ];   # RATFIRE Stampede: KV pool re-sized after the load
+  ratfirePool = ratfireDkv4 ++ patchPick [ "0048" "0049" "0050" "0051" "0052" "0053" ];   # RATFIRE Stampede: KV pool re-sized after the load
   ratfireIq = ratfireSpec ++ [ ../patches-ratfire-iq/0301-ratfire-iq-ultra-loader-rebased-on-ratfire.patch ../patches-ratfire-iq/0302-ratfire-iq-expert-kernels-rebased-on-ratfire.patch ];
 in
 {
