@@ -1,0 +1,149 @@
+From 4d6bb28520535ba8ae6620867262ebb4f977e2d7 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 17:56:12 -0800
+Subject: [PATCH] batch windows: the graph cache keeps a byte budget measured
+ from the card's free memory; the KV pool plan keeps exactly that
+
+---
+ include/basalt/model/batch_driver.hpp | 11 +++++++++--
+ include/basalt/model/batch_window.hpp | 18 ++++++++++++++----
+ src/models/inkling2/model.cpp         |  9 ++++-----
+ src/models/inkling2/model.hpp         |  3 +++
+ src/models/inkling2/session.cpp       |  1 +
+ 5 files changed, 31 insertions(+), 11 deletions(-)
+
+diff --git a/include/basalt/model/batch_driver.hpp b/include/basalt/model/batch_driver.hpp
+index f166367..e0a2bf8 100644
+--- a/include/basalt/model/batch_driver.hpp
++++ b/include/basalt/model/batch_driver.hpp
+@@ -134,7 +134,14 @@ public:
+                 drop();
+                 return {Status::Error, who + ": " + err};
+             }
+-            if (!fresh.end(st, err)) {
++            size_t free0 = 0, free1 = 0, total_b = 0;
++            cudaMemGetInfo(&free0, &total_b);
++            const bool ended = fresh.end(st, err);
++            cudaMemGetInfo(&free1, &total_b);
++            // the card's free memory around the instantiate, in the driver's 2 MiB steps; a graph that took nothing
++            // new (inside memory the driver already held) still counts 1 MiB
++            const uint64_t took = std::max<uint64_t>(free0 > free1 ? free0 - free1 : 0, 1ull << 20);
++            if (!ended) {
+                 // the graph's own device memory is what the card is short of: this window ran direct above and the
+                 // composition keeps running without a graph; any other failure fails the window
+                 if (fresh.status() != cudaErrorMemoryAllocation) return {Status::Error, who + ": " + err};
+@@ -147,7 +154,7 @@ public:
+                 }
+                 *seen = BatchShared::kGraphless;
+             } else {
+-                sh.graphs.insert(std::move(key), std::move(fresh));
++                sh.graphs.insert(std::move(key), std::move(fresh), took);
+             }
+         }
+         if (const cudaError_t e = cudaGetLastError(); e != cudaSuccess) return {Status::Error, who + ": CUDA: " + cudaGetErrorString(e)};
+diff --git a/include/basalt/model/batch_window.hpp b/include/basalt/model/batch_window.hpp
+index 863fd5c..30d5f97 100644
+--- a/include/basalt/model/batch_window.hpp
++++ b/include/basalt/model/batch_window.hpp
+@@ -79,6 +79,10 @@ class GraphLru {
+ public:
+     using Key = std::vector<uint64_t>;
+     explicit GraphLru(size_t cap) : cap_(cap) {}
++    /// Cap the graphs' device bytes (each `insert` says what its graph took): the least recently used go until a new one fits.
++    /// 0 (the default): only the count cap.
++    void set_byte_budget(uint64_t bytes) { budget_ = bytes; }
++    uint64_t bytes() const { return bytes_; }
+ 
+     Graph* find(const Key& key) {
+         for (Entry& e : entries_)
+@@ -89,12 +93,16 @@ public:
+         return nullptr;
+     }
+ 
+-    Graph& insert(Key key, Graph&& graph) {
+-        if (entries_.size() >= cap_ && !entries_.empty()) {
++    Graph& insert(Key key, Graph&& graph, uint64_t bytes = 0) {
++        const auto evict = [&] {
+             auto old = std::min_element(entries_.begin(), entries_.end(), [](const Entry& a, const Entry& b) { return a.used < b.used; });
++            bytes_ -= old->bytes;
+             entries_.erase(old);
+-        }
+-        entries_.push_back({std::move(key), std::move(graph), ++clock_});
++        };
++        if (entries_.size() >= cap_ && !entries_.empty()) evict();
++        while (budget_ && !entries_.empty() && bytes_ + bytes > budget_) evict();
++        bytes_ += bytes;
++        entries_.push_back({std::move(key), std::move(graph), ++clock_, bytes});
+         return entries_.back().graph;
+     }
+ 
+@@ -105,10 +113,12 @@ private:
+         Key key;
+         Graph graph;
+         uint64_t used = 0;
++        uint64_t bytes = 0;
+     };
+     std::vector<Entry> entries_;
+     size_t cap_;
+     uint64_t clock_ = 0;
++    uint64_t budget_ = 0, bytes_ = 0;
+ };
+ 
+ }  // namespace basalt::model
+diff --git a/src/models/inkling2/model.cpp b/src/models/inkling2/model.cpp
+index c07aa1a..4d90c84 100644
+--- a/src/models/inkling2/model.cpp
++++ b/src/models/inkling2/model.cpp
+@@ -56,11 +56,10 @@ constexpr uint64_t kCardSpare = 1024 * kMiB;
+ // a batch window's graph on the main card (its kernel nodes): a batch of slots keeps up to BatchShared::kGraphs of them,
+ // instantiated as compositions come, so the plan holds them beside the KV pool
+ constexpr uint64_t kBatchGraphBytes = 3 * kMiB;
+-// measured (BASALT_MEM_TRACE, 97 windows of a 6-slot mixed run): 2-10 MiB a graph, 4.8 MiB on average; reconcile_pool keeps the room
+-// for every graph the LRU can hold at 5 MiB, and for what is made after the load (the checkpoint copy 113 MiB, first-launch modules)
+-constexpr uint64_t kBatchGraphWorst = 5 * kMiB;
++// reconcile_pool keeps the room for the graphs (kBatchGraphBudgetBytes, a byte cap the graph cache enforces) and
++// for what is made after the load (the checkpoint copy 113 MiB measured, first-launch modules)
+ constexpr uint64_t kLateAllocs = 192 * kMiB;
+-uint64_t batch_graphs_bytes(int n_sess) { return n_sess > 1 ? kBatchGraphBytes * model::BatchShared::kGraphs : 0; }
++uint64_t batch_graphs_bytes(int n_sess) { return n_sess > 1 ? kBatchGraphBudgetBytes : 0; }
+ // with --vram-reserve-mib: what loads after the copies are placed (kernels at their first launch, the windows' graphs),
+ // kept free beside the reserve until that much has loaded
+ constexpr uint64_t kLateRoom = 256 * kMiB;
+@@ -1065,7 +1064,7 @@ void InklingModel::reconcile_pool() {
+     // 4.8 MiB mean at 737-830 nodes), the checkpoint copy buffer made after the load (113 MiB) and the kernels' modules at their
+     // first launch
+     const int n_sess = std::max(sessions(), 1);
+-    const uint64_t graphs = n_sess > 1 ? kBatchGraphWorst * model::BatchShared::kGraphs : 0;
++    const uint64_t graphs = n_sess > 1 ? kBatchGraphBudgetBytes : 0;
+     const uint64_t spare = spare_ ? spare_ : kCardSpare;
+     const uint64_t keep = spare + graphs + kLateAllocs;
+     const uint64_t was = kv_pool_[0].budget(), taken = kv_pool_[0].taken();
+diff --git a/src/models/inkling2/model.hpp b/src/models/inkling2/model.hpp
+index a1925f5..9d91b95 100644
+--- a/src/models/inkling2/model.hpp
++++ b/src/models/inkling2/model.hpp
+@@ -63,6 +63,9 @@ struct LayerWeights {
+     const uint16_t* ctrl_gf[kStreams] = {};     ///< BF16 [2 n_embd][gate_rank]: the gain rows, then the forget rows
+ };
+ 
++// The device bytes the batch windows' graphs may hold together (the cache evicts past it): the KV pool plan keeps exactly this
++// beside the pool. Measured at 2-10 MiB a graph, 4.8 MiB on average; 384 MiB is about 80 graphs.
++inline constexpr uint64_t kBatchGraphBudgetBytes = 384ull << 20;
+ class InklingModel final : public model::LoadedModel, private model::SplitHooks, private model::PeerHooks {
+ public:
+     InklingModel();
+diff --git a/src/models/inkling2/session.cpp b/src/models/inkling2/session.cpp
+index 2d9ffa0..bbbac25 100644
+--- a/src/models/inkling2/session.cpp
++++ b/src/models/inkling2/session.cpp
+@@ -451,6 +451,7 @@ public:
+             size_t pulls = 0;   // the most row buffers one crossing takes
+             for (const Segment& sg : segs_) pulls = std::max(pulls, sg.pull.size());
+             sh_ = std::make_shared<Shared>();
++        sh_->batch.graphs.set_byte_budget(kBatchGraphBudgetBytes);
+             if (!sh_->init(m_, stream_, (int) pulls, err)) return false;
+             m_.shared() = sh_;
+         }
+-- 
+2.56.0
+

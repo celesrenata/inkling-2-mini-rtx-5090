@@ -1,0 +1,6 @@
+nohup: ignoring input
+run mt6: 1 cells -> results/ratfire4/mt6/mt6
+  6x256Ki   mix=homog:coding     agents=6   ctx/agent=262144  total positions=1572864
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/1] 6x256Ki homog:coding ...
+    ok 6/6 err 0 cancelled 0  ttft p50/p95 64.15705295850057/74.00554105198535  agg 12.893431769884304 tok/s  jain 0.9555122060015819
