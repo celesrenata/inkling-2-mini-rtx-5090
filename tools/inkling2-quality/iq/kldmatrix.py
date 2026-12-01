@@ -13,13 +13,14 @@ from . import engine, kldfull, profiles
 from .tests import kld
 DEFAULT_DEPTHS = "32K,64K,128K,256K,500K"
 DEFAULT_SEEDS = (1, 2, 3)
-ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4", "kivi5")
+ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6x1", "nvfp4-f6r0", "k8v4", "kivi5")
 FORMATS = {
     "fp16": {"kv": "fp16", "env": {}},
     "fp16b": {"kv": "fp16", "env": {}, "streams": 1, "note": "second fp16 launch: determinism, first seed only"},
     "fp8": {"kv": "fp8", "env": {}},
     "nvfp4-legacy": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "legacy"}},
     "nvfp4-f6": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6"}},
+    "nvfp4-f6x1": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "1"}, "note": "Viper X1: two E2M1 query terms on mxf4nvf4 (experimental)"},
     "nvfp4-f6r0": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6+r0"}},
     "k8v4": {"kv": "k8v4", "env": {}},
     "kivi5": {"kv": "kivi5", "env": {}},
@@ -27,7 +28,7 @@ FORMATS = {
 DEFAULT_PAIRS = (("fp16", "fp16b"), ("fp16", "fp8"), ("fp16", "nvfp4-legacy"), ("fp16", "nvfp4-f6"),
                  ("fp16", "nvfp4-f6r0"), ("fp16", "k8v4"), ("fp16", "kivi5"), ("fp8", "nvfp4-legacy"), ("fp8", "nvfp4-f6"),
                  ("fp8", "nvfp4-f6r0"), ("fp8", "k8v4"), ("fp8", "kivi5"))
-CANDIDATES = ("fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6r0", "k8v4", "kivi5")
+CANDIDATES = ("fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6x1", "nvfp4-f6r0", "k8v4", "kivi5")
 TARGET_RATIO = 1.10  # KL(P16 || Pcand) <= 1.10 x KL(P16 || P8), same engine
 MARGIN = 5120  # --max-context = depth + MARGIN, the same for every format at a depth (as the quality harness does)
 # KV pool positions in the 10,248 MiB pool: measured (results/2026-11-28-k8v4/cap1m-*.txt); fp16 is an ESTIMATE
