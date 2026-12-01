@@ -1,0 +1,40 @@
+start 03:05:33
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | fp16 | fp16 | 3 | 238 | 6.9 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 65536 | nvfp4-f6 | nvfp4 | 3 | 238 | 6.9 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6n3 | nvfp4 | 3 | 238 | 6.9 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6n2 | nvfp4 | 3 | 238 | 6.9 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6x1 | nvfp4 | 3 | 238 | 6.9 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.3 h. Compare CPU time (estimate): 0.1 h for 4 pair-depths. Disk: peak 14 GiB with --cleanup, 34 GiB without.
+[65536 fp16] seed 1: ok in 25.2 s
+[65536 fp16] seed 2: ok in 25.2 s
+[65536 fp16] seed 3: ok in 25.2 s
+[65536 nvfp4-f6] seed 1: ok in 23.1 s
+[65536 nvfp4-f6] seed 2: ok in 23.0 s
+[65536 nvfp4-f6] seed 3: ok in 23.0 s
+[65536 fp16 vs nvfp4-f6] seed 1: exact 0.006078 (23.2 s)
+[65536 fp16 vs nvfp4-f6] seed 2: exact 0.007295 (23.2 s)
+[65536 fp16 vs nvfp4-f6] seed 3: exact 0.009895 (23.3 s)
+[65536 nvfp4-f6n3] seed 1: ok in 23.2 s
+[65536 nvfp4-f6n3] seed 2: ok in 23.1 s
+[65536 nvfp4-f6n3] seed 3: ok in 23.2 s
+[65536 fp16 vs nvfp4-f6n3] seed 1: exact 0.007402 (23.5 s)
+[65536 fp16 vs nvfp4-f6n3] seed 2: exact 0.007225 (23.2 s)
+[65536 fp16 vs nvfp4-f6n3] seed 3: exact 0.008687 (23.1 s)
+[65536 nvfp4-f6n2] seed 1: ok in 23.2 s
+[65536 nvfp4-f6n2] seed 2: ok in 23.1 s
+[65536 nvfp4-f6n2] seed 3: ok in 23.2 s
+[65536 fp16 vs nvfp4-f6n2] seed 1: exact 0.006416 (24.1 s)
+[65536 fp16 vs nvfp4-f6n2] seed 2: exact 0.007937 (24.0 s)
+[65536 fp16 vs nvfp4-f6n2] seed 3: exact 0.008425 (23.2 s)
+[65536 nvfp4-f6x1] seed 1: ok in 23.0 s
+[65536 nvfp4-f6x1] seed 2: ok in 22.9 s
+[65536 nvfp4-f6x1] seed 3: ok in 22.9 s
+[65536 fp16 vs nvfp4-f6x1] seed 1: exact 0.007514 (23.6 s)
+[65536 fp16 vs nvfp4-f6x1] seed 2: exact 0.007256 (23.6 s)
+[65536 fp16 vs nvfp4-f6x1] seed 3: exact 0.008190 (23.9 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0 03:16:39
+restored 03:16:51

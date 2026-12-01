@@ -128,3 +128,28 @@ D / KL(fp16 || f6) averaged over the three streams.
 Limits stated in advance: n = 3 streams of one depth, one noise realisation per control level, no bootstrap interval (too few
 streams), so a G-V1 pass would still need a longer run before adoption; the window cannot cover 32K or 128K.
 If the window ends before all streams exist, only the pairs that completed are reported and the verdict is "incomplete".
+
+## Gate v2 result (2026-12-01, 03:05-03:17 PST, 11 minutes of production downtime, restored)
+Raw: `results/ratfire5/v6-gate2/` (run.log, pairs, engine logs). Depth 64K, seeds 1-3, exact full-vocabulary KL, 3,072 rows a stream.
+
+| KL(fp16 ‖ run) | seed 1 | seed 2 | seed 3 | mean | relative to f6, per seed | mean relative |
+|---|---|---|---|---|---|---|
+| f6 (reference) | 0.006078 | 0.007295 | 0.009895 | 0.00776 | | |
+| X1, two terms | 0.007514 | 0.007256 | 0.008190 | 0.00765 | +23.6%, -0.5%, -17.2% | **+2.0%** |
+| noise 1e-3 | 0.007402 | 0.007225 | 0.008687 | 0.00777 | +21.8%, -1.0%, -12.2% | +2.9% |
+| noise 1e-2 | 0.006416 | 0.007937 | 0.008425 | 0.00759 | +5.6%, +8.8%, -14.9% | -0.2% |
+
+- **G-V1 (X1 mean relative D <= +5%): pass** (+2.0%).
+- **G-V2: X1 is inside the control range** (-14.9% to +21.8%) and below the larger control mean plus a standard deviation
+  (2.9% + 13.7%): indistinguishable from perturbation noise.
+- Registered verdict: G-V1 passes, so X1 meets the quality target at this depth and seed count.
+Caveat that decides how much this is worth (the gate registered it as a limit, the numbers now show its size): the per-stream
+relative D of a meaningless perturbation spreads over -15% to +22% (sd 13.7%), so the mean of three streams carries a standard
+error near 8%. A true +5% or +10% excess would not have been detected. The pass says X1 shows no excess larger than that
+noise at 64K; it does not show X1 is within 5% of f6. Streams 1 and 3 also differ by 60% in f6's own KL (0.0061 vs 0.0099), so
+the stream is the dominant effect and pairing removes only part of it. Resolving a 5% margin needs roughly 10-20 times the
+streams (about 30-60 stream-launches a depth; hours), which is a different decision from this window.
+Not run for X1 (all remain required before any adoption, per V6): 32K and 128K, speculative acceptance and committed tokens a
+window, coding and retrieval gates, batch-composition sensitivity, checkpoint restore, and a paired end-to-end throughput A/B.
+The kernel speed-up (-4% to -16%, 2-6% of a window) is smaller than the 5-12% run-to-run spread of end-to-end tok/s, so the
+end-to-end A/B would not resolve it either without a long campaign.
