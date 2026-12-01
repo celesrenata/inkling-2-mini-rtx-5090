@@ -110,3 +110,21 @@ Status: X1 stays unadopted, now because it has not passed any valid test, not be
 numerics-changing reader): pre-register a new gate on KL(fp16 || candidate) minus KL(fp16 || f6) with a bootstrap interval over
 at least 3 seeds x 3 depths, compared with a noise-control candidate (BASALT_ATTN_D_NOISE=1e-3) run on the same streams; X1 must be
 statistically indistinguishable from the control and not above +5% of f6. That is about 1.5 h of engine time per candidate.
+
+## Gate v2 for X1 (registered 2026-12-01 before any run of it; replaces G-X1a and G-X1b, which stay recorded as written)
+Window: 30 minutes of production downtime, hard stop. Depth 64K, seeds 1, 2, 3 (three independent 3,072-row streams), labels
+`fp16`, `nvfp4-f6` (reference), `nvfp4-f6x1` (X1, two terms), and two noise controls `nvfp4-f6n3` (score noise 1e-3) and
+`nvfp4-f6n2` (1e-2), all on `basalt-ratfire-viper`, pack A-f6, `BASALT_NVFP4_READER=d1`. Pairs: fp16 against each of the other four.
+Quantity per stream s and candidate c: D(c, s) = KL(fp16 || c) - KL(fp16 || f6) on stream s (paired by stream), and the relative form
+D / KL(fp16 || f6) averaged over the three streams.
+- **G-V1 (excess over f6):** mean relative D of X1 <= +5%.
+- **G-V2 (against noise, decides the reading of G-V1):** compare X1's mean relative D with the two controls'. X1 is
+  "indistinguishable from perturbation noise" if it lies within the range spanned by the controls' per-stream values (min to max over
+  both controls and all three streams); "worse than noise" if its mean exceeds the largest control mean by more than the
+  per-stream standard deviation of the control values.
+- **Verdict table:** G-V1 passes -> X1 meets the quality target at this depth and seed count. G-V1 fails and G-V2 says
+  indistinguishable -> "inconclusive: the test cannot separate X1 from noise at n = 3" (not a pass, not a failure of the reader).
+  G-V1 fails and G-V2 says worse than noise -> X1 is rejected.
+Limits stated in advance: n = 3 streams of one depth, one noise realisation per control level, no bootstrap interval (too few
+streams), so a G-V1 pass would still need a longer run before adoption; the window cannot cover 32K or 128K.
+If the window ends before all streams exist, only the pairs that completed are reported and the verdict is "incomplete".
