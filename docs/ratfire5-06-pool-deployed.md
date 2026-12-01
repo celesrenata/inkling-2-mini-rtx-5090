@@ -59,3 +59,12 @@ Backup first: `/root/omniroute-backup-20261201-035543/` on esnixi (combos, provi
   `local/esnixi` was re-saved twice (same content, new `updatedAt`).
 - Rollback: `PUT /api/combos/<id>` with the bodies in the backup's `api_combos.json` (context_length 163840 and the old description) and
   `POST .../sync-models` after a restart of the engine on a 163,840 profile.
+
+### Follow-up (2026-12-01 ~04:10): `local/esnixi` and `pool/tier1/code`
+Same backup, same method (`PUT /api/combos/<id>`, body otherwise unchanged, explicit `context_length` 262,144). Only these two of the ten
+Inkling-first combos have no fallback leg below 262,144 (legs: Inkling, Qwen 262,144); `diff` against the backup: `context_length`,
+`computed_context_length` and `updatedAt` changed, nothing else, and the other 92 combos are identical. The other eight (`pool/tier1/tester`,
+`reviewer`, `long`, `research`, `fast`, `tiny`, `any`, `frontier`) also list `ollama-local/qwen3.8:27b-iq3-code144k` (a 144k window) and mostly
+`llama-cpp/ds4-glm53`; they stay at 163,840 because a 262,144 advertisement would let a fallback leg receive prompts it cannot take.
+`GET /v1/models` now shows `context_length` 262,144 for both, but `max_input_tokens` still 163,840 for them (it is derived separately; the
+experimental combos show 262,144 for both). Whether OmniRoute's request path enforces `max_input_tokens` was not tested.
