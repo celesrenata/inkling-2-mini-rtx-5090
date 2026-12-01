@@ -1,0 +1,106 @@
+From 2ba00a26e8c95a091d5e97b596eb6b350fd2dcc7 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 01:42:33 -0800
+Subject: [PATCH] viper: BASALT_ATTN_D_X1 selects 2 (1), 3 (t3) or 1 (t1) E2M1
+ query terms
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 35 +++++++++++++--------
+ 1 file changed, 22 insertions(+), 13 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index d1f8f2a..897b319 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -99,8 +99,8 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+     constexpr int MT = BM / 16;      // M tiles of 16 query rows
+     constexpr float kLog2e = 1.4426950408889634f;
+     constexpr float kLn2 = 0.6931471805599453f;
+-    static_assert((VER == 1 || VER == 4) && (BM == 16 || BM == 32));
+-    constexpr int kQTerms = 2;   // VER 4: the query as this many E2M1 terms (Q = Q1 + Q2, residual re-quantised)
++    static_assert((VER == 1 || (VER >= 4 && VER <= 6)) && (BM == 16 || BM == 32));
++    constexpr int kQTerms = VER == 4 ? 2 : VER == 5 ? 3 : VER == 6 ? 1 : 1;   // VER 4..6: the query as this many E2M1 terms (Q = Q1 + Q2 + ..., residual re-quantised)
+ 
+     __shared__ __align__(16) __half kvs[kChunk][LD];   // decoded K, then V, of the chunk
+     __shared__ __align__(16) float sc[BM][64];         // scores (fp32), then the probabilities (fp16) in the same rows
+@@ -152,15 +152,15 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+     // Q: fp16 of q * (scale * log2e), staged in the ring, then held as mma A fragments
+     const float qscale = a.scale * kLog2e;
+     __half(*qstage)[LD] = reinterpret_cast<__half(*)[LD]>(ring);
+-    if constexpr (VER != 4)
++    if constexpr (VER < 4)
+     for (int idx = tid; idx < BM * HD; idx += 128) {
+         const int i = idx / HD, d = idx - i * HD, m = m0 + i;
+         const float v = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + d] * qscale : 0.0f;
+         qstage[i][d] = __float2half_rn(v);
+     }
+-    unsigned qa[MT][VER == 4 ? 1 : HD / 16][4];
++    unsigned qa[MT][VER >= 4 ? 1 : HD / 16][4];
+     unsigned qf[MT][kQTerms][2][4], qsf[MT][kQTerms][2];   // VER 4: E2M1 A fragments of the two k64 steps and their scale words
+-    if constexpr (VER == 4) {
++    if constexpr (VER >= 4) {
+         // thread a (row, 16-dim block): per term sf = e4m3(amax / 6), codes = e2m1(x / sf), then x -= dequantised term. Staged
+         // per term as codes [BM][64 B] and scale bytes [BM][8 B] over the start of the ring.
+         for (int idx = tid; idx < BM * 8; idx += 128) {
+@@ -194,14 +194,14 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         }
+     }
+     __syncthreads();   // the staged Q is complete
+-    if constexpr (VER != 4)
++    if constexpr (VER < 4)
+ #pragma unroll
+     for (int t = 0; t < MT; ++t)
+ #pragma unroll
+         for (int k = 0; k < HD; k += 16)
+             ldsm_x4(qa[t][k / 16][0], qa[t][k / 16][1], qa[t][k / 16][2], qa[t][k / 16][3],
+                     &qstage[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
+-    if constexpr (VER == 4) {
++    if constexpr (VER >= 4) {
+ #pragma unroll
+         for (int t = 0; t < MT; ++t) {
+             const int r0 = t * 16 + g, r1 = r0 + 8;
+@@ -374,7 +374,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         } else {
+             if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
+             cp_commit();
+-            if (VER != 4 && probe != 1 && probe < 4) decode_stage(it & 1, 0);
++            if (VER < 4 && probe != 1 && probe < 4) decode_stage(it & 1, 0);
+         }
+         __syncthreads();
+ 
+@@ -382,7 +382,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+ #pragma unroll
+         for (int j = 0; probe == 0 && j < 2; ++j) {
+             const int nc = warp + 4 * j;
+-            if constexpr (VER == 4) {   // K words and scale bytes straight from the raw ring row; the scores take a.scale * log2e in fp32
++            if constexpr (VER >= 4) {   // K words and scale bytes straight from the raw ring row; the scores take a.scale * log2e in fp32
+                 const unsigned* kw = reinterpret_cast<const unsigned*>(ring + (size_t) (it & 1) * kStageBytes + (nc * 8 + g) * kRowBytes);
+                 float s4[MT][4];
+ #pragma unroll
+@@ -602,10 +602,19 @@ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnA
+         cudaMemcpyToSymbol(g_d_ring5, &v, sizeof v);
+         return v != 0;
+     }();
+-    static const bool x1 = [] { const char* e = std::getenv("BASALT_ATTN_D_X1"); return e != nullptr && e[0] == '1'; }();   // EXPERIMENTAL: changes the numerics
+-    if (x1) {
+-        if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+-        else bk::launch_pdl(attn_nvfp4_d_kernel<16, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    static const int x1 = [] {   // EXPERIMENTAL, changes the numerics: "1" two E2M1 query terms, "t3" three, "t1" one
++        const char* e = std::getenv("BASALT_ATTN_D_X1");
++        if (e == nullptr) return 0;
++        if (std::strcmp(e, "1") == 0) return 4;
++        if (std::strcmp(e, "t3") == 0) return 5;
++        if (std::strcmp(e, "t1") == 0) return 6;
++        return 0;
++    }();
++    if (x1 != 0) {
++        const bool big = m_rows > 16;
++        if (x1 == 4) { if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); else bk::launch_pdl(attn_nvfp4_d_kernel<16, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
++        else if (x1 == 5) { if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 5>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); else bk::launch_pdl(attn_nvfp4_d_kernel<16, 5>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
++        else { if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 6>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); else bk::launch_pdl(attn_nvfp4_d_kernel<16, 6>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+         return;
+     }
+     static const bool steal = [] { const char* e = std::getenv("BASALT_ATTN_STEAL"); return e != nullptr && e[0] == '1'; }();
+-- 
+2.56.0
+

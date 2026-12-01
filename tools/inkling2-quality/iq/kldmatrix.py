@@ -13,13 +13,16 @@ from . import engine, kldfull, profiles
 from .tests import kld
 DEFAULT_DEPTHS = "32K,64K,128K,256K,500K"
 DEFAULT_SEEDS = (1, 2, 3)
-ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6x1", "nvfp4-f6r0", "k8v4", "kivi5")
+ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6b", "nvfp4-f6q1", "nvfp4-f6q3", "nvfp4-f6x1", "nvfp4-f6r0", "k8v4", "kivi5")
 FORMATS = {
     "fp16": {"kv": "fp16", "env": {}},
     "fp16b": {"kv": "fp16", "env": {}, "streams": 1, "note": "second fp16 launch: determinism, first seed only"},
     "fp8": {"kv": "fp8", "env": {}},
     "nvfp4-legacy": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "legacy"}},
     "nvfp4-f6": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6"}},
+    "nvfp4-f6b": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6"}, "note": "second f6 launch: launch-to-launch noise floor"},
+    "nvfp4-f6q1": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "t1"}, "note": "Viper X1, one E2M1 query term"},
+    "nvfp4-f6q3": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "t3"}, "note": "Viper X1, three E2M1 query terms"},
     "nvfp4-f6x1": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "1"}, "note": "Viper X1: two E2M1 query terms on mxf4nvf4 (experimental)"},
     "nvfp4-f6r0": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6+r0"}},
     "k8v4": {"kv": "k8v4", "env": {}},

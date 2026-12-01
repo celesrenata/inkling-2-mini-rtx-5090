@@ -1,0 +1,53 @@
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 32768 | fp16 | fp16 | 1 | 195 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 32768 | nvfp4-f6 | nvfp4 | 1 | 195 | 2.3 | fits: pool 747110 positions (measured) |
+| 32768 | nvfp4-f6x1 | nvfp4 | 1 | 195 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | fp16 | fp16 | 1 | 199 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6x1 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 131072 | fp16 | fp16 | 1 | 211 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 131072 | nvfp4-f6 | nvfp4 | 1 | 211 | 2.3 | fits: pool 747110 positions (measured) |
+| 131072 | nvfp4-f6x1 | nvfp4 | 1 | 211 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.5 h. Compare CPU time (estimate): 0.1 h for 9 pair-depths. Disk: peak 5 GiB with --cleanup, 21 GiB without.
+[32768 fp16] seed 1: ok in 20.5 s
+[32768 nvfp4-f6] seed 1: ok in 19.4 s
+[32768 fp16 vs nvfp4-f6] seed 1: exact 0.006977 (23.0 s)
+[32768 nvfp4-f6] cleanup: freed 2.3 GiB
+[32768 nvfp4-f6x1] seed 1: ok in 19.4 s
+[32768 fp16 vs nvfp4-f6x1] seed 1: exact 0.006482 (22.9 s)
+Traceback (most recent call last):
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/inkling2-quality", line 9, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/cli.py", line 270, in main
+    return {"run": cmd_run, "compare": cmd_compare, "compare-models": cmd_compare_models,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "speed-summary": cmd_speed_summary, "list": cmd_list, "power": cmd_power, "split-power": cmd_split_power, "pool": cmd_pool,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "calibrate": cmd_calibrate,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                                  "kld-matrix": cmd_kld_matrix}[a.cmd](a)
+                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/cli.py", line 259, in cmd_kld_matrix
+    return kldmatrix.main(a)
+           ~~~~~~~~~~~~~~^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldmatrix.py", line 344, in main
+    return {"run": run, "report": report}[a.action](a)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldmatrix.py", line 227, in run
+    compare_pair(a, out, depth, r, t, idxs[r], idxs[t])
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldmatrix.py", line 192, in compare_pair
+    c = kldfull.compare_rows_files(re_["rows_bin"], te["rows_bin"], re_["n_vocab"], re_["offset"], te["offset"],
+                                   re_["n_rows"], tuple(a.estimators), ids=ids, first=re_["first"])
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldfull.py", line 154, in compare_rows_files
+    for i, ((pa, ta, la), (pb, tb, lb)) in enumerate(zip(ra, rb)):
+                                           ~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldfull.py", line 36, in read_rows
+    size = os.path.getsize(path)
+  File "<frozen genericpath>", line 86, in getsize
+FileNotFoundError: [Errno 2] No such file or directory: '/home/celes/inkling-evidence/viper-kld/2026-12-01/32768/nvfp4-f6/rows.bin'
+rc=1
+restored

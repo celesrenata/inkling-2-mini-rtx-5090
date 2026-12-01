@@ -1,0 +1,92 @@
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 32768 | fp16 | fp16 | 1 | 195 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 32768 | nvfp4-f6 | nvfp4 | 1 | 195 | 2.3 | fits: pool 747110 positions (measured) |
+| 32768 | nvfp4-f6x1 | nvfp4 | 1 | 195 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | fp16 | fp16 | 1 | 199 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6x1 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 131072 | fp16 | fp16 | 1 | 211 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 131072 | nvfp4-f6 | nvfp4 | 1 | 211 | 2.3 | fits: pool 747110 positions (measured) |
+| 131072 | nvfp4-f6x1 | nvfp4 | 1 | 211 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.5 h. Compare CPU time (estimate): 0.1 h for 9 pair-depths. Disk: peak 5 GiB with --cleanup, 21 GiB without.
+[32768 fp16] seed 1: ok in 20.5 s
+[32768 nvfp4-f6] seed 1: ok in 19.4 s
+[32768 fp16 vs nvfp4-f6] seed 1: exact 0.006977 (23.0 s)
+[32768 nvfp4-f6x1] seed 1: ok in 19.4 s
+[32768 fp16 vs nvfp4-f6x1] seed 1: exact 0.006482 (22.8 s)
+[32768 nvfp4-f6 vs nvfp4-f6x1] seed 1: exact 0.003671 (22.8 s)
+[65536 fp16] seed 1: ok in 25.1 s
+[65536 nvfp4-f6] seed 1: ok in 22.9 s
+[65536 fp16 vs nvfp4-f6] seed 1: exact 0.006078 (22.9 s)
+[65536 nvfp4-f6x1] seed 1: ok in 22.8 s
+[65536 fp16 vs nvfp4-f6x1] seed 1: exact 0.007514 (23.0 s)
+[65536 nvfp4-f6 vs nvfp4-f6x1] seed 1: exact 0.004809 (22.9 s)
+[131072 fp16] seed 1: ok in 35.9 s
+[131072 nvfp4-f6] seed 1: ok in 31.4 s
+[131072 fp16 vs nvfp4-f6] seed 1: exact 0.005322 (22.9 s)
+[131072 nvfp4-f6x1] seed 1: ok in 31.2 s
+[131072 fp16 vs nvfp4-f6x1] seed 1: exact 0.005785 (22.9 s)
+[131072 nvfp4-f6 vs nvfp4-f6x1] seed 1: exact 0.004228 (22.8 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
+Traceback (most recent call last):
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/inkling2-quality", line 9, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/cli.py", line 270, in main
+    return {"run": cmd_run, "compare": cmd_compare, "compare-models": cmd_compare_models,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "speed-summary": cmd_speed_summary, "list": cmd_list, "power": cmd_power, "split-power": cmd_split_power, "pool": cmd_pool,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "calibrate": cmd_calibrate,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                                  "kld-matrix": cmd_kld_matrix}[a.cmd](a)
+                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/cli.py", line 259, in cmd_kld_matrix
+    return kldmatrix.main(a)
+           ~~~~~~~~~~~~~~^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldmatrix.py", line 344, in main
+    return {"run": run, "report": report}[a.action](a)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldmatrix.py", line 208, in run
+    pl = plan(depths, seeds, pairs, a.determinism_streams)
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldmatrix.py", line 97, in plan
+    n_pairs = sum(1 for d in depths for r, t in pairs if fits(FORMATS[r]["kv"], d)[0] and fits(FORMATS[t]["kv"], d)[0])
+  File "/home/celes/ratfire3/repo/tools/inkling2-quality/iq/kldmatrix.py", line 97, in <genexpr>
+    n_pairs = sum(1 for d in depths for r, t in pairs if fits(FORMATS[r]["kv"], d)[0] and fits(FORMATS[t]["kv"], d)[0])
+                                                                                               ~~~~~~~^^^
+KeyError: 'nvfp4-f6b'
+rc=1
+restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6b | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 131072 | nvfp4-f6 | nvfp4 | 1 | 211 | 2.3 | fits: pool 747110 positions (measured) |
+| 131072 | nvfp4-f6b | nvfp4 | 1 | 211 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.2 h. Compare CPU time (estimate): 0.0 h for 2 pair-depths. Disk: peak 2 GiB with --cleanup, 9 GiB without.
+[65536 nvfp4-f6b] seed 1: ok in 23.0 s
+[65536 nvfp4-f6 vs nvfp4-f6b] seed 1: exact 0.000000 (22.8 s)
+[131072 nvfp4-f6b] seed 1: ok in 31.5 s
+[131072 nvfp4-f6 vs nvfp4-f6b] seed 1: exact 0.000000 (22.7 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6q1 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6q3 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.2 h. Compare CPU time (estimate): 0.0 h for 2 pair-depths. Disk: peak 2 GiB with --cleanup, 7 GiB without.
+[65536 nvfp4-f6q1] seed 1: ok in 22.7 s
+[65536 nvfp4-f6 vs nvfp4-f6q1] seed 1: exact 0.006456 (22.8 s)
+[65536 nvfp4-f6q3] seed 1: ok in 22.9 s
+[65536 nvfp4-f6 vs nvfp4-f6q3] seed 1: exact 0.004090 (22.9 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
