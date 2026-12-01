@@ -1,0 +1,185 @@
+From 105e3a3ab160c654107b647a90d41d18c07cae65 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 00:54:15 -0800
+Subject: [PATCH] inkling2 d1 attention: BASALT_ATTN_D_X1=1 (EXPERIMENTAL,
+ changes the numerics) QK on mxf4nvf4 with the query as two E2M1 terms, keys
+ straight from the raw ring
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 113 +++++++++++++++++++-
+ 1 file changed, 110 insertions(+), 3 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 52aa067..d1f8f2a 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -44,6 +44,29 @@ __device__ __forceinline__ void cp16(void* dst, const void* src, bool valid) {
+ __device__ __forceinline__ void cp_commit() { asm volatile("cp.async.commit_group;" ::: "memory"); }
+ __device__ __forceinline__ void cp_wait0() { asm volatile("cp.async.wait_group 0;" ::: "memory"); }
+ 
++// VER 4: NVFP4 m16n8k64 (kind::mxf4nvf4, ue4m3 scale per 16 k), operand layout as patch 0009. A: a[0] row g, k 8c .. 8c + 7 (low
++// nibble first), a[1] row g + 8, a[2] and a[3] the same at k + 32; B: b[0] k 8c .. 8c + 7 of key g, b[1] at k + 32. Scales: sfa = the 4 block
++// scales of row g in the lanes c == 0 and of row g + 8 in c == 1, sfb = those of key g in c == 0 (byte j = k 16j .. 16j + 15).
++__device__ __forceinline__ void mma_fp4_16864(float (&acc)[4], const unsigned (&qa)[4], unsigned b0, unsigned b1, unsigned sfa, unsigned sfb) {
++    asm volatile(
++        "mma.sync.aligned.kind::mxf4nvf4.block_scale.scale_vec::4X.m16n8k64.row.col.f32.e2m1.e2m1.f32.ue4m3 "
++        "{%0, %1, %2, %3}, {%4, %5, %6, %7}, {%8, %9}, {%0, %1, %2, %3}, {%10}, {%11, %12}, {%13}, {%11, %12};\n"
++        : "+f"(acc[0]), "+f"(acc[1]), "+f"(acc[2]), "+f"(acc[3])
++        : "r"(qa[0]), "r"(qa[1]), "r"(qa[2]), "r"(qa[3]), "r"(b0), "r"(b1), "r"(sfa), "h"((unsigned short) 0),
++          "h"((unsigned short) 0), "r"(sfb));
++}
++// Two floats to an E2M1 pair (round to nearest, saturating): `even` in the low nibble.
++__device__ __forceinline__ unsigned cvt_e2m1x2_f32(float even, float odd) {
++    unsigned short r;
++    asm("{\n .reg .b8 t;\n cvt.rn.satfinite.e2m1x2.f32 t, %1, %2;\n cvt.u16.u8 %0, t;\n}" : "=h"(r) : "f"(odd), "f"(even));
++    return r & 0xffu;
++}
++// The value of an E2M1 nibble (bit 3 sign, 0..7 magnitude 0, .5, 1, 1.5, 2, 3, 4, 6).
++__device__ __forceinline__ float e2m1_nib(unsigned n) {
++    const unsigned m = n & 7u;
++    const float mag = m < 4u ? 0.5f * (float) m : (1.0f + 0.5f * (float) (m & 1u)) * (float) (1u << ((m >> 1) - 1u));
++    return (n & 8u) ? -mag : mag;
++}
+ // Score tile: a row is 64 floats. A row's logical key 4i + m + 32h (i < 8, m < 4, h < 2) lives in the 16 floats of member m
+ // of the row's quad at j = 16m + i + 8h, so a member reads its scores as 4 contiguous 16 B units 4m .. 4m + 3. A unit u is
+ // stored at unit u ^ (row & 7) ^ ((u >> 3) << 1) (bank_model.py: mma C-fragment stores at most 2-way, member reads
+@@ -76,7 +99,8 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+     constexpr int MT = BM / 16;      // M tiles of 16 query rows
+     constexpr float kLog2e = 1.4426950408889634f;
+     constexpr float kLn2 = 0.6931471805599453f;
+-    static_assert(VER == 1 && (BM == 16 || BM == 32));
++    static_assert((VER == 1 || VER == 4) && (BM == 16 || BM == 32));
++    constexpr int kQTerms = 2;   // VER 4: the query as this many E2M1 terms (Q = Q1 + Q2, residual re-quantised)
+ 
+     __shared__ __align__(16) __half kvs[kChunk][LD];   // decoded K, then V, of the chunk
+     __shared__ __align__(16) float sc[BM][64];         // scores (fp32), then the probabilities (fp16) in the same rows
+@@ -128,19 +152,74 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+     // Q: fp16 of q * (scale * log2e), staged in the ring, then held as mma A fragments
+     const float qscale = a.scale * kLog2e;
+     __half(*qstage)[LD] = reinterpret_cast<__half(*)[LD]>(ring);
++    if constexpr (VER != 4)
+     for (int idx = tid; idx < BM * HD; idx += 128) {
+         const int i = idx / HD, d = idx - i * HD, m = m0 + i;
+         const float v = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + d] * qscale : 0.0f;
+         qstage[i][d] = __float2half_rn(v);
+     }
+-    unsigned qa[MT][HD / 16][4];
++    unsigned qa[MT][VER == 4 ? 1 : HD / 16][4];
++    unsigned qf[MT][kQTerms][2][4], qsf[MT][kQTerms][2];   // VER 4: E2M1 A fragments of the two k64 steps and their scale words
++    if constexpr (VER == 4) {
++        // thread a (row, 16-dim block): per term sf = e4m3(amax / 6), codes = e2m1(x / sf), then x -= dequantised term. Staged
++        // per term as codes [BM][64 B] and scale bytes [BM][8 B] over the start of the ring.
++        for (int idx = tid; idx < BM * 8; idx += 128) {
++            const int i = idx >> 3, blk = idx & 7, m = m0 + i;
++            float x[16];
++#pragma unroll
++            for (int e = 0; e < 16; ++e)
++                x[e] = m < M ? a.q[((size_t) (row0 + m / kGroup) * kHeads + (size_t) kvh * kGroup + (m % kGroup)) * HD + blk * 16 + e] : 0.0f;
++#pragma unroll
++            for (int term = 0; term < kQTerms; ++term) {
++                unsigned char* const tcode = ring + term * (BM * 72);
++                float amax = 0.0f;
++#pragma unroll
++                for (int e = 0; e < 16; ++e) amax = fmaxf(amax, fabsf(x[e]));
++                const __nv_fp8_storage_t sfq = __nv_cvt_float_to_fp8(amax / 6.0f, __NV_SATFINITE, __NV_E4M3);
++                const float sf = float(__half(__nv_cvt_fp8_to_halfraw(sfq, __NV_E4M3)));
++                const float inv = sf != 0.0f ? 1.0f / sf : 0.0f;
++                uint32_t w[2] = {0u, 0u};
++#pragma unroll
++                for (int q4 = 0; q4 < 2; ++q4)
++#pragma unroll
++                    for (int b = 0; b < 4; ++b) {
++                        const unsigned byte = cvt_e2m1x2_f32(x[8 * q4 + 2 * b] * inv, x[8 * q4 + 2 * b + 1] * inv);
++                        w[q4] |= byte << (8 * b);
++                        x[8 * q4 + 2 * b] -= sf * e2m1_nib(byte & 15u);
++                        x[8 * q4 + 2 * b + 1] -= sf * e2m1_nib(byte >> 4);
++                    }
++                *reinterpret_cast<uint2*>(tcode + i * 64 + blk * 8) = make_uint2(w[0], w[1]);
++                tcode[BM * 64 + i * 8 + blk] = sfq;
++            }
++        }
++    }
+     __syncthreads();   // the staged Q is complete
++    if constexpr (VER != 4)
+ #pragma unroll
+     for (int t = 0; t < MT; ++t)
+ #pragma unroll
+         for (int k = 0; k < HD; k += 16)
+             ldsm_x4(qa[t][k / 16][0], qa[t][k / 16][1], qa[t][k / 16][2], qa[t][k / 16][3],
+                     &qstage[t * 16 + (lane & 15)][k + (lane >> 4) * 8]);
++    if constexpr (VER == 4) {
++#pragma unroll
++        for (int t = 0; t < MT; ++t) {
++            const int r0 = t * 16 + g, r1 = r0 + 8;
++#pragma unroll
++            for (int term = 0; term < kQTerms; ++term) {
++                const unsigned char* const tcode = ring + term * (BM * 72);
++#pragma unroll
++                for (int ks = 0; ks < 2; ++ks) {
++                    qf[t][term][ks][0] = *reinterpret_cast<const unsigned*>(tcode + r0 * 64 + 32 * ks + 4 * c);
++                    qf[t][term][ks][2] = *reinterpret_cast<const unsigned*>(tcode + r0 * 64 + 32 * ks + 16 + 4 * c);
++                    qf[t][term][ks][1] = *reinterpret_cast<const unsigned*>(tcode + r1 * 64 + 32 * ks + 4 * c);
++                    qf[t][term][ks][3] = *reinterpret_cast<const unsigned*>(tcode + r1 * 64 + 32 * ks + 16 + 4 * c);
++                    const int rs = (c & 1) ? r1 : r0;   // lanes c == 0 and 1 carry the scales of rows g and g + 8
++                    qsf[t][term][ks] = *reinterpret_cast<const unsigned*>(tcode + BM * 64 + rs * 8 + 4 * ks);
++                }
++            }
++        }
++    }
+     __syncthreads();   // every thread has its Q fragments, so the ring may be overwritten
+ 
+     const uint8_t* kbase = static_cast<const uint8_t*>(k_ptr) + (size_t) kvh * kRowBytes;
+@@ -295,7 +374,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         } else {
+             if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
+             cp_commit();
+-            if (probe != 1 && probe < 4) decode_stage(it & 1, 0);
++            if (VER != 4 && probe != 1 && probe < 4) decode_stage(it & 1, 0);
+         }
+         __syncthreads();
+ 
+@@ -303,6 +382,28 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+ #pragma unroll
+         for (int j = 0; probe == 0 && j < 2; ++j) {
+             const int nc = warp + 4 * j;
++            if constexpr (VER == 4) {   // K words and scale bytes straight from the raw ring row; the scores take a.scale * log2e in fp32
++                const unsigned* kw = reinterpret_cast<const unsigned*>(ring + (size_t) (it & 1) * kStageBytes + (nc * 8 + g) * kRowBytes);
++                float s4[MT][4];
++#pragma unroll
++                for (int t = 0; t < MT; ++t) s4[t][0] = s4[t][1] = s4[t][2] = s4[t][3] = 0.0f;
++#pragma unroll
++                for (int ks = 0; ks < 2; ++ks) {
++                    const unsigned b0 = kw[8 * ks + c], b1 = kw[8 * ks + 4 + c], sfb = kw[16 + ks];
++#pragma unroll
++                    for (int t = 0; t < MT; ++t)
++#pragma unroll
++                        for (int term = 0; term < kQTerms; ++term) mma_fp4_16864(s4[t], qf[t][term][ks], b0, b1, qsf[t][term][ks], sfb);
++                }
++#pragma unroll
++                for (int t = 0; t < MT; ++t) {
++                    scf[score_off(t * 16 + g, nc * 8 + 2 * c)] = __fmul_rn(s4[t][0], qscale);
++                    scf[score_off(t * 16 + g, nc * 8 + 2 * c + 1)] = __fmul_rn(s4[t][1], qscale);
++                    scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c)] = __fmul_rn(s4[t][2], qscale);
++                    scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c + 1)] = __fmul_rn(s4[t][3], qscale);
++                }
++                continue;
++            }
+             unsigned b0[HD / 16], b1[HD / 16];
+ #pragma unroll
+             for (int k = 0; k < HD / 16; ++k) ldsm_x2(b0[k], b1[k], &kvs[nc * 8 + (lane & 7)][k * 16 + ((lane >> 3) & 1) * 8]);
+@@ -501,6 +602,12 @@ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnA
+         cudaMemcpyToSymbol(g_d_ring5, &v, sizeof v);
+         return v != 0;
+     }();
++    static const bool x1 = [] { const char* e = std::getenv("BASALT_ATTN_D_X1"); return e != nullptr && e[0] == '1'; }();   // EXPERIMENTAL: changes the numerics
++    if (x1) {
++        if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        else bk::launch_pdl(attn_nvfp4_d_kernel<16, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++        return;
++    }
+     static const bool steal = [] { const char* e = std::getenv("BASALT_ATTN_STEAL"); return e != nullptr && e[0] == '1'; }();
+     const int n_items = (int) (grid.x * grid.y * grid.z);
+     if (steal) {
+-- 
+2.56.0
+
