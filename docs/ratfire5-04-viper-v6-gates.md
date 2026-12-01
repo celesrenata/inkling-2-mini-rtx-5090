@@ -29,11 +29,11 @@ One stream and one seed: no confidence interval, and the pre-registered gates we
 
 | depth | KL(fp16 ‖ f6) | KL(fp16 ‖ f6+X1) | KL(f6 ‖ f6+X1) | G-X1a limit (0.05 x KL(fp16‖f6)) | G-X1b limit (1.05 x) |
 |---|---|---|---|---|---|
-| 32K | 0.006977 | 0.006482 | not run | 0.00035 | 0.00733 |
+| 32K | 0.006977 | 0.006482 | **0.003671** | 0.00035 | 0.00733 |
 | 64K | 0.006078 | 0.007514 | **0.004809** | 0.00030 | 0.00638 |
 | 128K | 0.005322 | 0.005785 | **0.004228** | 0.00027 | 0.00559 |
 
-- G-X1a fails by a factor of 14-16 (the direct KL between f6 and f6+X1 is 70-80% of the cache's own KL, not 0.5%).
+- G-X1a fails by a factor of 10-16 at every depth (the direct KL between f6 and f6+X1 is 53-79% of the cache's own KL, not 0.5%).
 - G-X1b fails at 64K (0.00751 > 0.00638) and 128K (0.00579 > 0.00559); the 32K total is below f6, which is within what one stream can show by chance.
 - f6 against a second f6 launch is exactly 0.000000 at 64K and 128K, so launch noise is zero and the differences are real.
 - Query terms barely matter at the model level (64K, KL(f6 ‖ X)): one term 0.006456, two terms 0.004809, three terms 0.004090. The
