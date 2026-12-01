@@ -1,0 +1,201 @@
+### x1=0 run 1
+kv bench: depth 32768  nvfp4  1 rows:     42.5 us the read alone,       987 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     41.8 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     44.4 us the read alone,       944 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     43.6 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     61.5 us the read alone,       682 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     56.5 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     74.4 us the read alone,      1127 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     73.2 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     76.4 us the read alone,      1098 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     84.5 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     94.7 us the read alone,       886 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     94.1 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    162.2 us the read alone,      1034 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    136.9 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    166.4 us the read alone,      1008 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    140.6 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    197.7 us the read alone,       849 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    187.6 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    291.7 us the read alone,      1150 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    280.5 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    312.4 us the read alone,      1074 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    265.8 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    357.1 us the read alone,       940 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    335.7 us the read alone, SoA layout
+### x1=1 run 1
+kv bench: depth 32768  nvfp4  1 rows:     37.5 us the read alone,      1119 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     36.7 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     39.6 us the read alone,      1060 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     38.6 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     47.9 us the read alone,       875 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     46.7 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     69.5 us the read alone,      1206 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     61.2 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     66.1 us the read alone,      1270 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     63.9 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     79.5 us the read alone,      1055 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     88.5 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    141.6 us the read alone,      1184 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    124.5 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    145.4 us the read alone,      1154 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    126.4 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    172.6 us the read alone,       972 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    148.9 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    294.8 us the read alone,      1138 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    243.5 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    273.6 us the read alone,      1227 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    256.8 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    315.0 us the read alone,      1065 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    272.9 us the read alone, SoA layout
+### x1=0 run 2
+kv bench: depth 32768  nvfp4  1 rows:     42.4 us the read alone,       989 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     41.6 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     44.3 us the read alone,       948 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     43.5 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     66.8 us the read alone,       628 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     56.1 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     74.1 us the read alone,      1132 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     72.9 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     76.1 us the read alone,      1102 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     74.3 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     94.3 us the read alone,       889 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     93.7 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    146.8 us the read alone,      1143 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    158.3 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    150.3 us the read alone,      1116 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    139.8 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    211.9 us the read alone,       792 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    179.8 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    290.9 us the read alone,      1154 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    279.0 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    311.0 us the read alone,      1079 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    265.2 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    337.7 us the read alone,       994 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    358.3 us the read alone, SoA layout
+### x1=1 run 2
+kv bench: depth 32768  nvfp4  1 rows:     37.5 us the read alone,      1118 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     36.7 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     39.5 us the read alone,      1063 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     38.5 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     47.9 us the read alone,       876 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     46.6 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     63.9 us the read alone,      1312 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     61.3 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     73.2 us the read alone,      1145 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     64.0 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     79.6 us the read alone,      1054 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     78.0 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    159.0 us the read alone,      1055 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    124.4 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    139.7 us the read alone,      1201 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    143.7 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    155.2 us the read alone,      1081 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    143.6 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    263.5 us the read alone,      1274 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    260.4 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    290.7 us the read alone,      1154 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    238.9 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    327.0 us the read alone,      1026 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    267.1 us the read alone, SoA layout
+### x1=0 run 3
+kv bench: depth 32768  nvfp4  1 rows:     46.6 us the read alone,       900 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     41.6 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     50.2 us the read alone,       835 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     43.4 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     56.6 us the read alone,       741 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     56.3 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     74.1 us the read alone,      1133 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     73.2 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     75.9 us the read alone,      1105 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     74.3 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     94.4 us the read alone,       889 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     93.6 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    152.0 us the read alone,      1104 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    136.5 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    149.8 us the read alone,      1120 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    174.5 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    180.5 us the read alone,       929 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    191.0 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    308.4 us the read alone,      1088 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    262.3 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    295.2 us the read alone,      1137 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    270.2 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    349.1 us the read alone,       961 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    334.7 us the read alone, SoA layout
+### x1=1 run 3
+kv bench: depth 32768  nvfp4  1 rows:     37.5 us the read alone,      1118 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     36.6 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     39.2 us the read alone,      1071 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     38.5 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     48.0 us the read alone,       873 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     46.7 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     72.7 us the read alone,      1154 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     61.2 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     66.0 us the read alone,      1271 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     64.1 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     79.5 us the read alone,      1055 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     77.9 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    136.2 us the read alone,      1232 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    124.4 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    150.2 us the read alone,      1117 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    131.2 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    155.2 us the read alone,      1081 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    143.3 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    263.5 us the read alone,      1273 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    238.1 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    268.3 us the read alone,      1251 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    261.0 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    311.7 us the read alone,      1076 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    266.8 us the read alone, SoA layout
+### x1=0 run 4
+kv bench: depth 32768  nvfp4  1 rows:     42.4 us the read alone,       990 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     41.7 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     54.0 us the read alone,       776 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     47.3 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     56.6 us the read alone,       740 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     61.4 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     74.1 us the read alone,      1133 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     72.9 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     86.2 us the read alone,       973 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     74.4 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     94.9 us the read alone,       884 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     93.9 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    159.5 us the read alone,      1052 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    136.6 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    160.5 us the read alone,      1045 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    145.2 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    180.3 us the read alone,       930 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    199.0 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    296.4 us the read alone,      1132 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    266.8 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    294.3 us the read alone,      1140 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    275.6 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    352.5 us the read alone,       952 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    329.5 us the read alone, SoA layout
+### x1=1 run 4
+kv bench: depth 32768  nvfp4  1 rows:     37.4 us the read alone,      1120 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  1 rows:     36.6 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  3 rows:     39.5 us the read alone,      1062 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  3 rows:     38.5 us the read alone, SoA layout
+kv bench: depth 32768  nvfp4  8 rows:     55.6 us the read alone,       755 GB/s of one row's K and V
+kv bench: depth 32768  nvfp4  8 rows:     50.9 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  1 rows:     63.8 us the read alone,      1315 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  1 rows:     61.3 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  3 rows:     66.3 us the read alone,      1266 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  3 rows:     64.1 us the read alone, SoA layout
+kv bench: depth 65536  nvfp4  8 rows:     90.4 us the read alone,       928 GB/s of one row's K and V
+kv bench: depth 65536  nvfp4  8 rows:     82.5 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  1 rows:    136.2 us the read alone,      1232 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  1 rows:    124.4 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  3 rows:    139.8 us the read alone,      1200 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  3 rows:    126.4 us the read alone, SoA layout
+kv bench: depth 131072 nvfp4  8 rows:    172.5 us the read alone,       972 GB/s of one row's K and V
+kv bench: depth 131072 nvfp4  8 rows:    148.5 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  1 rows:    284.9 us the read alone,      1178 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  1 rows:    238.0 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  3 rows:    268.7 us the read alone,      1249 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  3 rows:    238.8 us the read alone, SoA layout
+kv bench: depth 262144 nvfp4  8 rows:    290.0 us the read alone,      1157 GB/s of one row's K and V
+kv bench: depth 262144 nvfp4  8 rows:    282.4 us the read alone, SoA layout
+active

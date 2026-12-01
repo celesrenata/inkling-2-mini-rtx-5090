@@ -40,3 +40,39 @@ gates (V6) on a built reader.
 
 Next: port X1 (patch 0009) onto the current d1 as `VER 4` with the number of query terms as a parameter (2), parity against the
 CPU reference (not bitwise: this changes numerics), then bench against d1 and the SoA d1.
+
+## The kernel (patch 0066, `BASALT_ATTN_D_X1=1`, EXPERIMENTAL, off by default)
+`attn_nvfp4_d_kernel<BM, 4>`: d1's schedule (2-stage ring, same softmax, same V decode and PV) with the K decode and the fp16
+key tile gone. The prologue quantises the query to two E2M1 terms per 16-dim block (term 1 = E4M3 scale amax/6, codes by
+`cvt.rn.satfinite.e2m1x2`; term 2 = the same on the residual), stages codes and scale bytes in the ring, and builds the
+`mma.sync.kind::mxf4nvf4.block_scale.scale_vec::4X.m16n8k64` A fragments (operand layout from patch 0009, which X1 validated).
+QK reads the K words and their eight scale bytes straight from the raw ring rows, two MMAs a key tile and k64 step into
+one fp32 accumulator, then multiplies by `scale * log2e` in fp32. Documented instruction only (no E0M3). Compatible with the SoA
+read (`nvfp4_soa`) because only the ring's fill changes.
+
+Parity (`inkling2_kv_nvfp4_parity`, `BASALT_ATTN_D_X1=1`, 32k/64k/128k, T = 1..8, full and window): all `invariant=1`
+(each row alone equals its row in the window), `launch_bound=1`, `batch=1`, finite. Against the CPU reference max_abs about
+7e-5 and max_rel about 0.005-0.0067 (d1: 9e-6 and 7e-4; one-term X1: max_rel 0.05). Hashes differ from d1 by design.
+
+Bench (`inkling2_kv_nvfp4_parity --kivi --bench`, production stopped and restored, four alternating runs, median us of the
+"read alone" lines; `results/ratfire5/v4-x1-bench.txt`; the SoA columns repack the cache and use `nvfp4_soa`):
+
+| keys / rows | d1 80 B | d1 SoA | x1 80 B | x1 SoA | x1 vs d1 | x1+SoA vs d1 |
+|---|---|---|---|---|---|---|
+| 262,144 / 1 | 296 | 279 | 285 | 244 | -4% | -18% |
+| 262,144 / 3 | 311 | 270 | 274 | 257 | -12% | -17% |
+| 262,144 / 8 | 352 | 336 | 315 | 273 | -11% | -23% |
+| 131,072 / 1 | 160 | 137 | 142 | 124 | -11% | -22% |
+| 131,072 / 3 | 160 | 145 | 145 | 131 | -9% | -18% |
+| 131,072 / 8 | 198 | 191 | 172 | 148 | -13% | -25% |
+| 65,536 / 1 | 74 | 73 | 70 | 61 | -6% | -17% |
+| 65,536 / 3 | 76 | 74 | 66 | 64 | -13% | -16% |
+| 65,536 / 8 | 95 | 94 | 80 | 82 | -16% | -13% |
+| 32,768 / 1, 3, 8 | 42, 50, 62 | 42, 44, 56 | 38, 40, 48 | 37, 38, 47 | -12..-22% | -14..-24% |
+
+Reading: the two effects stack. X1 alone takes 4-16% off, mostly at 3-8 rows (it removes the exposed key decode and its
+barrier, and the QK is four OMMA a tile); the SoA load floor adds the rest at 131k and 262k. Combined: -13% to -25%, -17% to -23%
+at the 3-8-row windows that matter. At 13-25% of window time this is about 2-6% of the window before run-to-run noise.
+The NVFP4 arithmetic stays the reference: nothing here is adopted. Open before any adoption (V6): full-vocabulary target KLD,
+speculative acceptance, coding and retrieval gates, batch composition, checkpoint/park/rollback (SoA only), and 128k-256k
+numerics (the offline study covers one 32K prompt).

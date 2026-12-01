@@ -19,6 +19,8 @@ stdenv.mkDerivation {
     cmakeFlagsArray+=("-DCMAKE_CXX_FLAGS=-include $PWD/include/basalt/core/alloc_trace.hpp" "-DCMAKE_CUDA_FLAGS=--pre-include=$PWD/include/basalt/core/alloc_trace.hpp")
   '';
   enableParallelBuilding = true;
+  # build hosts have 16 cores / 22 threads; use 12 compile jobs per derivation (the nix `cores` setting would otherwise decide)
+  ninjaFlags = [ "-j12" ];
   # Only the `cpu` label: those tests need no GPU or driver (CMakeLists.txt:26-30). `gpu` tests are never run here.
   # Two `cpu` tests are excluded because the nix sandbox cannot run them, not because they fail on the code:
   #  - platform_cpu_test counts cores from /sys/devices/system/cpu/*/topology, which the sandbox does not have
