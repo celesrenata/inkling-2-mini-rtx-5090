@@ -1,0 +1,20 @@
+run rf3win: 4 cells -> results/ratfire3/rest/c4/greedy/rf3win
+  1x16Ki    mix=homog:coding     agents=1   ctx/agent=16384   total positions=16384
+  1x16Ki    mix=homog:struct     agents=1   ctx/agent=16384   total positions=16384
+  6x16Ki    mix=homog:coding     agents=6   ctx/agent=16384   total positions=98304
+  6x16Ki    mix=homog:struct     agents=6   ctx/agent=16384   total positions=98304
+calibrated chars/token = 2.997 {'points': [(2000, 691), (8000, 2693)]}
+[1/4] 1x16Ki homog:coding ...
+    ok 3/3 err 0 cancelled 0  ttft p50/p95 0.21037354203872383/0.5656678163621109  agg 315.6851282955678 tok/s  jain 1.0
+[2/4] 1x16Ki homog:struct ...
+    ok 3/3 err 0 cancelled 0  ttft p50/p95 0.09419429197441787/0.09607157949358225  agg 237.4313223751742 tok/s  jain 1.0
+[3/4] 6x16Ki homog:coding ...
+    ok 18/18 err 0 cancelled 0  ttft p50/p95 0.20213027100544423/3.3399672686937265  agg 668.552710390388 tok/s  jain 0.9973914790220668
+[4/4] 6x16Ki homog:struct ...
+    ok 18/18 err 0 cancelled 0  ttft p50/p95 0.18150972950388677/0.362169546468067  agg 769.6817797426386 tok/s  jain 0.9976955377330585
+greedy rc=0
+run rf3samp: 1 cells -> results/ratfire3/rest/c4/sampled/rf3samp
+  6x16Ki    mix=homog:coding     agents=6   ctx/agent=16384   total positions=98304
+[1/1] 6x16Ki homog:coding ...
+    ok 6/6 err 0 cancelled 0  ttft p50/p95 4.52768854147871/4.530026396008907  agg 393.8141312012351 tok/s  jain 0.9975312622131455
+sampled rc=0

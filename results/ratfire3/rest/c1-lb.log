@@ -1,0 +1,25 @@
+11-30 10:14:08 basalt inkling2: card plan: 28.13 GiB free; experts 12.84 GiB, the slots' own 0.49 GiB (125.7 MiB each), shared and spare 3.46 GiB, the least pool 0.16 GiB
+11-30 10:14:08 basalt inkling2: KV pool: 11605 MiB, 983040 positions across the 4 slots (245760 a slot when all are full; one slot can reach 262144)
+warm {'prompt_tokens': 23186, 'completion_tokens': 96, 'total_tokens': 23282, 'prompt_tokens_details': {'cached_tokens': 21329}} length
+IDENTICAL {'prompt_tokens': 23186, 'completion_tokens': 96, 'total_tokens': 23282, 'prompt_tokens_details': {'cached_tokens': 0}} {'prompt_tokens': 23186, 'completion_tokens': 96, 'total_tokens': 23282, 'prompt_tokens_details': {'cached_tokens': 21329}}
+parity compare rc=0
+11-30 12:58:42 basalt serve: KV pool: slot 5's idle conversation of 183563 tokens left VRAM to RAM (2311 MiB) in 1093 ms; KV pool 2546 of 11354 MiB free, this slot backs 183500 positions (2172 MiB)
+11-30 12:58:58 basalt serve: KV pool: slot 2's idle conversation of 183487 tokens left VRAM to RAM (2310 MiB) in 1106 ms; KV pool 2586 of 11354 MiB free, this slot backs 183500 positions (2172 MiB)
+11-30 12:59:13 basalt serve: KV pool: a request of 183488 tokens waits for slot 2 (inkling2: the KV pool has no room for 186732 positions in this slot (446 MiB free, 2172 MiB needed))
+11-30 12:59:13 basalt serve: KV pool: slot 0's idle conversation of 183485 tokens left VRAM to RAM (3332 MiB) in 229 ms; KV pool 2554 of 11354 MiB free, this slot backs 0 positions (32 MiB)
+11-30 12:59:29 basalt serve: KV pool: slot 4's idle conversation of 183408 tokens left VRAM to RAM (3331 MiB) in 418 ms; KV pool 2546 of 11354 MiB free, this slot backs 0 positions (32 MiB)
+11-30 12:59:44 basalt serve: KV pool: slot 3's idle conversation of 183576 tokens left VRAM to RAM (2311 MiB) in 241 ms; KV pool 2546 of 11354 MiB free, this slot backs 186777 positions (2204 MiB)
+11-30 12:59:58 basalt serve: KV pool: a request of 183577 tokens waits for slot 3 (inkling2: the KV pool has no room for 186732 positions in this slot (414 MiB free, 2172 MiB needed))
+11-30 12:59:59 basalt serve: KV pool: slot 2's idle conversation of 183488 tokens left VRAM to RAM (3332 MiB) in 234 ms; KV pool 2514 of 11354 MiB free, this slot backs 186777 positions (2204 MiB)
+11-30 13:00:14 basalt serve: KV pool: slot 0's idle conversation of 183510 tokens left VRAM to RAM (3332 MiB) in 230 ms; KV pool 2546 of 11354 MiB free, this slot backs 0 positions (32 MiB)
+11-30 13:00:38 basalt inkling2: KV pool: 11605 MiB, 983040 positions across the 4 slots (245760 a slot when all are full; one slot can reach 245760)
+11-30 13:07:30 basalt inkling2: KV pool: 11354 MiB, 958416 positions across the 6 slots (159736 a slot when all are full; one slot can reach 262144)
+11-30 16:25:42 basalt inkling2: KV pool: 11354 MiB, 958416 positions across the 6 slots (159736 a slot when all are full; one slot can reach 262144)
+11-30 16:50:16 basalt inkling2: KV pool: 10676 MiB, 896976 positions across the 6 slots (149496 a slot when all are full; one slot can reach 262144)
+11-30 16:51:27 basalt inkling2: KV pool: 9199 MiB, 835536 positions across the 6 slots (139256 a slot when all are full; one slot can reach 262144)
+11-30 16:52:29 basalt inkling2: KV pool: 10745 MiB, 904392 positions across the 6 slots (150732 a slot when all are full; one slot can reach 262144)
+11-30 16:57:26 basalt inkling2: KV pool: 11318 MiB, 943716 positions across the 6 slots (157286 a slot when all are full; one slot can reach 262144)
+11-30 16:59:07 basalt inkling2: KV pool: 11318 MiB, 1022358 positions across the 6 slots (170393 a slot when all are full; one slot can reach 262144)
+11-30 17:04:41 basalt inkling2: KV pool: 11319 MiB, 943716 positions across the 6 slots (157286 a slot when all are full; one slot can reach 262144)
+11-30 17:05:49 basalt serve: KV pool: the solo session's idle conversation of 23281 tokens left VRAM to RAM (500 MiB) in 154 ms; KV pool 2967 of 11319 MiB free, this slot backs 0 positions (32 MiB)
+11-30 17:06:22 basalt inkling2: KV pool: 11319 MiB, 943716 positions across the 6 slots (157286 a slot when all are full; one slot can reach 262144)

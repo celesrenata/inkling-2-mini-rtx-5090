@@ -1,6 +1,6 @@
 # Basalt (jesdga95/basalt, MIT) built for the Inkling 2 Mini model only, sm_120 (FP4 kernels get 120a-real from
 # cmake/target_arch.cmake). Nothing here touches a GPU: the build runs in the nix sandbox, which has no /dev/nvidia*.
-{ lib, stdenv, cmake, ninja, cuda, src, patches ? [ ], withTests ? false, pname ? "basalt-inkling2" }:
+{ lib, stdenv, cmake, ninja, cuda, src, patches ? [ ], withTests ? false, pname ? "basalt-inkling2", extraTestBins ? [ ] }:
 stdenv.mkDerivation {
   inherit pname src patches;
   version = "0.5.7"; # CMakeLists.txt:4 at the pinned rev
@@ -38,6 +38,7 @@ stdenv.mkDerivation {
     ${lib.optionalString withTests ''
       # test executables (the GPU parity binaries are shipped, never run by the build)
       find . -maxdepth 2 -type f -executable \( -name 'inkling2_*' -o -name platform_cpu_test \) -exec cp {} $out/bin/ \;
+      ${lib.concatMapStrings (n: "cp ${n} $out/bin/\n") extraTestBins}
     ''}
     runHook postInstall
   '';

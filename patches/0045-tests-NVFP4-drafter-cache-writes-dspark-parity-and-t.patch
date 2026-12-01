@@ -1,0 +1,367 @@
+From 43446508e15f50d11bfe98fe062a34bdda56d840 Mon Sep 17 00:00:00 2001
+From: x <a@b>
+Date: Mon, 30 Nov 2026 15:14:48 -0800
+Subject: [PATCH 45/45] tests: NVFP4 drafter cache writes (dspark parity) and
+ the NVFP4 window reader at head width 128 (gqa_window_parity, --bench)
+
+---
+ src/models/inkling2/kernels/dspark_parity.cpp | 118 +++++++++++++
+ tests/kernels/gqa_window_parity.cpp           | 159 +++++++++++++++++-
+ 2 files changed, 271 insertions(+), 6 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/dspark_parity.cpp b/src/models/inkling2/kernels/dspark_parity.cpp
+index cf1714e..4f25e68 100644
+--- a/src/models/inkling2/kernels/dspark_parity.cpp
++++ b/src/models/inkling2/kernels/dspark_parity.cpp
+@@ -783,6 +783,123 @@ void check_int8_rows(const char* what, const std::vector<uint16_t>& k16, const s
+     if (bad || rows == 0) ++failures;
+ }
+ 
++// The same writes into the NVFP4 cache (BASALT_DSPARK_KV=nvfp4) against their fp16 writes: the same cells written and no
++// other; each 16 values' scale byte the E4M3 code of amax / 6 or of amax / 4 (one code of slack: the fp16 write rounds the
++// values the NVFP4 write takes in fp32), the f6 pick (its group's squared error no worse than the other candidate's, 1%
++// slack); each value within one E2M1 step of the scale of the fp16 value.
++double e4m3_val(uint32_t c) {
++    const int e = (int) (c >> 3) & 15, m = (int) c & 7;
++    return e == 0 ? m / 8.0 * std::ldexp(1.0, -6) : (1.0 + m / 8.0) * std::ldexp(1.0, e - 7);
++}
++uint32_t e4m3_near(double v) {
++    uint32_t best = 1;
++    for (uint32_t c = 1; c <= 126; ++c)
++        if (std::fabs(e4m3_val(c) - v) < std::fabs(e4m3_val(best) - v)) best = c;
++    return best;
++}
++const double kE2m1[8] = {0, 0.5, 1, 1.5, 2, 3, 4, 6};
++double e2m1_val(uint32_t c) { return (c & 8 ? -1.0 : 1.0) * kE2m1[c & 7]; }
++double group_sse(const float* x, double s) {
++    double e = 0;
++    for (int i = 0; i < 16; ++i) {
++        const double a = std::min(std::fabs(x[i] / s), 6.0);
++        int m = 0;
++        for (int j = 1; j < 8; ++j)
++            if (std::fabs(a - kE2m1[j]) < std::fabs(a - kE2m1[m])) m = j;
++        const double r = (x[i] < 0 ? -1 : 1) * kE2m1[m] * s;
++        e += (x[i] - r) * (x[i] - r);
++    }
++    return e;
++}
++void check_nvfp4_rows(const char* what, const std::vector<uint16_t>& k16, const std::vector<uint16_t>& v16, const std::vector<uint8_t>& k4,
++                      const std::vector<uint8_t>& v4, const std::vector<uint8_t>& ks, const std::vector<uint8_t>& vs) {
++    int bad = 0, groups = 0, picked4 = 0, worse = 0;
++    const auto f16 = [](uint16_t h) { return __half2float(__ushort_as_half(h)); };
++    for (size_t g = 0; g < ks.size(); ++g) {
++        for (int t = 0; t < 2; ++t) {
++            const std::vector<uint16_t>& x16 = t ? v16 : k16;
++            const std::vector<uint8_t>& x4 = t ? v4 : k4;
++            const uint32_t sb = (t ? vs : ks)[g];
++            float x[16], amax = 0;
++            bool written16 = false, written4 = sb != 0;
++            for (int i = 0; i < 16; ++i) {
++                x[i] = f16(x16[g * 16 + i]);
++                amax = std::max(amax, std::fabs(x[i]));
++                written16 = written16 || x16[g * 16 + i] != 0;
++            }
++            for (int i = 0; i < 8; ++i) written4 = written4 || x4[g * 8 + i] != 0;
++            if (written16 != written4) { ++bad; continue; }
++            if (!written16) continue;
++            ++groups;
++            const uint32_t c0 = e4m3_near(std::max((double) amax, 6.0 * 0.001953125) / 6.0);
++            const uint32_t c4 = std::min<uint32_t>(e4m3_near(std::max((double) amax, 4.0 * 0.001953125) / 4.0), 126);
++            const bool near0 = sb + 1 >= c0 && sb <= c0 + 1, near4 = sb + 1 >= c4 && sb <= c4 + 1;
++            if (!near0 && !near4) { ++bad; continue; }
++            if (near4 && !near0) ++picked4;
++            const double s = e4m3_val(sb);
++            const double other = near4 && !near0 ? e4m3_val(c0) : e4m3_val(c4);
++            if (group_sse(x, s) > group_sse(x, other) * 1.01 + 1e-12) ++worse;
++            for (int i = 0; i < 16; ++i) {
++                const uint32_t c = (x4[g * 8 + i / 2] >> (4 * (i & 1))) & 15u;
++                if (std::fabs(e2m1_val(c) * s - x[i]) > 2.0 * s + std::fabs(x[i]) * 1e-3) ++bad;
++            }
++        }
++    }
++    std::printf("%s nvfp4: %d groups of 16, %d took amax / 4, %d with a worse squared error than the other scale%s\n", what, groups,
++                picked4, worse, bad || worse * 100 > groups ? "  FAIL" : "");
++    if (bad || worse * 100 > groups || groups == 0 || picked4 == 0) ++failures;
++}
++void test_kv_nvfp4() {
++    constexpr int KV = kKvHeads * kHeadDim, R = 8, B = 2;
++    constexpr int64_t cap = 4096;
++    const std::vector<float> kb = randn((size_t) B * kBlock * KV), vb = randn((size_t) B * kBlock * KV, 0.7f);
++    const std::vector<float> q = randn((size_t) B * kBlock * kHeads * kHeadDim), qn = randn(kHeadDim, 0.1f, 1.0f),
++                             kn = randn(kHeadDim, 0.1f, 1.0f);
++    std::vector<int32_t> pos(R);
++    for (int t = 0; t < R; ++t) pos[(size_t) t] = 1000 + 517 * t;
++    const std::vector<int32_t> meta = {11, 300, 12, 3990};
++    float *dkb = dev(kb), *dvb = dev(vb), *dq = dev(q), *dqn = dev(qn), *dkn = dev(kn);
++    int32_t *dpos = dev(pos), *dmeta = dev(meta);
++    float* dqo = zeros<float>(q.size());
++    const size_t cells = (size_t) cap * KV, codes = cells / 2, scales = cells / 16;
++    for (int which = 0; which < 2; ++which) {
++        std::vector<uint16_t*> k16(B), v16(B);
++        std::vector<uint8_t*> k4(B), v4(B), ks(B), vs(B);
++        DsCommitSegs s16, s4;
++        DsBatchKv b16, b4;
++        for (int b = 0; b < B; ++b) {
++            k16[(size_t) b] = zeros<uint16_t>(cells);
++            v16[(size_t) b] = zeros<uint16_t>(cells);
++            k4[(size_t) b] = zeros<uint8_t>(codes);
++            v4[(size_t) b] = zeros<uint8_t>(codes);
++            ks[(size_t) b] = zeros<uint8_t>(scales);
++            vs[(size_t) b] = zeros<uint8_t>(scales);
++            s16.k[b] = b16.k[b] = k16[(size_t) b];
++            s16.v[b] = b16.v[b] = v16[(size_t) b];
++            s4.k[b] = b4.k[b] = (uint16_t*) k4[(size_t) b];
++            s4.v[b] = b4.v[b] = (uint16_t*) v4[(size_t) b];
++            s4.ks[b] = b4.ks[b] = (uint16_t*) ks[(size_t) b];
++            s4.vs[b] = b4.vs[b] = (uint16_t*) vs[(size_t) b];
++            s4.f4[b] = b4.f4[b] = 1;
++        }
++        if (which == 0) {
++            dspark_kv_commit_batch(dkb, dvb, dkn, 1e-6f, 1e6f, dpos, R, s16, cap, nullptr);
++            dspark_kv_commit_batch(dkb, dvb, dkn, 1e-6f, 1e6f, dpos, R, s4, cap, nullptr);
++        } else {
++            dspark_block_qk_prep_batch(dq, dkb, dvb, dqn, dkn, 1e-6f, 1e6f, dmeta, kBlock, B, dqo, b16, cap, nullptr);
++            dspark_block_qk_prep_batch(dq, dkb, dvb, dqn, dkn, 1e-6f, 1e6f, dmeta, kBlock, B, dqo, b4, cap, nullptr);
++        }
++        for (int b = 0; b < (which == 0 ? 1 : B); ++b)
++            check_nvfp4_rows(which == 0 ? "kv commit" : "block qk prep", host(k16[(size_t) b], cells), host(v16[(size_t) b], cells),
++                             host(k4[(size_t) b], codes), host(v4[(size_t) b], codes), host(ks[(size_t) b], scales),
++                             host(vs[(size_t) b], scales));
++        for (int b = 0; b < B; ++b) {
++            cudaFree(k16[(size_t) b]); cudaFree(v16[(size_t) b]); cudaFree(k4[(size_t) b]); cudaFree(v4[(size_t) b]);
++            cudaFree(ks[(size_t) b]); cudaFree(vs[(size_t) b]);
++        }
++    }
++    cudaFree(dkb); cudaFree(dvb); cudaFree(dq); cudaFree(dqn); cudaFree(dkn); cudaFree(dpos); cudaFree(dmeta); cudaFree(dqo);
++}
+ void test_kv_int8() {
+     constexpr int KV = kKvHeads * kHeadDim, R = 8, B = 2;
+     constexpr int64_t cap = 4096;
+@@ -851,6 +968,7 @@ int main() {
+     test_head_batch();
+     test_head_base_batch();
+     test_kv_int8();
++    test_kv_nvfp4();
+     std::printf("inkling2_dspark_parity: %d failures\n", failures);
+     return failures ? 1 : 0;
+ }
+diff --git a/tests/kernels/gqa_window_parity.cpp b/tests/kernels/gqa_window_parity.cpp
+index 9cf23e6..30d1658 100644
+--- a/tests/kernels/gqa_window_parity.cpp
++++ b/tests/kernels/gqa_window_parity.cpp
+@@ -12,8 +12,11 @@
+ // CPU reference on those values; rows bitwise the same at every width.
+ // The segmented reader (gqa_window_attn_segs): int8 and fp16 segments over distinct caches and depths, each bitwise its
+ // own solo call; segment 1 read with segment 0's scales must differ.
+-// --bench: the full-attention layer's call (a window of 1..32 rows over every cell) at 4K..160K cells, fp16 and int8, us per
+-// call and the K/V bytes read once per call over that time, and the sliding layer's call.  Exit 77 without a GPU.
++// The NVFP4 cache (KvInt8::fp4 at head width 128, the drafter's full layer with BASALT_DSPARK_KV=nvfp4): E2M1 codes and an
++// E4M3 scale per 16 values; every output bitwise the fp16 path on the decoded cache, rows bitwise the same at every width,
++// NVFP4 segments bitwise their solo calls.
++// --bench: the full-attention layer's call (a window of 1..32 rows over every cell) at 4K..160K cells, fp16, int8 and NVFP4,
++// us per call and the K/V bytes read once per call over that time, and the sliding layer's call.  Exit 77 without a GPU.
+ #include "basalt/kernels/f16_bits.hpp"
+ #include "basalt/kernels/gqa_attn.hpp"
+ 
+@@ -87,6 +90,41 @@ void quantize(const std::vector<uint16_t>& src, std::vector<int8_t>& codes, std:
+     }
+ }
+ 
++// `src` in the NVFP4 cache: per 16 values the E4M3 code nearest amax / 6 (the reader decodes any code alike), each value the
++// nearest E2M1 code against it (value 2i in byte i's low nibble); `deq` the fp16 of code x scale, as the kernel decodes them
++struct Cache4 {
++    std::vector<uint8_t> k, v, ks, vs;
++    basalt::kernels::KvInt8 d;
++};
++double e4m3_val(int c) {   // positive codes 1..126
++    const int e = (c >> 3) & 15, m = c & 7;
++    return e == 0 ? m / 8.0 * std::ldexp(1.0, -6) : (1.0 + m / 8.0) * std::ldexp(1.0, e - 7);
++}
++const double kE2m1[8] = {0, 0.5, 1, 1.5, 2, 3, 4, 6};
++void quantize4(const std::vector<uint16_t>& src, std::vector<uint8_t>& codes, std::vector<uint8_t>& scales, std::vector<uint16_t>& deq) {
++    codes.assign(src.size() / 2, 0);
++    scales.resize(src.size() / 16);
++    deq.resize(src.size());
++    for (size_t g = 0; g < scales.size(); ++g) {
++        double amax = 0;
++        for (int i = 0; i < 16; ++i) amax = std::max(amax, (double) std::fabs(h2f(src[g * 16 + i])));
++        const double want = std::max(amax, 6.0 * 0.001953125) / 6.0;
++        int best = 1;
++        for (int c = 1; c <= 126; ++c)
++            if (std::fabs(e4m3_val(c) - want) < std::fabs(e4m3_val(best) - want)) best = c;
++        scales[g] = (uint8_t) best;
++        const double s = e4m3_val(best);
++        for (int i = 0; i < 16; ++i) {
++            const double x = h2f(src[g * 16 + i]) / s;
++            int m = 0;
++            for (int j = 1; j < 8; ++j)
++                if (std::fabs(std::fabs(x) - kE2m1[j]) < std::fabs(std::fabs(x) - kE2m1[m])) m = j;
++            const int c = m | (x < 0 && m ? 8 : 0);
++            codes[(g * 16 + i) / 2] |= (uint8_t) (c << (4 * (i & 1)));
++            deq[g * 16 + i] = basalt::kernels::f16_from_f32((float) ((c & 8 ? -kE2m1[m] : kE2m1[m]) * s));
++        }
++    }
++}
+ Cache make_cache(int64_t cap, std::mt19937& rng) {
+     Cache c;
+     c.cap = cap;
+@@ -429,6 +467,103 @@ int main(int argc, char** argv) {
+             cudaFree(q8[i].d.k); cudaFree(q8[i].d.v); cudaFree(q8[i].d.ks); cudaFree(q8[i].d.vs);
+         }
+     }
++    // the NVFP4 cache: the same cases on the full and ring caches quantized; each output bitwise the fp16 path's on the
++    // decoded cache and the same at every width; NVFP4 segments bitwise their solo calls
++    {
++        int bit_diff = 0, bits_checked = 0, wdiff = 0, wchecked = 0, sdiff = 0, sn = 0;
++        const auto to_dev = [](const auto& v) {
++            using T = typename std::decay_t<decltype(v)>::value_type;
++            T* p = dev<T>(v.size());
++            ck(cudaMemcpy(p, v.data(), v.size() * sizeof(T), cudaMemcpyHostToDevice), "copy");
++            return p;
++        };
++        Cache4 f4[2];
++        Cache deq[2];
++        for (int i = 0; i < 2; ++i) {
++            const Cache& c = i ? ring : full;
++            quantize4(c.k, f4[i].k, f4[i].ks, deq[i].k);
++            quantize4(c.v, f4[i].v, f4[i].vs, deq[i].v);
++            deq[i].cap = c.cap;
++            deq[i].dk = to_dev(deq[i].k);
++            deq[i].dv = to_dev(deq[i].v);
++            f4[i].d.k = (int8_t*) to_dev(f4[i].k);
++            f4[i].d.v = (int8_t*) to_dev(f4[i].v);
++            f4[i].d.ks = (uint16_t*) to_dev(f4[i].ks);
++            f4[i].d.vs = (uint16_t*) to_dev(f4[i].vs);
++            f4[i].d.fp4 = true;
++        }
++        std::vector<float> ref16(hq.size());
++        for (const Case& cs : cases) {
++            const int i = cs.ring ? 1 : 0;
++            const Cache& c = deq[i];
++            const int64_t hi = cs.pos + BW;
++            const int64_t window = cs.window > 0 ? cs.window : cs.pos + BW;
++            const int64_t lo_all = std::max<int64_t>(0, cs.pos - window + 1);
++            const int64_t scells = std::min<int64_t>(c.cap, hi - lo_all + 64);
++            basalt::kernels::gqa_window_attn(dq, c.dk, c.dv, NH, NKV, HD, cs.pos, BW, hi, window, c.cap, dscr, scells, dwide, S, cs.block);
++            ck(cudaStreamSynchronize(S), "window attention");
++            ck(cudaMemcpy(ref16.data(), dwide, ref16.size() * 4, cudaMemcpyDeviceToHost), "copy");
++            basalt::kernels::gqa_window_attn(dq, nullptr, nullptr, NH, NKV, HD, cs.pos, BW, hi, window, c.cap, dscr, scells, dwide, S,
++                                             cs.block, f4[i].d);
++            ck(cudaStreamSynchronize(S), "window attention nvfp4");
++            ck(cudaMemcpy(wide.data(), dwide, wide.size() * 4, cudaMemcpyDeviceToHost), "copy");
++            ++bits_checked;
++            if (std::memcmp(wide.data(), ref16.data(), wide.size() * 4)) ++bit_diff;
++            for (int T : {1, 3, 8, 17, BW}) {
++                basalt::kernels::gqa_window_attn(dq, nullptr, nullptr, NH, NKV, HD, cs.pos, T, hi, window, c.cap, dscr, scells, dout, S,
++                                                 cs.block, f4[i].d);
++                ck(cudaStreamSynchronize(S), "window attention nvfp4");
++                ck(cudaMemcpy(got.data(), dout, (size_t) T * NH * HD * 4, cudaMemcpyDeviceToHost), "copy");
++                if (std::memcmp(got.data(), wide.data(), (size_t) T * NH * HD * 4)) ++wdiff;
++                ++wchecked;
++            }
++        }
++        // segments: the full cache at three depths and the ring once, all NVFP4, each against its solo call
++        {
++            struct S4 { int i; int64_t pos; int T; int64_t window; bool block; };
++            const S4 sv[] = {{0, 12345, 8, 0, true}, {0, 4097, 5, 0, true}, {0, 777, 3, 500, false}, {1, 5001, 8, ring_window, true}};
++            std::vector<basalt::kernels::GqaWindowSeg> sg;
++            int64_t scells = 0, rows = 0;
++            for (const S4& s : sv) {
++                basalt::kernels::GqaWindowSeg g;
++                g.q8 = f4[s.i].d;
++                g.pos0 = s.pos;
++                g.T = s.T;
++                g.hi = s.pos + s.T;
++                g.window = s.window > 0 ? s.window : s.pos + s.T;
++                g.cap = s.i ? ring_cap : full_cap;
++                g.block = s.block;
++                sg.push_back(g);
++                scells = std::max(scells, std::min<int64_t>(g.cap, g.hi - std::max<int64_t>(0, g.pos0 - g.window + 1) + 64));
++                rows += g.T;
++            }
++            basalt::kernels::gqa_window_attn_segs(dq, NH, NKV, HD, sg.data(), (int) sg.size(), dscr, scells, dout, S);
++            ck(cudaStreamSynchronize(S), "window attention nvfp4 segments");
++            std::vector<float> segv((size_t) rows * NH * HD);
++            ck(cudaMemcpy(segv.data(), dout, segv.size() * 4, cudaMemcpyDeviceToHost), "copy");
++            size_t row0 = 0;
++            for (const auto& g : sg) {
++                basalt::kernels::gqa_window_attn(dq + row0 * NH * HD, nullptr, nullptr, NH, NKV, HD, g.pos0, g.T, g.hi, g.window, g.cap,
++                                                 dscr, scells, dwide, S, g.block, g.q8);
++                ck(cudaStreamSynchronize(S), "window attention nvfp4");
++                ck(cudaMemcpy(got.data(), dwide, (size_t) g.T * NH * HD * 4, cudaMemcpyDeviceToHost), "copy");
++                if (std::memcmp(got.data(), &segv[row0 * NH * HD], (size_t) g.T * NH * HD * 4)) ++sdiff;
++                ++sn;
++                row0 += (size_t) g.T;
++            }
++        }
++        std::printf("gqa_window_attn nvfp4: bitwise the fp16 path on the decoded cache: %s (%d of %d windows differ)\n",
++                    bit_diff ? "NO" : "yes", bit_diff, bits_checked);
++        std::printf("gqa_window_attn nvfp4: rows bitwise the same at widths 1, 3, 8, 17, %d: %s (%d of %d differ)\n", BW,
++                    wdiff ? "NO" : "yes", wdiff, wchecked);
++        std::printf("gqa_window_attn_segs nvfp4: segments bitwise their solo calls: %s (%d of %d differ)\n", sdiff ? "NO" : "yes",
++                    sdiff, sn);
++        if (bit_diff || wdiff || sdiff) ++fails;
++        for (int i = 0; i < 2; ++i) {
++            cudaFree(deq[i].dk); cudaFree(deq[i].dv);
++            cudaFree(f4[i].d.k); cudaFree(f4[i].d.v); cudaFree(f4[i].d.ks); cudaFree(f4[i].d.vs);
++        }
++    }
+     cudaFree(full.dk); cudaFree(full.dv); cudaFree(ring.dk); cudaFree(ring.dv); cudaFree(dscr); cudaFree(dwide);
+ 
+     if (bench) {
+@@ -448,18 +583,29 @@ int main(int argc, char** argv) {
+         ck(cudaMemset(b8.v, 0x2c, (size_t) cap * NKV * HD), "memset");
+         ck(cudaMemset(b8.ks, 0x2c, (size_t) cap * NKV * (HD / 64) * 2), "memset");
+         ck(cudaMemset(b8.vs, 0x2c, (size_t) cap * NKV * (HD / 64) * 2), "memset");
++        basalt::kernels::KvInt8 b4;   // the NVFP4 cache of the same cells: codes 0x2c (-2, 1), scales 0x2c (0.375)
++        b4.k = dev<int8_t>((size_t) cap * NKV * HD / 2);
++        b4.v = dev<int8_t>((size_t) cap * NKV * HD / 2);
++        b4.ks = (uint16_t*) dev<uint8_t>((size_t) cap * NKV * (HD / 16));
++        b4.vs = (uint16_t*) dev<uint8_t>((size_t) cap * NKV * (HD / 16));
++        b4.fp4 = true;
++        ck(cudaMemset(b4.k, 0x2c, (size_t) cap * NKV * HD / 2), "memset");
++        ck(cudaMemset(b4.v, 0x2c, (size_t) cap * NKV * HD / 2), "memset");
++        ck(cudaMemset(b4.ks, 0x2c, (size_t) cap * NKV * (HD / 16)), "memset");
++        ck(cudaMemset(b4.vs, 0x2c, (size_t) cap * NKV * (HD / 16)), "memset");
+         float* bs = dev<float>(basalt::kernels::gqa_decode_scratch_floats(cap, BW, NH, HD));
+         cudaEvent_t e0, e1;
+         cudaEventCreate(&e0);
+         cudaEventCreate(&e1);
+         for (int64_t depth : {4096LL, 8192LL, 16384LL, 32768LL, 65536LL, 102400LL, 131072LL, 163840LL - 64}) {
+             for (int T : {1, 5, 8, 16, 32})
+-                for (const bool i8 : {false, true}) {
++                for (const int mode : {0, 1, 2}) {
++                    const bool i8 = mode != 0;
+                     const int64_t pos = depth - T, hi = pos + T, window = pos + T;
+                     const int64_t cells = hi + 64;
+                     const auto call = [&] {
+                         if (i8) basalt::kernels::gqa_window_attn(dq, nullptr, nullptr, NH, NKV, HD, pos, T, hi, window, cap, bs, cells, dout,
+-                                                                 S, true, b8);
++                                                                 S, true, mode == 2 ? b4 : b8);
+                         else basalt::kernels::gqa_window_attn(dq, bk, bv, NH, NKV, HD, pos, T, hi, window, cap, bs, cells, dout, S, true);
+                     };
+                     for (int i = 0; i < 3; ++i) call();
+@@ -471,10 +617,10 @@ int main(int argc, char** argv) {
+                     float ms = 0;
+                     cudaEventElapsedTime(&ms, e0, e1);
+                     // fp16: 2 bytes a value; int8: a byte a value and a 2-byte scale per 64
+-                    const double row = i8 ? HD + (HD / 64) * 2 : HD * 2;
++                    const double row = mode == 2 ? HD / 2 + HD / 16 : i8 ? HD + (HD / 64) * 2 : HD * 2;
+                     const double us = 1e3 * ms / iters, bytes = (double) hi * NKV * row * 2;
+                     std::printf("bench: window attention %s %d rows x %lld cells (%d x 128 heads, %d KV): %.1f us, %.0f GB/s of K/V read once\n",
+-                                i8 ? "int8" : "fp16", T, (long long) hi, NH, NKV, us, bytes / us / 1e3);
++                                mode == 2 ? "nvfp4" : i8 ? "int8" : "fp16", T, (long long) hi, NH, NKV, us, bytes / us / 1e3);
+                 }
+         }
+         // the sliding-window layers' call: the window before the block and the block, in a ring of window + 63 cells
+@@ -495,6 +641,7 @@ int main(int argc, char** argv) {
+                         (long long) rcap, 1e3 * ms / 200);
+         }
+         cudaFree(bk); cudaFree(bv); cudaFree(bs); cudaFree(b8.k); cudaFree(b8.v); cudaFree(b8.ks); cudaFree(b8.vs);
++        cudaFree(b4.k); cudaFree(b4.v); cudaFree(b4.ks); cudaFree(b4.vs);
+     }
+     std::printf("%s\n", fails ? "FAIL" : "PASS");
+     return fails ? 1 : 0;
+-- 
+2.56.0
+

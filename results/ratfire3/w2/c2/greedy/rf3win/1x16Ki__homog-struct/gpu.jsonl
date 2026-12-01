@@ -1,0 +1,2 @@
+{"t": 0.016, "gpu": "0", "power.draw": 216.47, "memory.used": 21258.0, "memory.total": 32607.0, "utilization.gpu": 3.0, "temperature.gpu": 52.35, "clocks.sm": 2857.0}
+{"t": 1.697, "gpu": "0", "power.draw": 328.01, "memory.used": 21278.0, "memory.total": 32607.0, "utilization.gpu": 33.0, "temperature.gpu": 54.75, "clocks.sm": 2857.0}
