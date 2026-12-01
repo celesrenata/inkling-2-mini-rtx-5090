@@ -46,6 +46,7 @@ in
   basalt-ratfire-memtrace = mk { patches = ratfireMem; pname = "basalt-inkling2-ratfire-memtrace"; traceAllocs = true; };
   basalt-ratfire-pool = mk { patches = ratfirePool; pname = "basalt-inkling2-ratfire-pool"; };
   basalt-ratfire-xtt = mk { patches = ratfireXtt; pname = "basalt-inkling2-ratfire-xtt"; };
+  basalt-ratfire-viper = mk { patches = ratfireViper; pname = "basalt-inkling2-ratfire-viper"; };
   basalt-ratfire-viper-tests = mk { patches = ratfireViper; withTests = true; pname = "basalt-inkling2-ratfire-viper-tests"; };
   basalt-ratfire-xtt-tests = mk { patches = ratfireXtt; withTests = true; pname = "basalt-inkling2-ratfire-xtt-tests"; };
   basalt-ratfire-iq = mk { patches = ratfireIq; pname = "basalt-inkling2-ratfire-iq"; };
