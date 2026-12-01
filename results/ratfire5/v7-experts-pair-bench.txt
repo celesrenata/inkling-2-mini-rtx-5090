@@ -1,0 +1,11 @@
+viper experts NVFP4   2 rows: split    35.4 us (gate/up   19.0 + down   16.4), pair    32.9 us, steady    29.0 us a pair, floor at 1.5 TB/s   47.8 us (72 MB)
+viper experts NVFP4   5 rows: split   117.0 us (gate/up   71.3 + down   45.6), pair   115.3 us, steady   112.7 us a pair, floor at 1.5 TB/s  107.5 us (161 MB)
+viper experts NVFP4   8 rows: split   155.9 us (gate/up   96.5 + down   59.3), pair   153.2 us, steady   162.8 us a pair, floor at 1.5 TB/s  146.3 us (219 MB)
+viper experts NVFP4  16 rows: split   264.3 us (gate/up  160.2 + down  104.0), pair   261.0 us, steady   271.2 us a pair, floor at 1.5 TB/s  247.8 us (372 MB)
+viper experts NVFP4  26 rows: split   300.0 us (gate/up  190.8 + down  109.2), pair   298.6 us, steady   308.7 us a pair, floor at 1.5 TB/s  298.6 us (448 MB)
+viper experts NVFP4   2 rows: split    35.1 us (gate/up   18.8 + down   16.3), pair    31.5 us, steady    29.1 us a pair, floor at 1.5 TB/s   47.8 us (72 MB)
+viper experts NVFP4   5 rows: split   117.5 us (gate/up   71.6 + down   45.8), pair   114.7 us, steady   124.9 us a pair, floor at 1.5 TB/s  107.5 us (161 MB)
+viper experts NVFP4   8 rows: split   156.2 us (gate/up   96.8 + down   59.4), pair   154.6 us, steady   163.3 us a pair, floor at 1.5 TB/s  146.3 us (219 MB)
+viper experts NVFP4  16 rows: split   265.6 us (gate/up  161.5 + down  104.1), pair   262.6 us, steady   275.6 us a pair, floor at 1.5 TB/s  247.8 us (372 MB)
+viper experts NVFP4  26 rows: split   302.2 us (gate/up  192.6 + down  109.7), pair   297.9 us, steady   317.0 us a pair, floor at 1.5 TB/s  298.6 us (448 MB)
+active
