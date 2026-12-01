@@ -1,0 +1,49 @@
+{
+ "run": "p2full",
+ "argv": [
+  "tools/inkling2-load/inkling2-load",
+  "run",
+  "--run-id",
+  "p2full",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "4x256Ki",
+  "--mix",
+  "homog:coding",
+  "--turns",
+  "1",
+  "--fill",
+  "0.985",
+  "--max-tokens",
+  "512",
+  "--calibrate",
+  "--canary",
+  "--keep-text",
+  "--gpu",
+  "ssh:root@192.168.133.3",
+  "--out",
+  "results/ratfire4/p2full"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "0c99ef6",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796090425.841952,
+ "calibration": {
+  "points": [
+   [
+    2000,
+    691
+   ],
+   [
+    8000,
+    2693
+   ]
+  ]
+ },
+ "chars_per_token": 2.997002997002997
+}

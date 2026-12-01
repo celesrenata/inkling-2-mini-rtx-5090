@@ -364,3 +364,9 @@ Readings: (1) No demonstrated regression of NVFP4 f6 vs Qwen on any gate; the op
 | open | OmniRoute was last recorded publishing a 163,840 window for Inkling (provider model sync and the ten combos, 2026-11-29); not rechecked since the 262,144 change, so clients may not use the larger slots | check and update OmniRoute (not done) |
 | open | Host config repo edits uncommitted (repo holds unrelated uncommitted work); this repo 156 commits ahead, unpushed, publication review pending | user decision |
 | open | Formal three-seed qualification of the full suite on A-f6; needle at 256K; Menagerie productive-task evaluation | not run |
+
+## RATFIRE Stampede (2026-11-30 evening)
+- **P0 done on the host, not deployed.** Patches 0046/0047 (cudaMalloc and graph-instantiate trace, diagnostic build only), 0048 (`reconcile_pool`), 0049 (graph cache byte budget). Engine `basalt-ratfire-pool`: KV pool 11,767 MiB, 1,081,296 positions across six slots (system-483: 1,022,358); four 258,300-token sessions + 512 output ran 4/4 ok. Evidence and the allocation table: `docs/ratfire4-01-million-positions.md`, `results/ratfire4/`. Paired hetero six-stream run shows no throughput change (A 413, B 429 tok/s means; spread 8%).
+- Measured: the plan reserved about 1.2 GiB more than the engine used at a full pool (nvidia-smi basis); 0048 gives back 448 MiB of that and keeps the 1,024 MiB spare. Estimated: none of the 448 MiB is guessed, it is the engine's free-memory reading at load.
+- Found, pre-existing on system-483: `restoring a parked conversation failed (its running state has another size)` after a pool-pressure park.
+- Service state while testing: `inkling2-rtx` stopped once, experimental servers by `serve.sh`; restarted at the end of the session.

@@ -1,0 +1,51 @@
+From ad5a44bdda2163ffea6a285b69abee3c508fbab3 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 17:30:35 -0800
+Subject: [PATCH] diagnostics: alloc_trace.hpp, a force-included cudaMalloc
+ logger (BASALT_MEM_TRACE=1), build-time opt-in only
+
+---
+ include/basalt/core/alloc_trace.hpp | 31 +++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+ create mode 100644 include/basalt/core/alloc_trace.hpp
+
+diff --git a/include/basalt/core/alloc_trace.hpp b/include/basalt/core/alloc_trace.hpp
+new file mode 100644
+index 0000000..c99fbfc
+--- /dev/null
++++ b/include/basalt/core/alloc_trace.hpp
+@@ -0,0 +1,31 @@
++// include/basalt/core/alloc_trace.hpp - diagnostic only. Force-included (-include / --pre-include) into every
++// translation unit by the memory-trace build; with BASALT_MEM_TRACE=1 in the environment every cudaMalloc is logged to
++// stderr with its call site, size, the running total of traced bytes and the card's free bytes after it. Not part of
++// the production build.
++#pragma once
++#if !defined(__CUDA_ARCH__)
++#include <cuda_runtime.h>
++#include <atomic>
++#include <cstdio>
++#include <cstdlib>
++#include <cstdint>
++namespace basalt_alloc_trace {
++inline std::atomic<unsigned long long> total{0};
++inline bool on() {
++    static const bool v = std::getenv("BASALT_MEM_TRACE") != nullptr;
++    return v;
++}
++inline cudaError_t malloc_(void** p, size_t n, const char* file, int line) {
++    const cudaError_t e = ::cudaMalloc(p, n);
++    if (on()) {
++        const unsigned long long t = e == cudaSuccess ? total.fetch_add(n) + n : total.load();
++        size_t fr = 0, tot = 0;
++        cudaMemGetInfo(&fr, &tot);
++        std::fprintf(stderr, "MEMTRACE cudaMalloc %s:%d bytes=%zu traced_total_mib=%.1f free_mib=%.1f %s\n", file, line, n,
++                     (double) t / 1048576.0, (double) fr / 1048576.0, e == cudaSuccess ? "ok" : "FAILED");
++    }
++    return e;
++}
++}  // namespace basalt_alloc_trace
++#define cudaMalloc(p, n) basalt_alloc_trace::malloc_((void**) (p), (size_t) (n), __FILE__, __LINE__)
++#endif
+-- 
+2.56.0
+

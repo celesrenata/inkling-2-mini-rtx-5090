@@ -1,0 +1,43 @@
+{
+ "run": "mt2h",
+ "argv": [
+  "tools/inkling2-load/inkling2-load",
+  "run",
+  "--run-id",
+  "mt2h",
+  "--endpoint",
+  "http://192.168.133.3:18081",
+  "--model",
+  "inkling-2-mini",
+  "--cells",
+  "6x64Ki",
+  "--mix",
+  "hetero",
+  "--turns",
+  "3",
+  "--max-tokens",
+  "400",
+  "--calibrate",
+  "--out",
+  "results/ratfire4/mt2h"
+ ],
+ "endpoint": "http://192.168.133.3:18081",
+ "model": "inkling-2-mini",
+ "git_rev": "0c99ef6",
+ "host": "stabulous",
+ "python": "3.13.18",
+ "started_unix": 1796089593.617326,
+ "calibration": {
+  "points": [
+   [
+    2000,
+    691
+   ],
+   [
+    8000,
+    2693
+   ]
+  ]
+ },
+ "chars_per_token": 2.997002997002997
+}

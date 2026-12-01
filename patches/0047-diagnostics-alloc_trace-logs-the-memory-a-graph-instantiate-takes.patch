@@ -1,0 +1,38 @@
+From 57973a2232783613d86feb0465b8aa9316c291ff Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 17:40:29 -0800
+Subject: [PATCH] diagnostics: alloc_trace also logs the memory a graph
+ instantiate takes
+
+---
+ include/basalt/core/alloc_trace.hpp | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/include/basalt/core/alloc_trace.hpp b/include/basalt/core/alloc_trace.hpp
+index c99fbfc..16345a6 100644
+--- a/include/basalt/core/alloc_trace.hpp
++++ b/include/basalt/core/alloc_trace.hpp
+@@ -26,6 +26,20 @@ inline cudaError_t malloc_(void** p, size_t n, const char* file, int line) {
+     }
+     return e;
+ }
++template <class... A>
++inline cudaError_t instantiate_(cudaGraphExec_t* exec, cudaGraph_t graph, const char* file, int line, A... a) {
++    size_t f0 = 0, f1 = 0, tot = 0, nodes = 0;
++    if (on()) cudaMemGetInfo(&f0, &tot);
++    const cudaError_t e = ::cudaGraphInstantiate(exec, graph, a...);
++    if (on()) {
++        cudaMemGetInfo(&f1, &tot);
++        cudaGraphGetNodes(graph, nullptr, &nodes);
++        std::fprintf(stderr, "MEMTRACE graph %s:%d nodes=%zu bytes=%lld free_mib=%.1f\n", file, line, nodes, (long long) f0 - (long long) f1,
++                     (double) f1 / 1048576.0);
++    }
++    return e;
++}
+ }  // namespace basalt_alloc_trace
++#define cudaGraphInstantiate(e, g, ...) basalt_alloc_trace::instantiate_((e), (g), __FILE__, __LINE__, ##__VA_ARGS__)
+ #define cudaMalloc(p, n) basalt_alloc_trace::malloc_((void**) (p), (size_t) (n), __FILE__, __LINE__)
+ #endif
+-- 
+2.56.0
+

@@ -46,6 +46,15 @@ let
       args = [ "--kv" "nvfp4" "--parallel" "6" "--max-context" "262144" ];
       env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; BASALT_DSPARK_KV = "nvfp4"; };
     };
+    # RATFIRE Stampede P0: as nvfp4f6-6x256k-af6-dkv4 on the engine with patches 0048 + 0049 (the KV pool sized again after the load
+    # from the card's free memory, the batch graphs under a byte budget; needs ratfire.enginePackage = basalt-ratfire-pool).
+    # Engine readout 2026-11-30 (28.09 GiB free at the plan): 1,081,296 positions shared (180,216 a slot when all six are full);
+    # four whole 262,144-position slots fit (docs/ratfire4-01-million-positions.md). Spare kept: 1 GiB plus the graphs' 384 MiB
+    # budget and 192 MiB of late buffers.
+    "nvfp4f6-6x256k-af6-pool" = {
+      args = [ "--kv" "nvfp4" "--parallel" "6" "--max-context" "262144" ];
+      env = { BASALT_NVFP4_WRITER = "f6"; BASALT_NVFP4_READER = "d1"; BASALT_DSPARK_KV = "nvfp4"; };
+    };
     # fp8 fallback: 4 slots x 122,880 (B4: 124,928 positions a slot when all four are full).
     "fp8-4x120k" = {
       args = [ "--kv" "fp8" "--parallel" "4" "--max-context" "122880" ];
@@ -191,6 +200,8 @@ in
     assertions = [
       { assertion = !(lib.elem cfg.profile [ "nvfp4f6-4x200k-dkv" "nvfp4f6-4x240k-af6" "nvfp4f6-6x256k-af6" ]) || (cfg.ratfire.enable && lib.hasInfix "ratfire-dkv" (toString cfg.ratfire.enginePackage.name or ""));
         message = "services.inkling2-rtx: the -dkv/-af6 profiles need ratfire.enable and ratfire.enginePackage = basalt-ratfire-dkv (patch 0042)."; }
+      { assertion = cfg.profile != "nvfp4f6-6x256k-af6-pool" || (cfg.ratfire.enable && lib.hasInfix "ratfire-pool" (toString cfg.ratfire.enginePackage.name or ""));
+        message = "services.inkling2-rtx: nvfp4f6-6x256k-af6-pool needs ratfire.enable and ratfire.enginePackage = basalt-ratfire-pool (patches 0048, 0049)."; }
       { assertion = cfg.profile != "nvfp4f6-6x256k-af6-dkv4" || (cfg.ratfire.enable && lib.hasInfix "ratfire-dkv4" (toString cfg.ratfire.enginePackage.name or ""));
         message = "services.inkling2-rtx: nvfp4f6-6x256k-af6-dkv4 needs ratfire.enable and ratfire.enginePackage = basalt-ratfire-dkv4 (patch 0043)."; }
       { assertion = builtins.elem cfg.host loopback; message = "services.inkling2-rtx.host must be loopback (127.0.0.1 or ::1)."; }

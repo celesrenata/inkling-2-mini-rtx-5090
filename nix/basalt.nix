@@ -1,6 +1,6 @@
 # Basalt (jesdga95/basalt, MIT) built for the Inkling 2 Mini model only, sm_120 (FP4 kernels get 120a-real from
 # cmake/target_arch.cmake). Nothing here touches a GPU: the build runs in the nix sandbox, which has no /dev/nvidia*.
-{ lib, stdenv, cmake, ninja, cuda, src, patches ? [ ], withTests ? false, pname ? "basalt-inkling2", extraTestBins ? [ ] }:
+{ lib, stdenv, cmake, ninja, cuda, src, patches ? [ ], withTests ? false, pname ? "basalt-inkling2", extraTestBins ? [ ], traceAllocs ? false }:
 stdenv.mkDerivation {
   inherit pname src patches;
   version = "0.5.7"; # CMakeLists.txt:4 at the pinned rev
@@ -14,6 +14,10 @@ stdenv.mkDerivation {
     "-DCMAKE_BUILD_TYPE=Release"
     "-DBUILD_TESTING=${if withTests then "ON" else "OFF"}"
   ];
+  # diagnostic build (patch 0046): every translation unit force-includes alloc_trace.hpp; BASALT_MEM_TRACE=1 logs each cudaMalloc
+  preConfigure = lib.optionalString traceAllocs ''
+    cmakeFlagsArray+=("-DCMAKE_CXX_FLAGS=-include $PWD/include/basalt/core/alloc_trace.hpp" "-DCMAKE_CUDA_FLAGS=--pre-include=$PWD/include/basalt/core/alloc_trace.hpp")
+  '';
   enableParallelBuilding = true;
   # Only the `cpu` label: those tests need no GPU or driver (CMakeLists.txt:26-30). `gpu` tests are never run here.
   # Two `cpu` tests are excluded because the nix sandbox cannot run them, not because they fail on the code:

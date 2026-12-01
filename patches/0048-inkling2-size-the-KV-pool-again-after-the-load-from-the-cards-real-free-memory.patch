@@ -1,0 +1,119 @@
+32:#include <cstdlib>
+From 09f3211e43e2edfccd629a325c9afb2110a726cc Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 17:49:45 -0800
+Subject: [PATCH] inkling2: size the KV pool again after the load from the
+ card's real free memory (reconcile_pool; BASALT_POOL_RECONCILE=0 keeps the
+ plan)
+
+---
+ src/models/inkling2/model.cpp | 56 ++++++++++++++++++++++++++++++++++-
+ src/models/inkling2/model.hpp |  4 +++
+ 2 files changed, 59 insertions(+), 1 deletion(-)
+
+diff --git a/src/models/inkling2/model.cpp b/src/models/inkling2/model.cpp
+index c601f5a..c07aa1a 100644
+--- a/src/models/inkling2/model.cpp
++++ b/src/models/inkling2/model.cpp
+@@ -56,6 +56,10 @@ constexpr uint64_t kCardSpare = 1024 * kMiB;
+ // a batch window's graph on the main card (its kernel nodes): a batch of slots keeps up to BatchShared::kGraphs of them,
+ // instantiated as compositions come, so the plan holds them beside the KV pool
+ constexpr uint64_t kBatchGraphBytes = 3 * kMiB;
++// measured (BASALT_MEM_TRACE, 97 windows of a 6-slot mixed run): 2-10 MiB a graph, 4.8 MiB on average; reconcile_pool keeps the room
++// for every graph the LRU can hold at 5 MiB, and for what is made after the load (the checkpoint copy 113 MiB, first-launch modules)
++constexpr uint64_t kBatchGraphWorst = 5 * kMiB;
++constexpr uint64_t kLateAllocs = 192 * kMiB;
+ uint64_t batch_graphs_bytes(int n_sess) { return n_sess > 1 ? kBatchGraphBytes * model::BatchShared::kGraphs : 0; }
+ // with --vram-reserve-mib: what loads after the copies are placed (kernels at their first launch, the windows' graphs),
+ // kept free beside the reserve until that much has loaded
+@@ -952,7 +956,7 @@ std::string InklingModel::peer_main() const {
+            model::gib(spill_.device) + ")";
+ }
+ 
+-model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::unique_ptr<model::ModelSession>>& sessions) {
++model::Result InklingModel::attach(const model::LoadRequest& req, std::vector<std::unique_ptr<model::ModelSession>>& sessions) {
+     {   // Convert loaded Q8_0 w.proj and w.out blocks in-place to wgemm::q8_planes + coalesced prefill scale planes.
+         const int64_t E = pack_.geo.n_embd;
+         const size_t proj_b = (size_t) kProj * (size_t) (E / 32 * 34);
+@@ -1022,6 +1026,7 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
+                         std::to_string(free_b / kMiB) + " MiB free; lower --max-context or --spec, or use a bigger card"};
+         }
+     }
++    if (req.kv_pool) reconcile_pool();
+     if (copies()) {   // the sessions' buffers are in place (an elastic spill's caches back only their base): the RAM experts
+                       // come back while the card has room beyond its spare
+         size_t was_b = 0, free_b = 0, total_b = 0;
+@@ -1049,6 +1054,55 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
+     return {};
+ }
+ 
++void InklingModel::reconcile_pool() {
++    // the one-card pool with every expert resident: the plan's `kept` (kSharedFixed and the rest) was an estimate and is replaced by
++    // the card's free memory now; a layer split or an expert spill sizes its pool by its own rules
++    const char* env = std::getenv("BASALT_POOL_RECONCILE");
++    if (cards() != 1 || has_spill_ || (env && env[0] == '0')) return;
++    size_t free_b = 0, total_b = 0;
++    basalt::core::gpu_mem_info(&free_b, &total_b);
++    // what the card keeps after the pool is full: its spare, the window graphs when all kGraphs exist (a graph takes 2-10 MiB,
++    // 4.8 MiB mean at 737-830 nodes), the checkpoint copy buffer made after the load (113 MiB) and the kernels' modules at their
++    // first launch
++    const int n_sess = std::max(sessions(), 1);
++    const uint64_t graphs = n_sess > 1 ? kBatchGraphWorst * model::BatchShared::kGraphs : 0;
++    const uint64_t spare = spare_ ? spare_ : kCardSpare;
++    const uint64_t keep = spare + graphs + kLateAllocs;
++    const uint64_t was = kv_pool_[0].budget(), taken = kv_pool_[0].taken();
++    const uint64_t now = taken + (free_b > keep ? free_b - keep : 0);
++    if (now == was) return;
++    kv_pool_[0].set_budget(now);
++    const uint64_t gran = core::vmm::granularity();
++    const auto one = [&](int64_t positions, uint64_t round) {
++        return pool_bytes(pack_.geo, positions, fp8_, int8_, nvfp4_, round, cut_, 0, k8v4_, kivi_, i4v_, k5v4_) +
++               (dspark_ ? dspark_pool_bytes(pack_, positions, round, dspark_cache_mode()) : 0);
++    };
++    // the most positions `slots` slots can back at once while the rest hold one granule each
++    const auto reach = [&](int slots) {
++        const uint64_t rest = (uint64_t) (n_sess - slots) * one(1, gran);
++        int64_t lo = 0, hi = ctx_;
++        while (lo < hi) {
++            const int64_t mid = lo + (hi - lo + 1) / 2;
++            if (rest + (uint64_t) slots * one(mid, gran) <= now) lo = mid;
++            else hi = mid - 1;
++        }
++        return (long long) lo;
++    };
++    int full = 0;
++    for (int k = 1; k <= n_sess; ++k)
++        if (reach(k) >= ctx_) full = k;
++    basalt::log::info("basalt inkling2",
++                      "KV pool re-sized after the load: %.0f MiB (the plan had %.0f MiB): %.0f MiB free and %.0f MiB mapped, keeping %.0f MiB "
++                      "(spare %.0f, window graphs %.0f, late buffers %.0f)",
++                      (double) now / (double) kMiB, (double) was / (double) kMiB, (double) free_b / (double) kMiB, (double) taken / (double) kMiB,
++                      (double) keep / (double) kMiB, (double) spare / (double) kMiB, (double) graphs / (double) kMiB,
++                      (double) kLateAllocs / (double) kMiB);
++    basalt::log::info("basalt inkling2",
++                      "KV pool: %.0f MiB, %lld positions across the %d slot%s (%lld a slot when all are full; one slot can reach %lld; %d slot%s "
++                      "can hold the whole %lld at once)",
++                      (double) now / (double) kMiB, reach(n_sess) * n_sess, n_sess, n_sess == 1 ? "" : "s", reach(n_sess), reach(1), full,
++                      full == 1 ? "" : "s", (long long) ctx_);
++}
+ bool InklingModel::copy_range() {
+     if (copies_va_) return true;
+     const uint64_t gran = core::vmm::granularity();
+diff --git a/src/models/inkling2/model.hpp b/src/models/inkling2/model.hpp
+index 91b6717..a1925f5 100644
+--- a/src/models/inkling2/model.hpp
++++ b/src/models/inkling2/model.hpp
+@@ -192,6 +192,10 @@ public:
+     /// Resizes the card's copies so that `free_bytes` are free: copies go back to RAM when short, return while there is
+     /// room. False, with nothing moved, when even no copy at all leaves that much; false when the copies could not go back.
+     bool resize_reserve(uint64_t free_bytes);
++    /// After the load (the sessions prepared, the sampler list made) the KV pool is sized again from the card's real free memory
++    /// instead of the plan's constants: budget = what the pool has mapped + what is free - what the card must keep (its spare, the
++    /// batch windows' graphs when they all exist, the deferred-checkpoint buffer). BASALT_POOL_RECONCILE=0 keeps the plan's budget.
++    void reconcile_pool();
+     /// False when the copies could not all go back (a low `lend` then does not hold them off).
+     bool lend(bool low);
+     /// The prompt loan: with an elastic spill, one card and one session, the prompt path's idle device memory (its chunk
+-- 
+2.56.0
+
