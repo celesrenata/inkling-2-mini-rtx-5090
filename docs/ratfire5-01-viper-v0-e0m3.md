@@ -23,9 +23,11 @@ the repository's README reports `OMMA...E0M3...` names from CUDA 13.1. So in thi
 exact instruction words plus numerical execution (the E0M3 codebook above), not by a disassembler mnemonic. The patched instruction
 is the only changed 16 bytes in the ELF.
 
-## Not done yet
-- Relative instruction latency and throughput: needs an idle GPU (production service holds 19 GB and serves traffic). Run with
-  `bash run_viper.sh throughput` after stopping `inkling2-rtx` with the user's go-ahead, then restart it.
-- Latency (dependent-chain) measurement: the upstream probe measures throughput only.
+## Throughput (idle card, `inkling2-rtx` stopped for ~3 min and restarted, active again)
+Upstream probe, 8192 warps x 2048 dependent m16n8k64 MMAs, 5 rounds x 30 launches, register-resident operands (this is
+instruction throughput, not attention throughput). Per-launch time 0.192-0.208 ms for all four formats; effective
+1.32-1.43 PFLOP/s each. Best-case times are identical (0.1918-0.1921 ms) and the spread between rounds (about 4-8%, clock
+variation) is larger than any difference between formats. Conclusion: E0M3 operands cost the same as E2M1 in the MMA itself.
+Dependent-chain latency was not measured separately (the upstream probe only reports throughput); add one if V3 needs it.
 
 E0M3 stays isolated: an experimental executable, never part of the engine build.
