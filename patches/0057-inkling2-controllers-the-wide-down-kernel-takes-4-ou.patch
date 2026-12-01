@@ -1,0 +1,73 @@
+From 38f00136fca946c58e448661cdc1f534788ed900 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 21:26:29 -0800
+Subject: [PATCH] inkling2 controllers: the wide down kernel takes 4 outputs x
+ 8 rows a block (BASALT_CTRL_WIDE picks another; same bits)
+
+---
+ src/models/inkling2/kernels/glue.cu | 44 +++++++++++++++++++++--------
+ 1 file changed, 33 insertions(+), 11 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/glue.cu b/src/models/inkling2/kernels/glue.cu
+index 6a8814f..d4ba610 100644
+--- a/src/models/inkling2/kernels/glue.cu
++++ b/src/models/inkling2/kernels/glue.cu
+@@ -1,3 +1,5 @@
++#include <cstring>
++#include <cstdlib>
+ // src/models/inkling2/kernels/glue.cu - Inkling 2's fused glue for a decode window: the block-residual mixes with the norm
+ // and the q8_1 rounding of the products' inputs, the loop controllers (down, up, blend, norm and rounding), the attention
+ // preparation a key/value head a block, and the attention output's convolution with the residual and the MLP's mix
+@@ -875,18 +877,38 @@ void controllers(const CtrlArgs& a, int streams, int rows, void* stream) {
+     // 3-4 rows read their inputs once for 4 outputs (they are 8 rows x 18 KB), 5+ rows once for 2 (twice the blocks, half
+     // the dots and sums on each one's chain), a lone row keeps rank blocks
+     if (rows > kDecodeRows) {   // a batch window
+-        constexpr int O = 8, RM = kDecodeRows;   // 8 outputs' weights are 72 KB of shared memory
+-        auto* k = ctrl_down_wide_kernel<O, RM>;
+-        const size_t sm = (size_t) O * kWidth * 4;
+-        static thread_local int set_dev = -1;
+-        int dev = 0;
+-        cudaGetDevice(&dev);
+-        if (set_dev != dev) {
+-            cudaFuncSetAttribute(k, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sm);
+-            set_dev = dev;
++        // BASALT_CTRL_WIDE: the wide kernel's outputs a block x rows a block (default 4x8; 8x16 was: 8 outputs' weights are 72 KB of
++        // shared memory, one block an SM). Smaller blocks run more of them at once; every shape adds the same products in
++        // the same order (the same bits).
++        static const int shape = [] {
++            const char* e = std::getenv("BASALT_CTRL_WIDE");
++            if (e == nullptr) return 3;   // 4x8: measured 9.1 us a call at six streams against 23.0 us for 8x16 (RATFIRE Stampede P6)
++            if (std::strcmp(e, "8x16") == 0) return 0;
++            if (std::strcmp(e, "4x16") == 0) return 1;
++            if (std::strcmp(e, "8x8") == 0) return 2;
++            if (std::strcmp(e, "4x8") == 0) return 3;
++            if (std::strcmp(e, "2x16") == 0) return 4;
++            return 0;
++        }();
++        const auto run = [&](auto kern, int O, int RM) {
++            const size_t sm = (size_t) O * kWidth * 4;
++            static thread_local int set_dev[5] = {-1, -1, -1, -1, -1};
++            int dev = 0;
++            cudaGetDevice(&dev);
++            if (set_dev[shape] != dev) {
++                cudaFuncSetAttribute(kern, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sm);
++                set_dev[shape] = dev;
++            }
++            if (a.rank % O) throw std::runtime_error("inkling2 controllers: rank");
++            bk::launch_pdl(kern, dim3((unsigned) (a.rank / O), (unsigned) streams, (unsigned) ((rows + RM - 1) / RM)), dim3(kDownWarps * 32), sm, s, a, rows);
++        };
++        switch (shape) {
++            case 1: run(ctrl_down_wide_kernel<4, kDecodeRows>, 4, kDecodeRows); break;
++            case 2: run(ctrl_down_wide_kernel<8, 8>, 8, 8); break;
++            case 3: run(ctrl_down_wide_kernel<4, 8>, 4, 8); break;
++            case 4: run(ctrl_down_wide_kernel<2, kDecodeRows>, 2, kDecodeRows); break;
++            default: run(ctrl_down_wide_kernel<8, kDecodeRows>, 8, kDecodeRows); break;
+         }
+-        if (a.rank % O) throw std::runtime_error("inkling2 controllers: rank");
+-        bk::launch_pdl(k, dim3((unsigned) (a.rank / O), (unsigned) streams, (unsigned) ((rows + RM - 1) / RM)), dim3(kDownWarps * 32), sm, s, a, rows);
+     } else if (rows >= 9) bk::launch_pdl(ctrl_down_kernel<2, kDecodeRows>, dim3((unsigned) a.rank / 2, (unsigned) streams, z), dim3(kDownWarps * 32), 0, s, a, rows);
+     else if (rows >= 5) bk::launch_pdl(ctrl_down_kernel<2, 8>, dim3((unsigned) a.rank / 2, (unsigned) streams, 1u), dim3(kDownWarps * 32), 0, s, a, rows);
+     else if (rows >= 3) bk::launch_pdl(ctrl_down_kernel<4, 4>, dim3((unsigned) a.rank / 4, (unsigned) streams, 1u), dim3(kDownWarps * 32), 0, s, a, rows);
+-- 
+2.56.0
+

@@ -133,6 +133,36 @@ def eager_windows(path, gap_us=300):
         print(f"  eager {'prompt' if kind else 'decode'} windows {len(r)}: wall median {walls[len(walls)//2]/1e3:.0f} us, total wall {sum(walls)/1e6:.1f} ms, "
               f"busy {sum(x[1] for x in r)/1e6:.1f} ms ({100*sum(x[1] for x in r)/max(1,sum(walls)):.0f}% of wall), kernels/window {sum(x[3] for x in r)/len(r):.0f}")
 
+def end_attribution(path):
+    """Verify/decode windows, each instant given to the kernel that finishes next (PDL dependents start early and wait in
+    griddepcontrol.wait; on a dependency chain the next finisher is the kernel doing the work)."""
+    db = sqlite3.connect(path)
+    names = dict(db.execute("select id, value from StringIds"))
+    rows = db.execute("select start, end, shortName, correlationId from CUPTI_ACTIVITY_KIND_KERNEL where graphId is not null and graphId != 0").fetchall()
+    win = defaultdict(list)
+    for s, e, n, corr in rows:
+        win[corr].append((s, e, names[n]))
+    share = defaultdict(float); total = 0
+    for ks in win.values():
+        if not any(nm == "gate_up_kernel" for _, _, nm in ks) or any(PROMPT.search(nm) for _, _, nm in ks):
+            continue
+        ks.sort(key=lambda x: x[1])
+        t = min(s for s, _, _ in ks)
+        for s, e, nm in ks:
+            if e > t:
+                share[cat(nm) if cat(nm) != "glue" else "glue:" + nm] += e - max(t, s)
+                t = e
+        total += max(e for _, e, _ in ks) - min(s for s, _, _ in ks)
+    print(f"  end-attributed verify windows: total {total / 1e6:.1f} ms")
+    agg = defaultdict(float)
+    for k, v in share.items(): agg[k.split(":")[0]] += v
+    for k, v in sorted(agg.items(), key=lambda x: -x[1]): print(f"    {k:15s} {100 * v / total:5.1f}%")
+    gl = sorted(((k, v) for k, v in share.items() if k.startswith("glue:")), key=lambda x: -x[1])[:8]
+    print("    glue kernels:", ", ".join(f"{k[5:]} {100 * v / total:.1f}%" for k, v in gl))
+
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else sys.argv[1])
-    eager_windows(sys.argv[1])
+    if len(sys.argv) > 2 and sys.argv[2] == "--end":
+        end_attribution(sys.argv[1])
+    else:
+        main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else sys.argv[1])
+        eager_windows(sys.argv[1])
