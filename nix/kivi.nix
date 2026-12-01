@@ -30,7 +30,8 @@ let
   ratfireDkv4T = ratfireDkv4 ++ patchPick [ "0045" ];   # + the NVFP4 parity tests (test-only sources)
   ratfireMem = ratfireDkv4 ++ patchPick [ "0046" "0047" ];   # RATFIRE Stampede: + the cudaMalloc trace (diagnostic build only)
   ratfirePool = ratfireDkv4 ++ patchPick [ "0048" "0049" "0050" "0051" "0052" "0053" "0054" "0057" ];   # RATFIRE Stampede: KV pool re-sized after the load
-  ratfireXtt = ratfirePool ++ patchPick [ "0055" "0056" ];   # RATFIRE Stampede P5: tiled NVFP4 expert layout (BASALT_XT_TILED=1)
+  ratfireXtt = ratfirePool ++ patchPick [ "0055" "0056" ];
+  ratfireViper = ratfireXtt ++ patchPick [ "0058" ];   # RATFIRE Viper: measurement probes (BASALT_ATTN_D_PROBE), never deployed   # RATFIRE Stampede P5: tiled NVFP4 expert layout (BASALT_XT_TILED=1)
   ratfireIq = ratfireSpec ++ [ ../patches-ratfire-iq/0301-ratfire-iq-ultra-loader-rebased-on-ratfire.patch ../patches-ratfire-iq/0302-ratfire-iq-expert-kernels-rebased-on-ratfire.patch ];
 in
 {
@@ -45,6 +46,7 @@ in
   basalt-ratfire-memtrace = mk { patches = ratfireMem; pname = "basalt-inkling2-ratfire-memtrace"; traceAllocs = true; };
   basalt-ratfire-pool = mk { patches = ratfirePool; pname = "basalt-inkling2-ratfire-pool"; };
   basalt-ratfire-xtt = mk { patches = ratfireXtt; pname = "basalt-inkling2-ratfire-xtt"; };
+  basalt-ratfire-viper-tests = mk { patches = ratfireViper; withTests = true; pname = "basalt-inkling2-ratfire-viper-tests"; };
   basalt-ratfire-xtt-tests = mk { patches = ratfireXtt; withTests = true; pname = "basalt-inkling2-ratfire-xtt-tests"; };
   basalt-ratfire-iq = mk { patches = ratfireIq; pname = "basalt-inkling2-ratfire-iq"; };
   basalt-ratfire-iq-tests = mk { patches = ratfireIq; withTests = true; pname = "basalt-inkling2-ratfire-iq-tests"; };
