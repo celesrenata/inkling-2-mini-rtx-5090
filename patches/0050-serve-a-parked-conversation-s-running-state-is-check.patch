@@ -1,0 +1,47 @@
+From 6019151b6b933c7ab4888334ac44b64c5999c3bc Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 18:38:16 -0800
+Subject: [PATCH] serve: a parked conversation's running state is checked
+ against the size its position writes, not the full ring capacity (restores no
+ longer fall back to a full re-read)
+
+---
+ src/program/serve/session_engine.cpp | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/src/program/serve/session_engine.cpp b/src/program/serve/session_engine.cpp
+index 73c0640..1a39342 100644
+--- a/src/program/serve/session_engine.cpp
++++ b/src/program/serve/session_engine.cpp
+@@ -482,6 +482,17 @@ public:
+         if (!basalt::core::running_copy_out(rs, to.data(), e)) return {basalt::model::Status::Error, e};
+         return {};
+     }
++    /// Whether a stored running state has the size this session writes at `pos`. The size grows with the position until the
++    /// rings wrap (a ring holds min(capacity, pos + one window) cells), so running_bytes() (the full capacity) is the size only
++    /// at a long position; a checkpoint at 2k is smaller. The check is exact: the layout restore_running_from reads.
++    bool running_fits(const basalt::core::CheckpointBytes& from, int64_t pos, const char* what) {
++        basalt::core::RunningState rs;
++        if (!session().running_state(pos, false, rs).ok()) return false;
++        if (from.size() == rs.bytes()) return true;
++        basalt::log::warn("basalt serve", "conversation cache: %s running state is %zu bytes, %zu expected at position %lld (full capacity %zu)",
++                          what, from.size(), rs.bytes(), (long long) pos, session().running_bytes());
++        return false;
++    }
+     /// A checkpoint's or a parked conversation's running state back into the session.
+     basalt::model::Result restore_running_from(const basalt::core::CheckpointBytes& from, int64_t pos) {
+         basalt::core::RunningState rs;
+@@ -921,8 +932,8 @@ private:
+     Flow restore_image() override {
+         const int64_t positions = (int64_t) incoming->live.ids.size();
+         // a conversation stored by a build whose running state had another layout is read again, not mounted
+-        bool sized = incoming->live.state_a.size() == rt_.session().running_bytes();
+-        for (const ConvCheckpoint& c : incoming->checkpoints) sized = sized && c.state_a.size() == rt_.session().running_bytes();
++        bool sized = rt_.running_fits(incoming->live.state_a, positions, "live");
++        for (const ConvCheckpoint& c : incoming->checkpoints) sized = sized && rt_.running_fits(c.state_a, (int64_t) c.ids.size(), "checkpoint");
+         basalt::model::Result r = sized ? rt_.session().restore_cells(incoming->kv, positions)
+                                         : basalt::model::Result{basalt::model::Status::Error, "its running state has another size"};
+         if (r.ok()) r = rt_.restore_running_from(incoming->live.state_a, positions);
+-- 
+2.56.0
+
