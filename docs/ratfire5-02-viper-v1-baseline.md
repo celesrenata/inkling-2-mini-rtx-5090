@@ -111,3 +111,28 @@ Result: no change beyond run noise (about 5%). More lookahead at BM 16 does not 
 bytes-in-flight problem. Remaining candidates for the gap are the barrier structure (all four warps run decode, QK,
 softmax, PV in lockstep between __syncthreads, with only two CTAs, eight warps, an SM) and the critical-path length of
 softmax. Patch 0060 stays as a measured experiment; do not adopt.
+
+## Compact-layout load floor (patches 0061-0063, probes 4 and 5)
+Before touching the writer, the load floor of a compact layout was measured: same d1 ring and barriers, loads only (as probe 1),
+but the cp.async addresses follow the candidate layout (contents are garbage; the existing buffers are large enough). 72 B of
+numerics a row. Order 1 4 5 x3, production stopped, us, three runs each (raw `results/ratfire5/v1-d1-probe45-bench.txt`):
+
+| keys / rows | current 80 B rows (probe 1) | head-major tiles (4) | position-major SoA (5) |
+|---|---|---|---|
+| 131,072 / 1 | 115, 120, 115 | 105, 108, 98 | 103, 105, 113 |
+| 131,072 / 8 | 152, 145, 122 | 121, 105, 105 | 110, 123, 109 |
+| 262,144 / 1 | 244, 242, 233 | 194, 189, 194 | 192, 192, 187 |
+| 262,144 / 3 | 248, 245, 236 | 199, 205, 194 | 195, 190, 196 |
+| 262,144 / 8 | 256, 239, 265 | 234, 225, 216 | 208, 232, 201 |
+
+- Head-major tile (4): per KV head and 64 positions, 4,096 B of codes then 512 B of scales in one 4,608 B block.
+- Position-major SoA (5): codes `[pos][head][64 B]` and scales `[pos][head][8 B]` in a second array (`cap * 512` B further on).
+  Scales are 8 B reads at a 64 B pitch; the 25%-sector-use worry did not materialise (the eight heads' CTAs read neighbouring
+  bytes of the same lines at about the same time).
+- Both floors fall about 20% at 262k (about -19..-21%), against the 25% byte arithmetic; head-major and position-major are
+  indistinguishable here. 8 rows are noisier (-8..-16%).
+- Position-major SoA keeps the pool's position-indexed growth, rollback and parking granularity (two ranges a position instead
+  of one) so it is the preferred candidate. Projected d1: the normal kernel is about 17% above its floor today; with the floor
+  at about 190 us the same exposed compute (about 50 us at 1 row) gives about 240-250 us against about 290 now, -14..-17%
+  on a 262k visit at 1 row, if compute stays overlapped as measured. Attention is 13-25% of a window: about 2-4% of the window.
+  This is an estimate from probes; the real reader must still decode the same quantised values and keep the same bits.

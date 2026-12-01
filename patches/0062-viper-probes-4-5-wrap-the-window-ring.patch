@@ -1,0 +1,38 @@
+From 5f5ddf6fe3a210a43dd895ae6530cf22d17a5c63 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 23:33:18 -0800
+Subject: [PATCH 62/63] viper: probes 4/5 wrap the window ring
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 4960b24..9e9fd5d 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -157,7 +157,8 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         if (probe == 3) return;
+         if (probe >= 4) {   // loads only, with a compact layout's address pattern (garbage contents; the cache buffer is large enough)
+             unsigned char* stage = ring + (size_t) slot * kStageBytes;
+-            const int ch = c0 / kChunk;
++            const int c0w = a.window > 0 ? (int) ((uint32_t) c0 % cap32) : c0;   // the window ring wraps
++            const int ch = c0w / kChunk;
+             for (int kv = 0; kv < 2; ++kv) {
+                 const uint8_t* raw = static_cast<const uint8_t*>(kv ? v_ptr : k_ptr);
+                 unsigned char* dst = stage + kv * kSlotBytes;
+@@ -173,9 +174,9 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+                     const uint8_t* sb = raw + (size_t) cap32 * (kKvHeads * 64) + (size_t) kvh * 8;
+                     if (tid < 256) {
+                         const int pos = tid >> 2, u = tid & 3;
+-                        cp16(dst + pos * 64 + u * 16, cb + (size_t) (c0 + pos) * (kKvHeads * 64) + u * 16, true);
++                        cp16(dst + pos * 64 + u * 16, cb + (size_t) (c0w + pos) * (kKvHeads * 64) + u * 16, true);
+                     }
+-                    if (tid < 64) cp8(dst + 4096 + tid * 8, sb + (size_t) (c0 + tid) * (kKvHeads * 8));
++                    if (tid < 64) cp8(dst + 4096 + tid * 8, sb + (size_t) (c0w + tid) * (kKvHeads * 8));
+                 }
+             }
+             return;
+-- 
+2.56.0
+

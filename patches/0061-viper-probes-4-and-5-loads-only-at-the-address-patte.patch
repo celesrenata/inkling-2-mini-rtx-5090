@@ -1,0 +1,82 @@
+From bf1fb448988c43dd6baae502741aae376fde282f Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 23:19:31 -0800
+Subject: [PATCH 61/63] viper: probes 4 and 5 = loads only at the address
+ pattern of a compact head-major / position-major SoA layout
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 34 +++++++++++++++++++--
+ 1 file changed, 31 insertions(+), 3 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index c5ade53..4960b24 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -60,6 +60,9 @@ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 *
+ // 2 = loads, barriers and the K/V decode, no MMA and no softmax; 3 = everything except the global loads (zeroed ring).
+ __device__ int g_d_probe = 0;
+ __device__ int g_d_ring5 = 0;
++__device__ __forceinline__ void cp8(void* dst, const void* src) {
++    asm volatile("cp.async.ca.shared.global [%0], [%1], 8;" :: "r"(attn_mma::smem_u32(dst)), "l"(src) : "memory");
++}
+ __device__ __forceinline__ void cp_wait1() { asm volatile("cp.async.wait_group 1;" ::: "memory"); }
+ template <int BM, int VER>
+ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int tiles_per_seg, int z, int z_stride,
+@@ -152,6 +155,31 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+     const int probe = g_d_probe;
+     const auto issue = [&](int slot, int c0) {
+         if (probe == 3) return;
++        if (probe >= 4) {   // loads only, with a compact layout's address pattern (garbage contents; the cache buffer is large enough)
++            unsigned char* stage = ring + (size_t) slot * kStageBytes;
++            const int ch = c0 / kChunk;
++            for (int kv = 0; kv < 2; ++kv) {
++                const uint8_t* raw = static_cast<const uint8_t*>(kv ? v_ptr : k_ptr);
++                unsigned char* dst = stage + kv * kSlotBytes;
++                if (probe == 4) {   // head-major tile: 64 positions of codes (4096 B), then their scales (512 B): one contiguous 4608 B
++                    const uint8_t* src = raw + ((size_t) ch * kKvHeads + kvh) * 4608;
++#pragma unroll
++                    for (int jj = 0; jj < 3; ++jj) {
++                        const int idx = tid + jj * 128;
++                        if (idx < 288) cp16(dst + idx * 16, src + (size_t) idx * 16, true);
++                    }
++                } else {            // 5: position-major SoA, codes [pos][head][64 B] and scales [pos][head][8 B] in a second array
++                    const uint8_t* cb = raw + (size_t) kvh * 64;
++                    const uint8_t* sb = raw + (size_t) cap32 * (kKvHeads * 64) + (size_t) kvh * 8;
++                    if (tid < 256) {
++                        const int pos = tid >> 2, u = tid & 3;
++                        cp16(dst + pos * 64 + u * 16, cb + (size_t) (c0 + pos) * (kKvHeads * 64) + u * 16, true);
++                    }
++                    if (tid < 64) cp8(dst + 4096 + tid * 8, sb + (size_t) (c0 + tid) * (kKvHeads * 8));
++                }
++            }
++            return;
++        }
+         const uint32_t base_cell = a.window > 0 ? ((uint32_t) c0 % cap32) : (uint32_t) c0;
+         unsigned char* stage = ring + (size_t) slot * kStageBytes;
+ #pragma unroll
+@@ -233,11 +261,11 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+             if (chunk + z < n_chunks) load_tensor(slot_ptr(2 * it + 3), (chunk + z) * kChunk, 1);
+             if (chunk + 2 * z < n_chunks) load_tensor(slot_ptr(2 * it + 4), (chunk + 2 * z) * kChunk, 0);
+             cp_commit();
+-            if (probe != 1) decode_base(slot_ptr(2 * it));
++            if (probe != 1 && probe < 4) decode_base(slot_ptr(2 * it));
+         } else {
+             if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
+             cp_commit();
+-            if (probe != 1) decode_stage(it & 1, 0);
++            if (probe != 1 && probe < 4) decode_stage(it & 1, 0);
+         }
+         __syncthreads();
+ 
+@@ -262,7 +290,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         }
+         if (ring5) cp_wait1();   // everything but this iteration's own group has landed: V of this chunk, K of the next
+         __syncthreads();
+-        if (probe != 1) { if (ring5) decode_base(slot_ptr(2 * it + 1) + 0); else decode_stage(it & 1, 1); }
++        if (probe != 1 && probe < 4) { if (ring5) decode_base(slot_ptr(2 * it + 1) + 0); else decode_stage(it & 1, 1); }
+ 
+         // softmax: row qrow, member qm holds the keys 4i + qm + 32h (i < 8, h < 2) of the 64
+         if (probe == 0 && qrow < BM) {
+-- 
+2.56.0
+
