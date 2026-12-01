@@ -37,3 +37,25 @@ Viper patches 0058-0071 (probes, SoA reader flag, X1 reader, comparison and nois
 only. The pool profile does not include them: `ratfirePool` picks 0048-0054 and 0057.
 OmniRoute limits (decision 2 of the P2 status: combos at 163,840 and the custom model's input/output limits) are unchanged and still need the
 user's decision.
+
+## OmniRoute limits updated (2026-12-01 03:55-04:05 PST, authorized by the user)
+Production OmniRoute (`https://omniroute.celestium.life`, management key from `/run/secrets/omniroute_management_api_key`, called from esnixi).
+Backup first: `/root/omniroute-backup-20261201-035543/` on esnixi (combos, provider-models, the Inkling connection's models).
+- **Provider model `inkling/inkling-2-mini`**: `inputTokenLimit` 163,840 -> **262,144**, by `POST /api/providers/5db4fd17-.../sync-models` (OmniRoute
+  re-reads the engine's `/v1/models` `meta.n_ctx`, now 262,144). `GET /v1/models` shows `context_length` and `max_input_tokens` 262,144.
+- **Combos `experimental/inkling` and `experimental/inkling-code`**: stored `context_length` 163,840 -> **262,144**, description text "Window 262144 is
+  the slot total (prompt plus reply)", by `PUT /api/combos/<id>` with the otherwise identical body. A diff against the backup shows these two
+  combos changed in `context_length`, `computed_context_length`, `description` and `updatedAt` only; the other 94 are identical.
+- **Not as planned in the P2 status** (input 245,760 and output 16,384): the sync sets the input limit to the engine's full window (262,144, the same
+  convention the 163,840 value had: the slot total, prompt plus reply), and the API has no field for a separate input limit or an output limit
+  (`POST /api/provider-models` accepts provider, modelId, name, format, endpoints, vision; limits are dropped). A client that sends a prompt
+  filling the window leaves no room for the reply; the engine, not OmniRoute, then ends the reply.
+- **Not raised**: `local/esnixi` and the nine `pool/tier1/*` combos (Inkling first, Qwen second) still report 163,840. Both legs
+  report 262,144; the combos' own window is stored when they were saved and I could not make it recompute (a re-save of `local/esnixi`
+  returns the same 163,840). They are the production routes for real traffic, so I left them rather than guess further against the live
+  router; raising them needs OmniRoute's own UI or source.
+- Side effect to know about: my first attempt (`POST /api/provider-models` with the limits) turned the imported `inkling-2-mini`
+  entry into a manual one and ignored the limits; it was deleted again and the provider-models list matches the backup byte for byte.
+  `local/esnixi` was re-saved twice (same content, new `updatedAt`).
+- Rollback: `PUT /api/combos/<id>` with the bodies in the backup's `api_combos.json` (context_length 163840 and the old description) and
+  `POST .../sync-models` after a restart of the engine on a 163,840 profile.
