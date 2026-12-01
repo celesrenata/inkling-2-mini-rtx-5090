@@ -1,0 +1,125 @@
+From d9ef328c4e62ff2480cdd18f7b956bb604b6e8d3 Mon Sep 17 00:00:00 2001
+From: x <a@b>
+Date: Mon, 30 Nov 2026 15:09:42 -0800
+Subject: [PATCH 44/45] inkling2: BASALT_DSPARK_W=f6 rounds the drafter block
+ products to NVFP4 with f6 scales
+
+---
+ include/basalt/kernels/nvfp4_planes.hpp |  5 ++--
+ src/kernels/cuda/nvfp4_planes.cu        | 33 ++++++++++++++++++++-----
+ src/models/inkling2/dspark.cpp          |  5 +++-
+ 3 files changed, 34 insertions(+), 9 deletions(-)
+
+diff --git a/include/basalt/kernels/nvfp4_planes.hpp b/include/basalt/kernels/nvfp4_planes.hpp
+index 074d068..a1ca04c 100644
+--- a/include/basalt/kernels/nvfp4_planes.hpp
++++ b/include/basalt/kernels/nvfp4_planes.hpp
+@@ -44,8 +44,9 @@ void from_blocks(const void* blocks, int64_t rows, int64_t K, void* planes, void
+ /// A Q8_0 matrix (ggml's 34-byte blocks, rows x K) rounded to NVFP4 planes in `planes` (distinct, `bytes` long): a global
+ /// scale gs = the matrix's largest |value| / (6 * 448) written to *scale (device FP32, the product's multiplier), per 16
+ /// values the UE4M3 scale of their largest |value| / (6 gs), codes value / (scale gs) rounded to E2M1.  For a block
+-/// drafter, whose products only shape drafts (every draft is verified exactly).
+-void from_q8(const void* q8_blocks, int64_t rows, int64_t K, void* planes, float* scale, void* stream);
++/// drafter, whose products only shape drafts (every draft is verified exactly). `rule` 1 (f6): per 16 values the UE4M3 scale
++/// of amax / (4 gs) instead when the group's squared error is smaller (a tie keeps amax / 6).
++void from_q8(const void* q8_blocks, int64_t rows, int64_t K, void* planes, float* scale, void* stream, int rule = 0);
+ 
+ /// The ggml NVFP4 blocks of a plane matrix, for products that read blocks (distinct buffers, `bytes` each).
+ void to_blocks(const void* planes, int64_t rows, int64_t K, void* blocks, void* stream);
+diff --git a/src/kernels/cuda/nvfp4_planes.cu b/src/kernels/cuda/nvfp4_planes.cu
+index fbe69ef..a55d35d 100644
+--- a/src/kernels/cuda/nvfp4_planes.cu
++++ b/src/kernels/cuda/nvfp4_planes.cu
+@@ -83,7 +83,7 @@ __global__ void q8_gs_kernel(const unsigned* __restrict__ amax, float* __restric
+     *scale = a > 0.0f ? a / (6.0f * 448.0f) : 1.0f;
+ }
+ __global__ void q8_to_planes_kernel(const uint8_t* __restrict__ blocks, int64_t rows, int64_t K, const float* __restrict__ scale,
+-                                    uint8_t* __restrict__ dst) {
++                                    uint8_t* __restrict__ dst, int rule) {
+     const int64_t ng = K / 16;
+     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+     if (i >= rows * ng) return;
+@@ -95,15 +95,36 @@ __global__ void q8_to_planes_kernel(const uint8_t* __restrict__ blocks, int64_t
+         v[j] = q8_value(blocks, r * K + g * 16 + j);
+         m = fmaxf(m, fabsf(v[j]));
+     }
+-    const __nv_fp8_storage_t sb = __nv_cvt_float_to_fp8(m / (6.0f * gs), __NV_SATFINITE, __NV_E4M3);
+-    const float sd = __half2float(__half(__nv_cvt_fp8_to_halfraw(sb, __NV_E4M3)));
+-    const float inv = sd > 0.0f ? 1.0f / (sd * gs) : 0.0f;
++    __nv_fp8_storage_t sb = __nv_cvt_float_to_fp8(m / (6.0f * gs), __NV_SATFINITE, __NV_E4M3);
++    float sd = __half2float(__half(__nv_cvt_fp8_to_halfraw(sb, __NV_E4M3)));
+     // E2M1 to nearest, ties to the even code, saturating (this file builds for sm_120, without the FP4 converts)
+     auto e2m1 = [](float x) -> uint32_t {
+         const float a = fabsf(x);
+         const uint32_t c = a <= 0.25f ? 0 : a < 0.75f ? 1 : a <= 1.25f ? 2 : a < 1.75f ? 3 : a <= 2.5f ? 4 : a < 3.5f ? 5 : a <= 5.0f ? 6 : 7;
+         return c | (x < 0.0f && c ? 8u : 0u);
+     };
++    if (rule == 1 && m > 0.0f) {
++        // f6 (the KV writer's rule, arXiv 2512.02010): the scale of amax / 4 instead when its group's squared error is smaller
++        constexpr float kE2m1[8] = {0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f};
++        const auto sse = [&](float s) {
++            const float in = s > 0.0f ? 1.0f / (s * gs) : 0.0f;
++            float e = 0.0f;
++#pragma unroll
++            for (int j = 0; j < 16; ++j) {
++                const uint32_t c = e2m1(v[j] * in);
++                const float r = (c & 8u ? -kE2m1[c & 7u] : kE2m1[c & 7u]) * s * gs;
++                e = fmaf(v[j] - r, v[j] - r, e);
++            }
++            return e;
++        };
++        const __nv_fp8_storage_t sb4 = __nv_cvt_float_to_fp8(m / (4.0f * gs), __NV_SATFINITE, __NV_E4M3);
++        const float sd4 = __half2float(__half(__nv_cvt_fp8_to_halfraw(sb4, __NV_E4M3)));
++        if (sse(sd4) < sse(sd)) {
++            sb = sb4;
++            sd = sd4;
++        }
++    }
++    const float inv = sd > 0.0f ? 1.0f / (sd * gs) : 0.0f;
+     uint32_t w[2] = {0, 0};
+ #pragma unroll
+     for (int j = 0; j < 8; ++j) {
+@@ -145,7 +166,7 @@ void from_blocks(const void* blocks, int64_t rows, int64_t K, void* planes, void
+     }
+ }
+ 
+-void from_q8(const void* q8_blocks, int64_t rows, int64_t K, void* planes, float* scale, void* stream) {
++void from_q8(const void* q8_blocks, int64_t rows, int64_t K, void* planes, float* scale, void* stream, int rule) {
+     if (!fits(rows, K) || K % 32 != 0) {
+         basalt::log::error("basalt", "nvfp4p::from_q8: %lld x %lld", (long long) rows, (long long) K);
+         std::exit(1);
+@@ -156,7 +177,7 @@ void from_q8(const void* q8_blocks, int64_t rows, int64_t K, void* planes, float
+     q8_amax_kernel<<<1024, 256, 0, s>>>((const uint8_t*) q8_blocks, rows * K, amax);
+     q8_gs_kernel<<<1, 1, 0, s>>>(amax, scale);
+     const int64_t n = rows * (K / 16);
+-    q8_to_planes_kernel<<<(unsigned) ((n + 255) / 256), 256, 0, s>>>((const uint8_t*) q8_blocks, rows, K, scale, (uint8_t*) planes);
++    q8_to_planes_kernel<<<(unsigned) ((n + 255) / 256), 256, 0, s>>>((const uint8_t*) q8_blocks, rows, K, scale, (uint8_t*) planes, rule);
+ }
+ 
+ }  // namespace basalt::kernels::nvfp4p
+diff --git a/src/models/inkling2/dspark.cpp b/src/models/inkling2/dspark.cpp
+index f04042e..07106f0 100644
+--- a/src/models/inkling2/dspark.cpp
++++ b/src/models/inkling2/dspark.cpp
+@@ -282,6 +282,9 @@ model::Result DsparkWeights::finish(const void* head_q8, const uint16_t* emb, co
+         // the block's products rounded from their Q8_0 to NVFP4 planes in place (the planes are shorter), through a copy of
+         // each: the drafts' precision only, every draft is verified exactly; about half the bytes a block reads
+         const uint64_t ff = (uint64_t) geo.n_ff;
++        // BASALT_DSPARK_W=f6: the planes' scales by the f6 rule (best of amax / 6 and amax / 4 per 16 values); else amax / 6
++        static const int rule = [] { const char* e = std::getenv("BASALT_DSPARK_W"); return e && std::string(e) == "f6" ? 1 : 0; }();
++        if (rule) basalt::log::info("basalt inkling2", "drafter: block products rounded to NVFP4 with f6 scales (BASALT_DSPARK_W=f6)");
+         void* tmp = nullptr;
+         if (cudaMalloc(&tmp, q8_bytes(ff, kE)) != cudaSuccess) throw std::runtime_error("out of device memory rounding its products");
+         for (DsparkLayer& L : layer) {
+@@ -291,7 +294,7 @@ model::Result DsparkWeights::finish(const void* head_q8, const uint16_t* emb, co
+                 {L.wq, kQ, kE}, {L.wk, kKV, kE}, {L.wv, kKV, kE}, {L.wo, kE, kQ}, {L.gate, ff, kE}, {L.up, ff, kE}, {L.down, kE, ff}};
+             for (int i = 0; i < kFp4Mats; ++i) {
+                 cudaMemcpyAsync(tmp, m[i].w, q8_bytes(m[i].rows, m[i].K), cudaMemcpyDeviceToDevice, s);
+-                bk::nvfp4p::from_q8(tmp, (int64_t) m[i].rows, (int64_t) m[i].K, m[i].w, L.fp4_scale + i, s);
++                bk::nvfp4p::from_q8(tmp, (int64_t) m[i].rows, (int64_t) m[i].K, m[i].w, L.fp4_scale + i, s, rule);
+             }
+         }
+         const cudaError_t e = cudaStreamSynchronize(s);
+-- 
+2.56.0
+

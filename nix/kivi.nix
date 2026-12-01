@@ -24,6 +24,10 @@ let
   # RATFIRE II: ratfireSpec plus the GSQ-RCO loader and IQ/Q2_0 expert kernels rebased on it (patches-ratfire-iq)
   # RATFIRE II: ratfireSpec plus 0042 (BASALT_DSPARK_KV=int8: int8 drafter full-attention cache under NVFP4 main KV)
   ratfireDkv = ratfireSpec ++ patchPick [ "0042" ];
+  # RATFIRE Scurry: ratfireDkv plus 0043 (BASALT_DSPARK_KV=nvfp4: NVFP4 f6 drafter full-attention cache) and 0044
+  # (BASALT_DSPARK_W=f6: the drafter's block products rounded to NVFP4 with f6 scales); both off unless their variable is set
+  ratfireDkv4 = ratfireDkv ++ patchPick [ "0043" "0044" ];
+  ratfireDkv4T = ratfireDkv4 ++ patchPick [ "0045" ];   # + the NVFP4 parity tests (test-only sources)
   ratfireIq = ratfireSpec ++ [ ../patches-ratfire-iq/0301-ratfire-iq-ultra-loader-rebased-on-ratfire.patch ../patches-ratfire-iq/0302-ratfire-iq-expert-kernels-rebased-on-ratfire.patch ];
 in
 {
@@ -33,6 +37,8 @@ in
   basalt-ratfire-mx = mk { patches = ratfireMx; pname = "basalt-inkling2-ratfire-mx"; };
   basalt-ratfire-mx-tests = mk { patches = ratfireMx; withTests = true; pname = "basalt-inkling2-ratfire-mx-tests"; };
   basalt-ratfire-dkv = mk { patches = ratfireDkv; pname = "basalt-inkling2-ratfire-dkv"; };
+  basalt-ratfire-dkv4 = mk { patches = ratfireDkv4; pname = "basalt-inkling2-ratfire-dkv4"; };
+  basalt-ratfire-dkv4-tests = mk { patches = ratfireDkv4T; withTests = true; pname = "basalt-inkling2-ratfire-dkv4-tests"; extraTestBins = [ "gqa_window_parity" ]; };
   basalt-ratfire-iq = mk { patches = ratfireIq; pname = "basalt-inkling2-ratfire-iq"; };
   basalt-ratfire-iq-tests = mk { patches = ratfireIq; withTests = true; pname = "basalt-inkling2-ratfire-iq-tests"; };
   basalt-ratfire-spec = mk { patches = ratfireSpec; pname = "basalt-inkling2-ratfire-spec"; };

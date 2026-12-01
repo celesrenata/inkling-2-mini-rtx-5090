@@ -1,0 +1,9 @@
+dspark_parity rc=0
+gqa_window_parity rc=0
+gqa_window_bench rc=0
+probe i8-6x256k rc=0 | basalt inkling2: card plan: 28.12 GiB free; experts 12.84 GiB, the slots' own 0.74 GiB (125.7 MiB each), shared and spare 3.46 GiB, the least pool 0.23 GiB | basalt inkling2: KV pool: 11352 MiB, 958416 positions across the 6 slots (159736 a slot when all are full; one slot can reach 262144)
+probe f4-6x256k rc=0 | basalt inkling2: card plan: 28.12 GiB free; experts 12.84 GiB, the slots' own 0.74 GiB (125.7 MiB each), shared and spare 3.46 GiB, the least pool 0.23 GiB | basalt inkling2: KV pool: 11352 MiB, 1042020 positions across the 6 slots (173670 a slot when all are full; one slot can reach 262144)
+probe f4w6-6x256k rc=0 | basalt inkling2: card plan: 28.12 GiB free; experts 12.84 GiB, the slots' own 0.74 GiB (125.7 MiB each), shared and spare 3.46 GiB, the least pool 0.23 GiB | basalt inkling2: KV pool: 11352 MiB, 1042020 positions across the 6 slots (173670 a slot when all are full; one slot can reach 262144)
+probe i8-4x256k rc=0 | basalt inkling2: card plan: 28.12 GiB free; experts 12.84 GiB, the slots' own 0.49 GiB (125.7 MiB each), shared and spare 3.46 GiB, the least pool 0.16 GiB | basalt inkling2: KV pool: 11603 MiB, 983040 positions across the 4 slots (245760 a slot when all are full; one slot can reach 262144)
+probe f4-4x256k rc=0 | basalt inkling2: card plan: 28.12 GiB free; experts 12.84 GiB, the slots' own 0.49 GiB (125.7 MiB each), shared and spare 3.46 GiB, the least pool 0.16 GiB | basalt inkling2: KV pool: 11603 MiB, 1048576 positions across the 4 slots (262144 a slot when all are full; one slot can reach 262144)
+probe f4-1x1m rc=0 | basalt inkling2: card plan: 28.18 GiB free; experts 12.84 GiB, the slots' own 0.12 GiB (125.7 MiB each), shared and spare 3.08 GiB, the least pool 0.04 GiB | basalt inkling2: KV pool: 12421 MiB, 1048576 positions across the 1 slot (1048576 a slot when all are full; one slot can reach 1048576)

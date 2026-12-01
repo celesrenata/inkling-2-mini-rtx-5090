@@ -1,0 +1,38 @@
+mix (layer contexts)               max abs 7.182e-07  max rel 1.173e-07  ok
+mix (Markov context ring)          max abs 6.330e-07  max rel 1.258e-07  ok
+mix positions                      ok
+mix row 3 alone: same bits         ok
+mix, 8 rows                            3.46 us    170.5 GB/s
+block inputs (anchor row)          max abs 3.118e-07  max rel 8.216e-08  ok
+block inputs (masks, positions, start) ok
+block inputs                           2.45 us     35.8 GB/s
+Markov step (state)                max abs 1.082e-07  max rel 1.101e-07  ok
+Markov step (latent)               max abs 1.548e-07  max rel 1.548e-07  ok
+Markov step                            3.03 us    262.8 GB/s
+head: exact logits                 max abs 1.521e-06  max rel 1.179e-07  ok
+head: planted                      0 of 84 picks differ from the exact head; probability worst abs error 1.994e-02
+head: planted picks are the exact head's ok
+head: planted probabilities        ok
+head: six near-best rows together  0 of 42 picks differ from the exact head
+head: near-best rows of one token tile ok
+head: a tie takes the lower row    ok
+head: unplanted                    0 of 28 picks differ from the exact head (flat logits, the overflow path)
+head: the pick's w1 row copied out ok
+head base, 7 rows                    170.46 us    877.9 GB/s
+head pick, one draft (flat)           56.43 us    312.0 GB/s
+head pick, one draft (planted)        13.34 us   1319.4 GB/s
+head, a block of 7 drafts            265.16 us    965.8 GB/s
+fold (Q8_0 rows)                   worst error / block max 4.321e-03  ok
+fold bias                          max abs 2.417e-08  max rel 1.819e-07  ok
+folds (once at load)                6685.75 us    154.6 GB/s
+recurrence split                   ok
+batched Markov + head vs solo (B=2,4,8,64, plain & PDL) ok
+  head pick batch, one draft of 64 slots:    207.4 us
+head base batch == head base (bits) ok
+  head base batch   8 columns:    107.4 us
+  head base batch 128 columns:    431.8 us
+  head base batch 256 columns:    933.7 us
+kv commit int8: 256 groups of 64, max |code x scale - fp16 value| 0.536 of a step
+block qk prep int8: 256 groups of 64, max |code x scale - fp16 value| 0.536 of a step
+block qk prep int8: 256 groups of 64, max |code x scale - fp16 value| 0.532 of a step
+inkling2_dspark_parity: 0 failures

@@ -1,0 +1,222 @@
+basalt: system: Linux, CUDA driver 13.5 / runtime 13.3
+basalt: gpus: GPU
+basalt load: planning
+basalt inkling2: drafter: DSpark, 3 layers reading target visits 5, 23, 41, 0.49 GiB on the GPU (NVFP4 block products, Q8_0 context projections, the screen's copies), 102 MB of token rows in host memory
+basalt inkling2: card plan: 28.18 GiB free; experts 12.84 GiB, the slots' own 0.12 GiB (125.7 MiB each), shared and spare 3.08 GiB, the least pool 0.04 GiB
+basalt inkling2: KV pool: 12421 MiB, 1048576 positions across the 1 slot (1048576 a slot when all are full; one slot can reach 1048576)
+basalt inkling2: weights on the GPU: dense 1.14 GiB, experts 12.81 GiB; the embedding in host memory (0.86 GiB)
+basalt load: total 16338203872
+basalt load: weights 0 16338203872
+basalt load: share cuda0 0 15313906912
+basalt load: share ram 0 1024296960
+basalt load: stages cuda0 ram
+basalt load: into cuda0
+basalt load: weights 173277184 16338203872
+basalt load: share cuda0 22282240 15313906912
+basalt load: weights 348782592 16338203872
+basalt load: share cuda0 46792704 15313906912
+basalt load: weights 514195456 16338203872
+basalt load: share cuda0 77987840 15313906912
+basalt load: weights 694157312 16338203872
+basalt load: share cuda0 106954752 15313906912
+basalt load: weights 861798400 16338203872
+basalt load: share cuda0 140378112 15313906912
+basalt load: weights 1039532032 16338203872
+basalt load: share cuda0 167116800 15313906912
+basalt load: share ram 1024296960 1024296960
+basalt load: weights 1211467776 16338203872
+basalt load: share cuda0 187170816 15313906912
+basalt load: weights 1376356352 16338203872
+basalt load: share cuda0 352059392 15313906912
+basalt load: weights 1540967808 16338203872
+basalt load: share cuda0 516670848 15313906912
+basalt load: weights 1707806496 16338203872
+basalt load: share cuda0 683509536 15313906912
+basalt load: weights 1871347360 16338203872
+basalt load: share cuda0 847050400 15313906912
+basalt load: weights 2035625632 16338203872
+basalt load: share cuda0 1011328672 15313906912
+basalt load: weights 2199916576 16338203872
+basalt load: share cuda0 1175619616 15313906912
+basalt load: weights 2363736736 16338203872
+basalt load: share cuda0 1339439776 15313906912
+basalt load: weights 2528962208 16338203872
+basalt load: share cuda0 1504665248 15313906912
+basalt load: weights 2695194240 16338203872
+basalt load: share cuda0 1670897280 15313906912
+basalt load: weights 2860916944 16338203872
+basalt load: share cuda0 1836619984 15313906912
+basalt load: weights 3026639648 16338203872
+basalt load: share cuda0 2002342688 15313906912
+basalt load: weights 3192362352 16338203872
+basalt load: share cuda0 2168065392 15313906912
+basalt load: weights 3358085056 16338203872
+basalt load: share cuda0 2333788096 15313906912
+basalt load: weights 3523807760 16338203872
+basalt load: share cuda0 2499510800 15313906912
+basalt load: weights 3689530464 16338203872
+basalt load: share cuda0 2665233504 15313906912
+basalt load: weights 3855253168 16338203872
+basalt load: share cuda0 2830956208 15313906912
+basalt load: weights 4020975872 16338203872
+basalt load: share cuda0 2996678912 15313906912
+basalt load: weights 4186698576 16338203872
+basalt load: share cuda0 3162401616 15313906912
+basalt load: weights 4352421280 16338203872
+basalt load: share cuda0 3328124320 15313906912
+basalt load: weights 4518143984 16338203872
+basalt load: share cuda0 3493847024 15313906912
+basalt load: weights 4683866688 16338203872
+basalt load: share cuda0 3659569728 15313906912
+basalt load: weights 4849589392 16338203872
+basalt load: share cuda0 3825292432 15313906912
+basalt load: weights 5015312096 16338203872
+basalt load: share cuda0 3991015136 15313906912
+basalt load: weights 5181034800 16338203872
+basalt load: share cuda0 4156737840 15313906912
+basalt load: weights 5346757504 16338203872
+basalt load: share cuda0 4322460544 15313906912
+basalt load: weights 5512480208 16338203872
+basalt load: share cuda0 4488183248 15313906912
+basalt load: weights 5678202912 16338203872
+basalt load: share cuda0 4653905952 15313906912
+basalt load: weights 5843925616 16338203872
+basalt load: share cuda0 4819628656 15313906912
+basalt load: weights 6009648320 16338203872
+basalt load: share cuda0 4985351360 15313906912
+basalt load: weights 6175371024 16338203872
+basalt load: share cuda0 5151074064 15313906912
+basalt load: weights 6341093728 16338203872
+basalt load: share cuda0 5316796768 15313906912
+basalt load: weights 6506816432 16338203872
+basalt load: share cuda0 5482519472 15313906912
+basalt load: weights 6672539136 16338203872
+basalt load: share cuda0 5648242176 15313906912
+basalt load: weights 6838261840 16338203872
+basalt load: share cuda0 5813964880 15313906912
+basalt load: weights 7003984544 16338203872
+basalt load: share cuda0 5979687584 15313906912
+basalt load: weights 7169707248 16338203872
+basalt load: share cuda0 6145410288 15313906912
+basalt load: weights 7335429952 16338203872
+basalt load: share cuda0 6311132992 15313906912
+basalt load: weights 7501152656 16338203872
+basalt load: share cuda0 6476855696 15313906912
+basalt load: weights 7666875360 16338203872
+basalt load: share cuda0 6642578400 15313906912
+basalt load: weights 7832598064 16338203872
+basalt load: share cuda0 6808301104 15313906912
+basalt load: weights 7998320768 16338203872
+basalt load: share cuda0 6974023808 15313906912
+basalt load: weights 8164043472 16338203872
+basalt load: share cuda0 7139746512 15313906912
+basalt load: weights 8329766176 16338203872
+basalt load: share cuda0 7305469216 15313906912
+basalt load: weights 8495488880 16338203872
+basalt load: share cuda0 7471191920 15313906912
+basalt load: weights 8661211584 16338203872
+basalt load: share cuda0 7636914624 15313906912
+basalt load: weights 8826934288 16338203872
+basalt load: share cuda0 7802637328 15313906912
+basalt load: weights 8992656992 16338203872
+basalt load: share cuda0 7968360032 15313906912
+basalt load: weights 9158379696 16338203872
+basalt load: share cuda0 8134082736 15313906912
+basalt load: weights 9324102400 16338203872
+basalt load: share cuda0 8299805440 15313906912
+basalt load: weights 9489825104 16338203872
+basalt load: share cuda0 8465528144 15313906912
+basalt load: weights 9655547808 16338203872
+basalt load: share cuda0 8631250848 15313906912
+basalt load: weights 9821270512 16338203872
+basalt load: share cuda0 8796973552 15313906912
+basalt load: weights 9986993216 16338203872
+basalt load: share cuda0 8962696256 15313906912
+basalt load: weights 10152715920 16338203872
+basalt load: share cuda0 9128418960 15313906912
+basalt load: weights 10318438624 16338203872
+basalt load: share cuda0 9294141664 15313906912
+basalt load: weights 10484161328 16338203872
+basalt load: share cuda0 9459864368 15313906912
+basalt load: weights 10649884032 16338203872
+basalt load: share cuda0 9625587072 15313906912
+basalt load: weights 10815606736 16338203872
+basalt load: share cuda0 9791309776 15313906912
+basalt load: weights 10981329440 16338203872
+basalt load: share cuda0 9957032480 15313906912
+basalt load: weights 11147052144 16338203872
+basalt load: share cuda0 10122755184 15313906912
+basalt load: weights 11312774848 16338203872
+basalt load: share cuda0 10288477888 15313906912
+basalt load: weights 11478497552 16338203872
+basalt load: share cuda0 10454200592 15313906912
+basalt load: weights 11644220256 16338203872
+basalt load: share cuda0 10619923296 15313906912
+basalt load: weights 11809942960 16338203872
+basalt load: share cuda0 10785646000 15313906912
+basalt load: weights 11975665664 16338203872
+basalt load: share cuda0 10951368704 15313906912
+basalt load: weights 12141388368 16338203872
+basalt load: share cuda0 11117091408 15313906912
+basalt load: weights 12307111072 16338203872
+basalt load: share cuda0 11282814112 15313906912
+basalt load: weights 12472833776 16338203872
+basalt load: share cuda0 11448536816 15313906912
+basalt load: weights 12638556480 16338203872
+basalt load: share cuda0 11614259520 15313906912
+basalt load: weights 12804279184 16338203872
+basalt load: share cuda0 11779982224 15313906912
+basalt load: weights 12970001888 16338203872
+basalt load: share cuda0 11945704928 15313906912
+basalt load: weights 13135724592 16338203872
+basalt load: share cuda0 12111427632 15313906912
+basalt load: weights 13301447296 16338203872
+basalt load: share cuda0 12277150336 15313906912
+basalt load: weights 13467170000 16338203872
+basalt load: share cuda0 12442873040 15313906912
+basalt load: weights 13632892704 16338203872
+basalt load: share cuda0 12608595744 15313906912
+basalt load: weights 13798615408 16338203872
+basalt load: share cuda0 12774318448 15313906912
+basalt load: weights 13964338112 16338203872
+basalt load: share cuda0 12940041152 15313906912
+basalt load: weights 14130060816 16338203872
+basalt load: share cuda0 13105763856 15313906912
+basalt load: weights 14295783520 16338203872
+basalt load: share cuda0 13271486560 15313906912
+basalt load: weights 14461506224 16338203872
+basalt load: share cuda0 13437209264 15313906912
+basalt load: weights 14627228928 16338203872
+basalt load: share cuda0 13602931968 15313906912
+basalt load: weights 14792951632 16338203872
+basalt load: share cuda0 13768654672 15313906912
+basalt load: weights 14958674336 16338203872
+basalt load: share cuda0 13934377376 15313906912
+basalt load: weights 15124397040 16338203872
+basalt load: share cuda0 14100100080 15313906912
+basalt load: weights 15290119744 16338203872
+basalt load: share cuda0 14265822784 15313906912
+basalt load: weights 15455842448 16338203872
+basalt load: share cuda0 14431545488 15313906912
+basalt load: weights 15621565152 16338203872
+basalt load: share cuda0 14597268192 15313906912
+basalt load: weights 15787287856 16338203872
+basalt load: share cuda0 14762990896 15313906912
+basalt load: weights 15953010560 16338203872
+basalt load: share cuda0 14928713600 15313906912
+basalt load: weights 16118733264 16338203872
+basalt load: share cuda0 15094436304 15313906912
+basalt load: weights 16284455968 16338203872
+basalt load: share cuda0 15260159008 15313906912
+basalt load: share cuda0 15313906912 15313906912
+basalt load: into ram
+basalt loader: the cards' share is read (14.89 GiB in 1.7 s); RAM next
+basalt load: weights 16338203872 16338203872
+basalt serve: 14288 MiB of VRAM free with everything loaded
+INFO logit_bias=200058 context=1048576 spec=16 mtp_max=0 lookup=0 engine=0.5.7
+INFO eos_ids=200006
+INFO text_prompt=1
+INFO commit=unknown cpu_l3=0-2,12-14;3-5,15-17;6-8,18-20;9-11,21-23
+basalt serve: checkpoint pool: 24 checkpoints of 112.9 MiB and one for a save, 2823 MiB page-locked
+INFO quant=NVFP4 gpus=0000:0C:00.0 expert_slots=3072 expert_slots_primary=3072 ram_experts_mib=0 kv=nvfp4 spill_experts=0 spill_total=3072 spill_bytes=0
+READY 1048576 stop

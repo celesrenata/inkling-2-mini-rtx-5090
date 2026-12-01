@@ -1,0 +1,8 @@
+nohup: ignoring input
+engine log idle for 25s
+bench N1-live rc=0
+ratfire2: start limit: 1 starts in the last 10 min, window needs 5 of 5
+preflight failed: preflight ok: c1 bin=/nix/store/y38klx14ph0x6ghknkwy3n8v847jcw74-basalt-inkling2-ratfire-dkv4-0.5.7/bin/basalt model=/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt
+preflight ok: c2 bin=/nix/store/y38klx14ph0x6ghknkwy3n8v847jcw74-basalt-inkling2-ratfire-dkv4-0.5.7/bin/basalt model=/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt
+preflight ok: c3 bin=/nix/store/y38klx14ph0x6ghknkwy3n8v847jcw74-basalt-inkling2-ratfire-dkv4-0.5.7/bin/basalt model=/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt
+preflight ok: c4 bin=/nix/store/y38klx14ph0x6ghknkwy3n8v847jcw74-basalt-inkling2-ratfire-dkv4-0.5.7/bin/basalt model=/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt

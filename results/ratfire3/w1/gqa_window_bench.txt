@@ -1,0 +1,95 @@
+gqa_window_attn: max abs 0.00117 rel 0.068 vs double over 14 windows of 32 rows
+gqa_window_attn: rows bitwise the same at every width 1-32: yes (0 of 448 differ)
+gqa_window_attn: a deep window's rows bitwise their one-row windows: yes (0 of 96 differ)
+gqa_window_attn hash: 966f4088b1f5f753 (bits against the frozen hash: identical)
+gqa_window_attn_segs: 64 segments of 5 rows in one launch = each alone: yes (0 differ)
+bench: window attention, 64 segments x 5 rows in one launch: 482.3 us
+gqa_window_attn int8: bitwise the fp16 path on the decoded cache: yes (0 of 14 windows differ)
+gqa_window_attn int8: max abs 0.00114 vs double on the decoded cache
+gqa_window_attn int8: rows bitwise the same at widths 1, 3, 8, 17, 32: yes (0 of 70 differ)
+gqa_window_attn_segs: segments bitwise their solo calls (int8 x 3, fp16 rings x 2): yes (0 of 5 differ)
+gqa_window_attn_segs: segment 1 read with segment 0's scales differs: yes
+bench: window attention fp16 1 rows x 4096 cells (24 x 128 heads, 8 KV): 17.7 us, 946 GB/s of K/V read once
+bench: window attention int8 1 rows x 4096 cells (24 x 128 heads, 8 KV): 17.9 us, 484 GB/s of K/V read once
+bench: window attention fp16 5 rows x 4096 cells (24 x 128 heads, 8 KV): 24.3 us, 691 GB/s of K/V read once
+bench: window attention int8 5 rows x 4096 cells (24 x 128 heads, 8 KV): 24.7 us, 351 GB/s of K/V read once
+bench: window attention fp16 8 rows x 4096 cells (24 x 128 heads, 8 KV): 32.0 us, 524 GB/s of K/V read once
+bench: window attention int8 8 rows x 4096 cells (24 x 128 heads, 8 KV): 32.8 us, 263 GB/s of K/V read once
+bench: window attention fp16 16 rows x 4096 cells (24 x 128 heads, 8 KV): 47.6 us, 352 GB/s of K/V read once
+bench: window attention int8 16 rows x 4096 cells (24 x 128 heads, 8 KV): 49.0 us, 176 GB/s of K/V read once
+bench: window attention fp16 32 rows x 4096 cells (24 x 128 heads, 8 KV): 85.6 us, 196 GB/s of K/V read once
+bench: window attention int8 32 rows x 4096 cells (24 x 128 heads, 8 KV): 83.7 us, 103 GB/s of K/V read once
+bench: window attention fp16 1 rows x 8192 cells (24 x 128 heads, 8 KV): 24.8 us, 1351 GB/s of K/V read once
+bench: window attention int8 1 rows x 8192 cells (24 x 128 heads, 8 KV): 26.2 us, 661 GB/s of K/V read once
+bench: window attention fp16 5 rows x 8192 cells (24 x 128 heads, 8 KV): 31.6 us, 1060 GB/s of K/V read once
+bench: window attention int8 5 rows x 8192 cells (24 x 128 heads, 8 KV): 32.8 us, 527 GB/s of K/V read once
+bench: window attention fp16 8 rows x 8192 cells (24 x 128 heads, 8 KV): 33.3 us, 1008 GB/s of K/V read once
+bench: window attention int8 8 rows x 8192 cells (24 x 128 heads, 8 KV): 35.5 us, 487 GB/s of K/V read once
+bench: window attention fp16 16 rows x 8192 cells (24 x 128 heads, 8 KV): 47.6 us, 706 GB/s of K/V read once
+bench: window attention int8 16 rows x 8192 cells (24 x 128 heads, 8 KV): 50.3 us, 344 GB/s of K/V read once
+bench: window attention fp16 32 rows x 8192 cells (24 x 128 heads, 8 KV): 77.4 us, 434 GB/s of K/V read once
+bench: window attention int8 32 rows x 8192 cells (24 x 128 heads, 8 KV): 92.1 us, 188 GB/s of K/V read once
+bench: window attention fp16 1 rows x 16384 cells (24 x 128 heads, 8 KV): 39.6 us, 1694 GB/s of K/V read once
+bench: window attention int8 1 rows x 16384 cells (24 x 128 heads, 8 KV): 42.7 us, 810 GB/s of K/V read once
+bench: window attention fp16 5 rows x 16384 cells (24 x 128 heads, 8 KV): 46.2 us, 1452 GB/s of K/V read once
+bench: window attention int8 5 rows x 16384 cells (24 x 128 heads, 8 KV): 49.4 us, 701 GB/s of K/V read once
+bench: window attention fp16 8 rows x 16384 cells (24 x 128 heads, 8 KV): 45.1 us, 1489 GB/s of K/V read once
+bench: window attention int8 8 rows x 16384 cells (24 x 128 heads, 8 KV): 49.2 us, 704 GB/s of K/V read once
+bench: window attention fp16 16 rows x 16384 cells (24 x 128 heads, 8 KV): 65.6 us, 1023 GB/s of K/V read once
+bench: window attention int8 16 rows x 16384 cells (24 x 128 heads, 8 KV): 76.8 us, 450 GB/s of K/V read once
+bench: window attention fp16 32 rows x 16384 cells (24 x 128 heads, 8 KV): 120.2 us, 558 GB/s of K/V read once
+bench: window attention int8 32 rows x 16384 cells (24 x 128 heads, 8 KV): 109.8 us, 315 GB/s of K/V read once
+bench: window attention fp16 1 rows x 32768 cells (24 x 128 heads, 8 KV): 116.0 us, 1157 GB/s of K/V read once
+bench: window attention int8 1 rows x 32768 cells (24 x 128 heads, 8 KV): 75.9 us, 912 GB/s of K/V read once
+bench: window attention fp16 5 rows x 32768 cells (24 x 128 heads, 8 KV): 130.6 us, 1028 GB/s of K/V read once
+bench: window attention int8 5 rows x 32768 cells (24 x 128 heads, 8 KV): 95.5 us, 725 GB/s of K/V read once
+bench: window attention fp16 8 rows x 32768 cells (24 x 128 heads, 8 KV): 135.3 us, 992 GB/s of K/V read once
+bench: window attention int8 8 rows x 32768 cells (24 x 128 heads, 8 KV): 77.8 us, 890 GB/s of K/V read once
+bench: window attention fp16 16 rows x 32768 cells (24 x 128 heads, 8 KV): 235.9 us, 569 GB/s of K/V read once
+bench: window attention int8 16 rows x 32768 cells (24 x 128 heads, 8 KV): 116.4 us, 595 GB/s of K/V read once
+bench: window attention fp16 32 rows x 32768 cells (24 x 128 heads, 8 KV): 341.4 us, 393 GB/s of K/V read once
+bench: window attention int8 32 rows x 32768 cells (24 x 128 heads, 8 KV): 195.6 us, 354 GB/s of K/V read once
+bench: window attention fp16 1 rows x 65536 cells (24 x 128 heads, 8 KV): 220.8 us, 1216 GB/s of K/V read once
+bench: window attention int8 1 rows x 65536 cells (24 x 128 heads, 8 KV): 167.0 us, 829 GB/s of K/V read once
+bench: window attention fp16 5 rows x 65536 cells (24 x 128 heads, 8 KV): 237.6 us, 1130 GB/s of K/V read once
+bench: window attention int8 5 rows x 65536 cells (24 x 128 heads, 8 KV): 169.1 us, 818 GB/s of K/V read once
+bench: window attention fp16 8 rows x 65536 cells (24 x 128 heads, 8 KV): 263.1 us, 1020 GB/s of K/V read once
+bench: window attention int8 8 rows x 65536 cells (24 x 128 heads, 8 KV): 172.1 us, 804 GB/s of K/V read once
+bench: window attention fp16 16 rows x 65536 cells (24 x 128 heads, 8 KV): 427.8 us, 628 GB/s of K/V read once
+bench: window attention int8 16 rows x 65536 cells (24 x 128 heads, 8 KV): 283.9 us, 488 GB/s of K/V read once
+bench: window attention fp16 32 rows x 65536 cells (24 x 128 heads, 8 KV): 610.5 us, 440 GB/s of K/V read once
+bench: window attention int8 32 rows x 65536 cells (24 x 128 heads, 8 KV): 402.3 us, 344 GB/s of K/V read once
+bench: window attention fp16 1 rows x 102400 cells (24 x 128 heads, 8 KV): 356.2 us, 1177 GB/s of K/V read once
+bench: window attention int8 1 rows x 102400 cells (24 x 128 heads, 8 KV): 234.4 us, 922 GB/s of K/V read once
+bench: window attention fp16 5 rows x 102400 cells (24 x 128 heads, 8 KV): 359.9 us, 1165 GB/s of K/V read once
+bench: window attention int8 5 rows x 102400 cells (24 x 128 heads, 8 KV): 282.5 us, 766 GB/s of K/V read once
+bench: window attention fp16 8 rows x 102400 cells (24 x 128 heads, 8 KV): 361.3 us, 1161 GB/s of K/V read once
+bench: window attention int8 8 rows x 102400 cells (24 x 128 heads, 8 KV): 252.8 us, 856 GB/s of K/V read once
+bench: window attention fp16 16 rows x 102400 cells (24 x 128 heads, 8 KV): 645.2 us, 650 GB/s of K/V read once
+bench: window attention int8 16 rows x 102400 cells (24 x 128 heads, 8 KV): 409.0 us, 529 GB/s of K/V read once
+bench: window attention fp16 32 rows x 102400 cells (24 x 128 heads, 8 KV): 924.9 us, 453 GB/s of K/V read once
+bench: window attention int8 32 rows x 102400 cells (24 x 128 heads, 8 KV): 571.5 us, 378 GB/s of K/V read once
+bench: window attention fp16 1 rows x 131072 cells (24 x 128 heads, 8 KV): 429.1 us, 1251 GB/s of K/V read once
+bench: window attention int8 1 rows x 131072 cells (24 x 128 heads, 8 KV): 314.9 us, 879 GB/s of K/V read once
+bench: window attention fp16 5 rows x 131072 cells (24 x 128 heads, 8 KV): 448.2 us, 1198 GB/s of K/V read once
+bench: window attention int8 5 rows x 131072 cells (24 x 128 heads, 8 KV): 344.9 us, 803 GB/s of K/V read once
+bench: window attention fp16 8 rows x 131072 cells (24 x 128 heads, 8 KV): 445.2 us, 1206 GB/s of K/V read once
+bench: window attention int8 8 rows x 131072 cells (24 x 128 heads, 8 KV): 313.1 us, 884 GB/s of K/V read once
+bench: window attention fp16 16 rows x 131072 cells (24 x 128 heads, 8 KV): 796.4 us, 674 GB/s of K/V read once
+bench: window attention int8 16 rows x 131072 cells (24 x 128 heads, 8 KV): 500.6 us, 553 GB/s of K/V read once
+bench: window attention fp16 32 rows x 131072 cells (24 x 128 heads, 8 KV): 1115.6 us, 481 GB/s of K/V read once
+bench: window attention int8 32 rows x 131072 cells (24 x 128 heads, 8 KV): 744.9 us, 372 GB/s of K/V read once
+bench: window attention fp16 1 rows x 163776 cells (24 x 128 heads, 8 KV): 535.4 us, 1253 GB/s of K/V read once
+bench: window attention int8 1 rows x 163776 cells (24 x 128 heads, 8 KV): 376.3 us, 919 GB/s of K/V read once
+bench: window attention fp16 5 rows x 163776 cells (24 x 128 heads, 8 KV): 545.5 us, 1230 GB/s of K/V read once
+bench: window attention int8 5 rows x 163776 cells (24 x 128 heads, 8 KV): 421.8 us, 820 GB/s of K/V read once
+bench: window attention fp16 8 rows x 163776 cells (24 x 128 heads, 8 KV): 543.2 us, 1235 GB/s of K/V read once
+bench: window attention int8 8 rows x 163776 cells (24 x 128 heads, 8 KV): 393.3 us, 879 GB/s of K/V read once
+bench: window attention fp16 16 rows x 163776 cells (24 x 128 heads, 8 KV): 985.2 us, 681 GB/s of K/V read once
+bench: window attention int8 16 rows x 163776 cells (24 x 128 heads, 8 KV): 633.1 us, 546 GB/s of K/V read once
+bench: window attention fp16 32 rows x 163776 cells (24 x 128 heads, 8 KV): 1388.7 us, 483 GB/s of K/V read once
+bench: window attention int8 32 rows x 163776 cells (24 x 128 heads, 8 KV): 894.3 us, 387 GB/s of K/V read once
+bench: window attention 1 rows x a 1025-position window in a 1088-cell ring: 8.4 us
+bench: window attention 5 rows x a 1025-position window in a 1088-cell ring: 13.3 us
+bench: window attention 8 rows x a 1025-position window in a 1088-cell ring: 16.1 us
+PASS
