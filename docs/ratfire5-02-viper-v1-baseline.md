@@ -91,3 +91,23 @@ Reading:
   up to -17% at 1 row and -30% at 8 rows; (2) compact layout on top: up to a further -25% of the load floor;
   (3) native narrow MMA operands help only the exposed part (smaller at 1 row, up to ~100 us at 8 rows) and are worth most
   once (1) is done and compute is again the exposed term. V2-V4 stay open but are second order for 1-row windows.
+
+## Deeper prefetch: ring5 (patch 0060, `BASALT_ATTN_D_RING5=1`, BM 16 only) - no gain, closed
+The hypothesis after the probes: the compute chain is exposed because only one chunk (10 KB) is in flight per CTA. A third
+full stage does not fit (BM 16: 52 KB a CTA, two CTAs an SM need <= ~49 KB each; BM 32 has 26 KB of static shared memory and
+is already at 93 of 100 KB), so the ring became five 5 KB slots holding K and V separately (25,600 B; total 47.4 KB, still two
+CTAs an SM): V of the next chunk and K of the one after are loaded at the top of an iteration, `cp.async.wait_group 1` replaces
+`wait_group 0`. Arithmetic, order and chunks unchanged. Checks: all 50 d1 hash lines of `inkling2_kv_nvfp4_parity` identical to
+the 2-stage reader (and to the baseline hashes); ncu confirms 25,600 B dynamic shared memory on the BM16 launches.
+Bench (production stopped, order 0 1 0 1 0 1, `--kivi --bench`, us, three runs each; raw `results/ratfire5/v1-d1-ring5-bench.txt`):
+
+| keys / rows | 2-stage | ring5 |
+|---|---|---|
+| 262,144 / 1 | 298, 288, 300 | 283, 311, 288 |
+| 131,072 / 1 | 146, 151, 151 | 151, 146, 156 |
+| 65,536 / 1 | 79, 74, 83 | 74, 78, 74 |
+(BM 32 rows are unchanged code: 3 and 8 rows equal within noise as expected.)
+Result: no change beyond run noise (about 5%). More lookahead at BM 16 does not close the 17% gap, so the exposed compute is not a
+bytes-in-flight problem. Remaining candidates for the gap are the barrier structure (all four warps run decode, QK,
+softmax, PV in lockstep between __syncthreads, with only two CTAs, eight warps, an SM) and the critical-path length of
+softmax. Patch 0060 stays as a measured experiment; do not adopt.
