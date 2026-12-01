@@ -1,0 +1,118 @@
+From d7dc02b6c7a71d8532ecd598424f12fa1b449807 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 02:25:54 -0800
+Subject: [PATCH] viper: BASALT_ATTN_D_X1=cmp|cmp3 runs X1 beside d1 and
+ reports slice-output differences per launch class (measurement only)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 78 ++++++++++++++++++++-
+ 1 file changed, 77 insertions(+), 1 deletion(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 897b319..a4d47ee 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -12,6 +12,7 @@
+ #include "attn_nvfp4_d.hpp"
+ #include <algorithm>
+ #include <cstdlib>
++#include <cstdio>
+ #include "attn_mma.cuh"
+ #include "nvfp4_decode.cuh"
+ #include "basalt/kernels/pdl.hpp"
+@@ -584,6 +585,60 @@ attn_nvfp4_d_steal(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_s
+         __threadfence();
+     }
+ }
++// BASALT_ATTN_D_X1=cmp (2 query terms) or cmp3 (3): X1 runs into private partials, d1 into the real ones (the model keeps d1's
++// result), and a compare kernel accumulates, per launch class (window or full, row count, depth of the first row), how far the
++// X1 slice outputs o = acc / l are from d1's. Printed to stderr at exit. Measurement only.
++constexpr int kCmpClasses = 40;
++__device__ float g_cmp_stat[kCmpClasses][8];   // n, sum rel, max rel, sum |dm|, max |dm|, max |dl / l|, non-finite, unused
++constexpr int kCmpAccFloats = 4 * 1024 * 1024;
++__device__ float g_cmp_acc[kCmpAccFloats];
++__device__ float g_cmp_ml[2 * (kCmpAccFloats / kHeadDim)];
++__device__ __forceinline__ void cmp_max(float* p, float v) { atomicMax(reinterpret_cast<int*>(p), __float_as_int(v)); }
++__global__ void cmp_kernel(const float* ml1, const float* acc1, const float* ml2, const float* acc2, int n_slots, int z_stride, int rows,
++                           const int32_t* pos, int window) {
++    const int slot = (int) (blockIdx.x * (blockDim.x / 32) + threadIdx.x / 32), lane = threadIdx.x & 31;
++    if (slot >= n_slots) return;
++    const float m2 = ml2[2 * slot], l2 = ml2[2 * slot + 1], m1 = ml1[2 * slot], l1 = ml1[2 * slot + 1];
++    if (m2 != m2) return;                         // X1 did not write this slot (sentinel NaN)
++    if (m1 == -INFINITY || l1 <= 0.0f) return;    // empty slice
++    const int r = slot / (kHeads * z_stride);
++    const int p0 = pos != nullptr && r < rows ? pos[r] : 0;
++    const int db = p0 < 4096 ? 0 : p0 < 32768 ? 1 : p0 < 65536 ? 2 : p0 < 131072 ? 3 : 4;
++    const int rb = rows == 1 ? 0 : rows <= 3 ? 1 : rows <= 8 ? 2 : 3;
++    float* st = g_cmp_stat[(window > 0 ? 20 : 0) + rb * 5 + db];
++    float d2 = 0.0f, n2 = 0.0f;
++    bool bad = !isfinite(l2) || !isfinite(m2) || l2 <= 0.0f;
++    for (int d = lane; d < kHeadDim; d += 32) {
++        const float o1 = acc1[(size_t) slot * kHeadDim + d] / l1, o2 = acc2[(size_t) slot * kHeadDim + d] / l2;
++        bad |= !isfinite(o2);
++        d2 += (o2 - o1) * (o2 - o1);
++        n2 += o1 * o1;
++    }
++    for (int o = 16; o > 0; o >>= 1) { d2 += __shfl_xor_sync(0xffffffffu, d2, o); n2 += __shfl_xor_sync(0xffffffffu, n2, o); }
++    bad = __any_sync(0xffffffffu, bad);
++    if (lane != 0) return;
++    if (bad) { atomicAdd(&st[6], 1.0f); return; }
++    const float rel = sqrtf(d2 / fmaxf(n2, 1e-30f)), dm = fabsf(m2 - m1), dl = fabsf(l2 / l1 - 1.0f);
++    atomicAdd(&st[0], 1.0f);
++    atomicAdd(&st[1], rel);
++    cmp_max(&st[2], rel);
++    atomicAdd(&st[3], dm);
++    cmp_max(&st[4], dm);
++    cmp_max(&st[5], dl);
++}
++static void cmp_report() {
++    float h[kCmpClasses][8];
++    if (cudaMemcpyFromSymbol(h, g_cmp_stat, sizeof h) != cudaSuccess) return;
++    std::fprintf(stderr, "viper X1 compare (X1 vs d1 slice outputs o = acc / l; classes: full|window, rows, first row's depth)\n");
++    static const char* dn[5] = {"<4k", "<32k", "<64k", "<128k", ">=128k"};
++    static const char* rn[4] = {"1 row", "2-3 rows", "4-8 rows", ">8 rows"};
++    for (int c = 0; c < kCmpClasses; ++c) {
++        if (h[c][0] + h[c][6] == 0.0f) continue;
++        std::fprintf(stderr, "viper X1 cmp %s %-8s %-6s slices=%.0f mean_rel=%.3e max_rel=%.3e mean_dm=%.3e max_dm=%.3e max_dl=%.3e nonfinite=%.0f\n",
++                     c >= 20 ? "window" : "full  ", rn[(c % 20) / 5], dn[c % 5], h[c][0], h[c][0] > 0 ? h[c][1] / h[c][0] : 0.0f, h[c][2],
++                     h[c][0] > 0 ? h[c][3] / h[c][0] : 0.0f, h[c][4], h[c][5], h[c][6]);
++    }
++}
+ }  // namespace
+ 
+ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
+@@ -608,9 +663,30 @@ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnA
+         if (std::strcmp(e, "1") == 0) return 4;
+         if (std::strcmp(e, "t3") == 0) return 5;
+         if (std::strcmp(e, "t1") == 0) return 6;
++        if (std::strcmp(e, "cmp") == 0) return 7;
++        if (std::strcmp(e, "cmp3") == 0) return 8;
+         return 0;
+     }();
+-    if (x1 != 0) {
++    if (x1 >= 7) {
++        static float* cml = nullptr; static float* cacc = nullptr;
++        if (cml == nullptr) {
++            cudaGetSymbolAddress((void**) &cacc, g_cmp_acc);
++            cudaGetSymbolAddress((void**) &cml, g_cmp_ml);
++            std::atexit(cmp_report);
++        }
++        const int n_slots = rows * kHeads * z;
++        if (n_slots > 0 && (size_t) n_slots * kHeadDim <= (size_t) kCmpAccFloats) {
++            cudaMemsetAsync(cml, 0xff, (size_t) n_slots * 2 * sizeof(float), s);   // NaN: a slot X1 did not write stays NaN
++            const bool big = m_rows > 16;
++            if (x1 == 7) { if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, cml, cacc); else bk::launch_pdl(attn_nvfp4_d_kernel<16, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, cml, cacc); }
++            else { if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 5>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, cml, cacc); else bk::launch_pdl(attn_nvfp4_d_kernel<16, 5>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, cml, cacc); }
++            if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++            else bk::launch_pdl(attn_nvfp4_d_kernel<16, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++            cmp_kernel<<<(n_slots + 7) / 8, 256, 0, s>>>(part_ml, part_acc, cml, cacc, n_slots, z, rows, a.pos, a.window);
++            return;
++        }
++    }
++    if (x1 != 0 && x1 < 7) {
+         const bool big = m_rows > 16;
+         if (x1 == 4) { if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); else bk::launch_pdl(attn_nvfp4_d_kernel<16, 4>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+         else if (x1 == 5) { if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 5>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); else bk::launch_pdl(attn_nvfp4_d_kernel<16, 5>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc); }
+-- 
+2.56.0
+

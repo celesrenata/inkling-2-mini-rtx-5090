@@ -1,0 +1,77 @@
+From 0fc69e2470076c25e1b7b5904474658763dcc864 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 02:44:42 -0800
+Subject: [PATCH] viper: X1 compare mode also reports per (full layer, head)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 26 +++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index a4d47ee..56d5d0c 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -591,6 +591,10 @@ attn_nvfp4_d_steal(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_s
+ constexpr int kCmpClasses = 40;
+ __device__ float g_cmp_stat[kCmpClasses][8];   // n, sum rel, max rel, sum |dm|, max |dm|, max |dl / l|, non-finite, unused
+ constexpr int kCmpAccFloats = 4 * 1024 * 1024;
++constexpr int kCmpLayers = 8;   // the full-attention layers (5, 11, ..., 47), in launch order
++__device__ float g_cmp_lh[kCmpLayers * kHeads][4];   // per (layer, head): n, sum rel, max rel, sum |dm|
++__device__ unsigned g_cmp_seq = 0;
++__global__ void cmp_bump() { ++g_cmp_seq; }
+ __device__ float g_cmp_acc[kCmpAccFloats];
+ __device__ float g_cmp_ml[2 * (kCmpAccFloats / kHeadDim)];
+ __device__ __forceinline__ void cmp_max(float* p, float v) { atomicMax(reinterpret_cast<int*>(p), __float_as_int(v)); }
+@@ -606,6 +610,8 @@ __global__ void cmp_kernel(const float* ml1, const float* acc1, const float* ml2
+     const int db = p0 < 4096 ? 0 : p0 < 32768 ? 1 : p0 < 65536 ? 2 : p0 < 131072 ? 3 : 4;
+     const int rb = rows == 1 ? 0 : rows <= 3 ? 1 : rows <= 8 ? 2 : 3;
+     float* st = g_cmp_stat[(window > 0 ? 20 : 0) + rb * 5 + db];
++    const int lay = (int) (g_cmp_seq % kCmpLayers), head = (slot / z_stride) % kHeads;
++    float* lh = g_cmp_lh[lay * kHeads + head];
+     float d2 = 0.0f, n2 = 0.0f;
+     bool bad = !isfinite(l2) || !isfinite(m2) || l2 <= 0.0f;
+     for (int d = lane; d < kHeadDim; d += 32) {
+@@ -619,6 +625,10 @@ __global__ void cmp_kernel(const float* ml1, const float* acc1, const float* ml2
+     if (lane != 0) return;
+     if (bad) { atomicAdd(&st[6], 1.0f); return; }
+     const float rel = sqrtf(d2 / fmaxf(n2, 1e-30f)), dm = fabsf(m2 - m1), dl = fabsf(l2 / l1 - 1.0f);
++    atomicAdd(&lh[0], 1.0f);
++    atomicAdd(&lh[1], rel);
++    cmp_max(&lh[2], rel);
++    atomicAdd(&lh[3], dm);
+     atomicAdd(&st[0], 1.0f);
+     atomicAdd(&st[1], rel);
+     cmp_max(&st[2], rel);
+@@ -632,6 +642,21 @@ static void cmp_report() {
+     std::fprintf(stderr, "viper X1 compare (X1 vs d1 slice outputs o = acc / l; classes: full|window, rows, first row's depth)\n");
+     static const char* dn[5] = {"<4k", "<32k", "<64k", "<128k", ">=128k"};
+     static const char* rn[4] = {"1 row", "2-3 rows", "4-8 rows", ">8 rows"};
++    static float lh[kCmpLayers * kHeads][4];
++    if (cudaMemcpyFromSymbol(lh, g_cmp_lh, sizeof lh) == cudaSuccess) {
++        for (int l = 0; l < kCmpLayers; ++l) {
++            double n = 0, sr = 0, sd = 0, mx = 0;
++            for (int hh = 0; hh < kHeads; ++hh) { const float* e = lh[l * kHeads + hh]; n += e[0]; sr += e[1]; sd += e[3]; mx = e[2] > mx ? e[2] : mx; }
++            std::fprintf(stderr, "viper X1 layer %d (full layer %d) slices=%.0f mean_rel=%.3e max_rel=%.3e mean_dm=%.3e\n", l, 5 + 6 * l, n, n > 0 ? sr / n : 0.0, mx, n > 0 ? sd / n : 0.0);
++        }
++        for (int top = 0; top < 12; ++top) {   // the worst (layer, head) cells by mean rel
++            int best = -1; float bv = -1.0f;
++            for (int i = 0; i < kCmpLayers * kHeads; ++i) if (lh[i][0] > 0 && lh[i][1] / lh[i][0] > bv) { bv = lh[i][1] / lh[i][0]; best = i; }
++            if (best < 0) break;
++            std::fprintf(stderr, "viper X1 worst layer %d head %d mean_rel=%.3e max_rel=%.3e mean_dm=%.3e\n", best / kHeads, best % kHeads, bv, lh[best][2], lh[best][3] / lh[best][0]);
++            lh[best][0] = 0;
++        }
++    }
+     for (int c = 0; c < kCmpClasses; ++c) {
+         if (h[c][0] + h[c][6] == 0.0f) continue;
+         std::fprintf(stderr, "viper X1 cmp %s %-8s %-6s slices=%.0f mean_rel=%.3e max_rel=%.3e mean_dm=%.3e max_dm=%.3e max_dl=%.3e nonfinite=%.0f\n",
+@@ -683,6 +708,7 @@ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnA
+             if (big) bk::launch_pdl(attn_nvfp4_d_kernel<32, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             else bk::launch_pdl(attn_nvfp4_d_kernel<16, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+             cmp_kernel<<<(n_slots + 7) / 8, 256, 0, s>>>(part_ml, part_acc, cml, cacc, n_slots, z, rows, a.pos, a.window);
++            cmp_bump<<<1, 1, 0, s>>>();
+             return;
+         }
+     }
+-- 
+2.56.0
+

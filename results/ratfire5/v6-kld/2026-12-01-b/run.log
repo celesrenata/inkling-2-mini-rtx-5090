@@ -90,3 +90,76 @@ Engine time (estimate, includes 180 s start per launch, unmeasured): 0.2 h. Comp
 run: matrix complete; next: `kld-matrix report`
 rc=0
 restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6cmp | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.1 h. Compare CPU time (estimate): 0.0 h for 1 pair-depths. Disk: peak 2 GiB with --cleanup, 5 GiB without.
+[65536 nvfp4-f6cmp] seed 1: ok in 24.8 s
+[65536 nvfp4-f6 vs nvfp4-f6cmp] seed 1: exact 0.000000 (22.9 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6cmp | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.1 h. Compare CPU time (estimate): 0.0 h for 1 pair-depths. Disk: peak 2 GiB with --cleanup, 5 GiB without.
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6cmp | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.1 h. Compare CPU time (estimate): 0.0 h for 1 pair-depths. Disk: peak 2 GiB with --cleanup, 5 GiB without.
+[65536 nvfp4-f6cmp] seed 1: ok in 24.8 s
+[65536 nvfp4-f6 vs nvfp4-f6cmp] seed 1: exact 0.000000 (23.0 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6cmp3 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.1 h. Compare CPU time (estimate): 0.0 h for 1 pair-depths. Disk: peak 2 GiB with --cleanup, 5 GiB without.
+[65536 nvfp4-f6cmp3] seed 1: ok in 24.9 s
+[65536 nvfp4-f6 vs nvfp4-f6cmp3] seed 1: exact 0.000000 (22.9 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | nvfp4-f6 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6n4 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6n3 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6n2 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.2 h. Compare CPU time (estimate): 0.0 h for 3 pair-depths. Disk: peak 2 GiB with --cleanup, 9 GiB without.
+[65536 nvfp4-f6n4] seed 1: ok in 23.1 s
+[65536 nvfp4-f6 vs nvfp4-f6n4] seed 1: exact 0.003736 (22.8 s)
+[65536 nvfp4-f6n3] seed 1: ok in 23.1 s
+[65536 nvfp4-f6 vs nvfp4-f6n3] seed 1: exact 0.004163 (23.1 s)
+[65536 nvfp4-f6n2] seed 1: ok in 23.1 s
+[65536 nvfp4-f6 vs nvfp4-f6n2] seed 1: exact 0.003896 (23.1 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored
+| depth | label | kv | streams | engine s (est.) | rows on disk GiB | pool check |
+|---|---|---|---:|---:|---:|---|
+| 65536 | fp16 | fp16 | 1 | 199 | 2.3 | fits: pool 262144 positions (estimate: half of fp8, not measured) |
+| 65536 | nvfp4-f6n4 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6n3 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+| 65536 | nvfp4-f6n2 | nvfp4 | 1 | 199 | 2.3 | fits: pool 747110 positions (measured) |
+
+Engine time (estimate, includes 180 s start per launch, unmeasured): 0.2 h. Compare CPU time (estimate): 0.0 h for 3 pair-depths. Disk: peak 5 GiB with --cleanup, 9 GiB without.
+[65536 fp16 vs nvfp4-f6n4] seed 1: exact 0.006338 (23.0 s)
+[65536 fp16 vs nvfp4-f6n3] seed 1: exact 0.007402 (23.0 s)
+[65536 fp16 vs nvfp4-f6n2] seed 1: exact 0.006416 (23.0 s)
+run: matrix complete; next: `kld-matrix report`
+rc=0
+restored

@@ -31,7 +31,7 @@ let
   ratfireMem = ratfireDkv4 ++ patchPick [ "0046" "0047" ];   # RATFIRE Stampede: + the cudaMalloc trace (diagnostic build only)
   ratfirePool = ratfireDkv4 ++ patchPick [ "0048" "0049" "0050" "0051" "0052" "0053" "0054" "0057" ];   # RATFIRE Stampede: KV pool re-sized after the load
   ratfireXtt = ratfirePool ++ patchPick [ "0055" "0056" ];
-  ratfireViper = ratfireXtt ++ patchPick [ "0058" "0059" "0060" "0061" "0062" "0063" "0064" "0065" "0066" "0067" ];   # RATFIRE Viper: measurement probes (BASALT_ATTN_D_PROBE), never deployed   # RATFIRE Stampede P5: tiled NVFP4 expert layout (BASALT_XT_TILED=1)
+  ratfireViper = ratfireXtt ++ patchPick [ "0058" "0059" "0060" "0061" "0062" "0063" "0064" "0065" "0066" "0067" "0068" "0069" "0070" ];   # RATFIRE Viper: measurement probes (BASALT_ATTN_D_PROBE), never deployed   # RATFIRE Stampede P5: tiled NVFP4 expert layout (BASALT_XT_TILED=1)
   ratfireIq = ratfireSpec ++ [ ../patches-ratfire-iq/0301-ratfire-iq-ultra-loader-rebased-on-ratfire.patch ../patches-ratfire-iq/0302-ratfire-iq-expert-kernels-rebased-on-ratfire.patch ];
 in
 {

@@ -1,0 +1,58 @@
+From 7ecc726605eaf8045b4886b28939de55276b9b97 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 02:53:37 -0800
+Subject: [PATCH] viper: BASALT_ATTN_D_NOISE=eps multiplies d1 scores by 1 +
+ eps*hash noise (measurement only)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 56d5d0c..a268404 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -84,6 +84,12 @@ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 *
+ // 2 = loads, barriers and the K/V decode, no MMA and no softmax; 3 = everything except the global loads (zeroed ring).
+ __device__ int g_d_probe = 0;
+ __device__ int g_d_ring5 = 0;
++__device__ float g_d_noise = 0.0f;   // BASALT_ATTN_D_NOISE=eps: every d1 score x (1 + eps * u), u in [-1, 1) a hash of (row, key, kv head); measurement only
++__device__ __forceinline__ float noise_u(int row, int key, int kvh) {
++    unsigned x = (unsigned) key * 2654435761u ^ (unsigned) (row + 1) * 40503u ^ (unsigned) (kvh + 1) * 2246822519u;
++    x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
++    return (float) (x & 0xffffu) * (1.0f / 32768.0f) - 1.0f;
++}
+ __device__ __forceinline__ void cp8z(void* dst, const void* src, bool valid) {
+     asm volatile("cp.async.ca.shared.global [%0], [%1], 8, %2;" :: "r"(attn_mma::smem_u32(dst)), "l"(src), "r"(valid ? 8 : 0) : "memory");
+ }
+@@ -414,6 +420,13 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+ #pragma unroll
+                 for (int k = 0; k < HD / 16; ++k)
+                     mma16816(s4, qa[t][k][0], qa[t][k][1], qa[t][k][2], qa[t][k][3], b0[k], b1[k]);
++                if (g_d_noise != 0.0f) {
++                    const int k0 = c0 + nc * 8 + 2 * c;
++                    s4[0] *= 1.0f + g_d_noise * noise_u(m0 + t * 16 + g, k0, kvh);
++                    s4[1] *= 1.0f + g_d_noise * noise_u(m0 + t * 16 + g, k0 + 1, kvh);
++                    s4[2] *= 1.0f + g_d_noise * noise_u(m0 + t * 16 + g + 8, k0, kvh);
++                    s4[3] *= 1.0f + g_d_noise * noise_u(m0 + t * 16 + g + 8, k0 + 1, kvh);
++                }
+                 scf[score_off(t * 16 + g, nc * 8 + 2 * c)] = s4[0];
+                 scf[score_off(t * 16 + g, nc * 8 + 2 * c + 1)] = s4[1];
+                 scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c)] = s4[2];
+@@ -676,6 +689,13 @@ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnA
+         return true;
+     }();
+     (void) probe_set;
++    static const bool noise_set = [] {
++        const char* e = std::getenv("BASALT_ATTN_D_NOISE");
++        const float v = e != nullptr ? (float) std::atof(e) : 0.0f;
++        cudaMemcpyToSymbol(g_d_noise, &v, sizeof v);
++        return true;
++    }();
++    (void) noise_set;
+     static const bool ring5 = [] {
+         const char* e = std::getenv("BASALT_ATTN_D_RING5");
+         const int v = e != nullptr && e[0] == '1' ? 1 : 0;
+-- 
+2.56.0
+

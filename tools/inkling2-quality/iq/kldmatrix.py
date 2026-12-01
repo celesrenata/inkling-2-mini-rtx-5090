@@ -13,7 +13,7 @@ from . import engine, kldfull, profiles
 from .tests import kld
 DEFAULT_DEPTHS = "32K,64K,128K,256K,500K"
 DEFAULT_SEEDS = (1, 2, 3)
-ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6b", "nvfp4-f6q1", "nvfp4-f6q3", "nvfp4-f6x1", "nvfp4-f6r0", "k8v4", "kivi5")
+ORDER = ("fp16", "fp16b", "fp8", "nvfp4-legacy", "nvfp4-f6", "nvfp4-f6b", "nvfp4-f6q1", "nvfp4-f6q3", "nvfp4-f6cmp", "nvfp4-f6cmp3", "nvfp4-f6n4", "nvfp4-f6n3", "nvfp4-f6n2", "nvfp4-f6x1", "nvfp4-f6r0", "k8v4", "kivi5")
 FORMATS = {
     "fp16": {"kv": "fp16", "env": {}},
     "fp16b": {"kv": "fp16", "env": {}, "streams": 1, "note": "second fp16 launch: determinism, first seed only"},
@@ -23,6 +23,11 @@ FORMATS = {
     "nvfp4-f6b": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6"}, "note": "second f6 launch: launch-to-launch noise floor"},
     "nvfp4-f6q1": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "t1"}, "note": "Viper X1, one E2M1 query term"},
     "nvfp4-f6q3": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "t3"}, "note": "Viper X1, three E2M1 query terms"},
+    "nvfp4-f6cmp": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "cmp"}, "note": "Viper: d1 output flows, X1 compared beside it"},
+    "nvfp4-f6cmp3": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "cmp3"}, "note": "Viper: d1 output flows, three-term X1 compared beside it"},
+    "nvfp4-f6n4": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_NOISE": "1e-4"}, "note": "Viper: d1 scores x (1 + 1e-4 * hash noise)"},
+    "nvfp4-f6n3": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_NOISE": "1e-3"}, "note": "Viper: d1 scores x (1 + 1e-3 * hash noise)"},
+    "nvfp4-f6n2": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_NOISE": "1e-2"}, "note": "Viper: d1 scores x (1 + 1e-2 * hash noise)"},
     "nvfp4-f6x1": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6", "BASALT_ATTN_D_X1": "1"}, "note": "Viper X1: two E2M1 query terms on mxf4nvf4 (experimental)"},
     "nvfp4-f6r0": {"kv": "nvfp4", "env": {"BASALT_NVFP4_WRITER": "f6+r0"}},
     "k8v4": {"kv": "k8v4", "env": {}},
