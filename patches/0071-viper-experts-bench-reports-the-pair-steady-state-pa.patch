@@ -1,0 +1,53 @@
+From b5e5c7dac5e37d433ddcf0eec2594183129ab264 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 03:29:57 -0800
+Subject: [PATCH] viper: experts bench reports the pair, steady-state pair and
+ the 1.5 TB/s floor
+
+---
+ .../inkling2/kernels/experts_parity.cpp       | 28 +++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/src/models/inkling2/kernels/experts_parity.cpp b/src/models/inkling2/kernels/experts_parity.cpp
+index 69f94eb..d1f6c18 100644
+--- a/src/models/inkling2/kernels/experts_parity.cpp
++++ b/src/models/inkling2/kernels/experts_parity.cpp
+@@ -510,7 +510,35 @@ void bench(int type, bool same) {
+             gu += t0;
+             dn += t1;
+         }
++        // Viper: the pair as one unit (no event between the kernels, so the down's PDL prologue overlaps the gate/up's tail), the
++        // pair of back-to-back calls in steady state, and the gate/up alone per call (stream synchronised between calls)
++        float pair = 0.f, steady = 0.f;
++        for (int i = 0; i < n; ++i) {
++            float t = 0.f;
++            cudaEventRecord(a, st);
++            experts_gate_up(e, st);
++            experts_down(e, f, R, st);
++            cudaEventRecord(b, st);
++            cudaEventSynchronize(b);
++            cudaEventElapsedTime(&t, a, b);
++            pair += t;
++        }
++        {
++            float t = 0.f;
++            cudaEventRecord(a, st);
++            for (int i = 0; i < n; ++i) {
++                experts_gate_up(e, st);
++                experts_down(e, f, R, st);
++            }
++            cudaEventRecord(b, st);
++            cudaEventSynchronize(b);
++            cudaEventElapsedTime(&t, a, b);
++            steady = t / n * n;   // total us / n below
++        }
++        const double up = 1e3 * pair / n, us = 1e3 * steady / n;
+         const double ug = 1e3 * gu / n, ud = 1e3 * dn / n, flop = 2.0 * R * K * 3.0 * E * FF;
++        std::printf("viper experts %s%s %3d rows: split %7.1f us (gate/up %6.1f + down %6.1f), pair %7.1f us, steady %7.1f us a pair, floor at 1.5 TB/s %6.1f us (%.0f MB)\n",
++                    type == 40 ? "NVFP4" : "MXFP8", same ? " (one routing)" : "", R, ug + ud, ug, ud, up, us, bytes / 1.5e6, bytes / 1e6);
+         std::printf("bench experts %s%s %3d rows: gate/up %7.1f us, down + finish %7.1f us, %3zu experts, %6.0f GB/s, %5.1f TFLOP/s\n",
+                     type == 40 ? "NVFP4" : "MXFP8", same ? " (one routing)" : "", R, ug, ud, distinct.size(), bytes / ((ug + ud) * 1e3),
+                     flop / ((ug + ud) * 1e6));
+-- 
+2.56.0
+
