@@ -1,0 +1,117 @@
+From facffc8156753674d406943ac5cd435605cc9914 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 19:29:40 -0800
+Subject: [PATCH] serve: the shared checkpoint pool evicts periodic checkpoints
+ first, then turn ends, keeping every chain's longest and root (a fresh long
+ prompt no longer evicts other conversations' resume points)
+
+---
+ include/basalt/program/conv_cache.hpp | 16 ++++++++++++++++
+ src/program/serve/runtime.cpp         | 16 ++++++++++++++--
+ tests/program/conv_cache_test.cpp     | 16 ++++++++++++++++
+ 3 files changed, 46 insertions(+), 2 deletions(-)
+
+diff --git a/include/basalt/program/conv_cache.hpp b/include/basalt/program/conv_cache.hpp
+index 2b26dea..57e447e 100644
+--- a/include/basalt/program/conv_cache.hpp
++++ b/include/basalt/program/conv_cache.hpp
+@@ -79,4 +79,20 @@ inline std::pair<size_t, size_t> pool_victim(const std::vector<std::vector<uint6
+     return {vc, vi};
+ }
+ 
++/// pool_victim with what each checkpoint is for. `tiers[c][i]` ranks chain c's item i, lower leaves first: 0 a periodic
++/// checkpoint inside its chain, 1 a turn end inside its chain, 2 a chain's longest (the point its conversation goes on
++/// from), 3 a root. The least recently used of the lowest tier leaves. A fresh long prompt's stride checkpoints then give
++/// way before another conversation's turn end, which plain recency evicted first (one 225k prompt takes 24 strides).
++inline std::pair<size_t, size_t> pool_victim_ranked(const std::vector<std::vector<uint64_t>>& chains,
++                                                    const std::vector<std::vector<uint8_t>>& tiers) {
++    size_t vc = chains.size(), vi = 0;
++    for (size_t c = 0; c < chains.size(); ++c)
++        for (size_t i = 0; i < chains[c].size(); ++i)
++            if (vc == chains.size() || tiers[c][i] < tiers[vc][vi] ||
++                (tiers[c][i] == tiers[vc][vi] && chains[c][i] < chains[vc][vi])) {
++                vc = c;
++                vi = i;
++            }
++    return {vc, vi};
++}
+ }  // namespace basalt::program::conv_cache
+diff --git a/src/program/serve/runtime.cpp b/src/program/serve/runtime.cpp
+index 811b55f..71a61e1 100644
+--- a/src/program/serve/runtime.cpp
++++ b/src/program/serve/runtime.cpp
+@@ -161,23 +161,35 @@ void Runtime::trim_check_pool() {
+         if (solo_out != nullptr) chains.push_back(&solo_out->checks);
+         for (BSlot& s : bs) chains.push_back(&s.checks);
+         std::vector<std::vector<uint64_t>> stamps(chains.size());
++        std::vector<std::vector<uint8_t>> tiers(chains.size());
+         size_t held = 0;
+         uint64_t held_bytes = 0;
+         for (size_t i = 0; i < chains.size(); ++i) {
+-            for (const ConvCheckpoint& k : *chains[i]) {
++            size_t root = 0, leaf = 0;   // the chain's shortest and longest
++            for (size_t j = 1; j < chains[i]->size(); ++j) {
++                if ((*chains[i])[j].ids.size() < (*chains[i])[root].ids.size()) root = j;
++                if ((*chains[i])[j].ids.size() > (*chains[i])[leaf].ids.size()) leaf = j;
++            }
++            for (size_t j = 0; j < chains[i]->size(); ++j) {
++                const ConvCheckpoint& k = (*chains[i])[j];
+                 stamps[i].push_back(k.used);
++                tiers[i].push_back(j == root ? 3 : j == leaf ? 2 : k.source == ConvCheckpoint::kPeriodic ? 0 : 1);
+                 held_bytes += state_bytes(k);
+             }
+             held += chains[i]->size();
+         }
+         const size_t most = basalt::program::conv_cache::pool_most(o.prompt_cache, o.batch);
+         if (held <= most && (check_bytes == 0 || held_bytes <= check_pool * check_bytes)) return;
+-        const auto [chain, at] = basalt::program::conv_cache::pool_victim(stamps);
++        const auto [chain, at] = basalt::program::conv_cache::pool_victim_ranked(stamps, tiers);
+         std::vector<ConvCheckpoint>& ch = *chains[chain];
+         if (ch[at].state_a.data() == ckd.pending()) {
+             ckd_finish();   // a failed save drops its own checkpoint: look again
+             continue;
+         }
++        if (tiers[chain][at] > 0)
++            basalt::log::info("basalt serve", "cache: checkpoint pool full: %s checkpoint of %zu tokens leaves (%zu held)",
++                              tiers[chain][at] == 1 ? "a turn-end" : tiers[chain][at] == 2 ? "a chain's longest" : "a root",
++                              ch[at].ids.size(), held);
+         ch.erase(ch.begin() + (std::ptrdiff_t) at);
+     }
+ }
+diff --git a/tests/program/conv_cache_test.cpp b/tests/program/conv_cache_test.cpp
+index 685de0d..de40ca3 100644
+--- a/tests/program/conv_cache_test.cpp
++++ b/tests/program/conv_cache_test.cpp
+@@ -24,6 +24,7 @@
+ using basalt::program::conv_cache::eviction_victim;
+ using basalt::program::conv_cache::pool_checkpoints;
+ using basalt::program::conv_cache::pool_victim;
++using basalt::program::conv_cache::pool_victim_ranked;
+ 
+ namespace {
+ int g_fail = 0;
+@@ -85,6 +86,21 @@ int main() {
+         const auto e = pool_victim({{}, {}});
+         check(e.first == 2, "every chain empty: none");
+     }
++    {
++        // chain 0: an old conversation (root, turn end 5, its longest 6); chain 1: a fresh prompt's strides, all newer
++        const std::vector<std::vector<uint64_t>> stamps = {{1, 5, 6}, {2, 20, 21, 22}};
++        const std::vector<std::vector<uint8_t>> tiers = {{3, 1, 2}, {3, 0, 0, 2}};
++        const auto v = pool_victim_ranked(stamps, tiers);
++        check(v.first == 1 && v.second == 1, "ranked: a newer stride leaves before an older turn end");
++        const std::vector<std::vector<uint8_t>> no_strides = {{3, 1, 2}, {3, 1, 1, 2}};
++        const auto t = pool_victim_ranked(stamps, no_strides);
++        check(t.first == 0 && t.second == 1, "ranked: then the least recently used turn end");
++        const std::vector<std::vector<uint8_t>> leaves = {{3, 2}, {3, 2}};
++        const auto l = pool_victim_ranked({{1, 5}, {2, 3}}, leaves);
++        check(l.first == 1 && l.second == 1, "ranked: then the least recently used chain end, roots last");
++        const auto e = pool_victim_ranked({{}, {}}, {{}, {}});
++        check(e.first == 2, "ranked: every chain empty: none");
++    }
+     std::printf(g_fail ? "FAIL\n" : "PASS\n");
+     return g_fail ? 1 : 0;
+ }
+-- 
+2.56.0
+
