@@ -1,0 +1,28 @@
+From 9c7f8d0ef29fce36faa690488e12a59472c3a740 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 23:59:45 -0800
+Subject: [PATCH 63/63] viper: probe 5 loads all 256 code units (128 threads)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 9e9fd5d..8b856b3 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -172,8 +172,9 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+                 } else {            // 5: position-major SoA, codes [pos][head][64 B] and scales [pos][head][8 B] in a second array
+                     const uint8_t* cb = raw + (size_t) kvh * 64;
+                     const uint8_t* sb = raw + (size_t) cap32 * (kKvHeads * 64) + (size_t) kvh * 8;
+-                    if (tid < 256) {
+-                        const int pos = tid >> 2, u = tid & 3;
++#pragma unroll
++                    for (int jj = 0; jj < 2; ++jj) {   // 128 threads: 256 units of 16 B
++                        const int idx = tid + jj * 128, pos = idx >> 2, u = idx & 3;
+                         cp16(dst + pos * 64 + u * 16, cb + (size_t) (c0w + pos) * (kKvHeads * 64) + u * 16, true);
+                     }
+                     if (tid < 64) cp8(dst + 4096 + tid * 8, sb + (size_t) (c0w + tid) * (kKvHeads * 8));
+-- 
+2.56.0
+
