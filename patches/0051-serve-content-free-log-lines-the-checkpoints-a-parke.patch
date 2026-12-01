@@ -1,0 +1,52 @@
+From 7f661ec2130ec307c20a3e544a8a48dba0638e38 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 19:23:14 -0800
+Subject: [PATCH] serve: content-free log lines, the checkpoints a parked
+ conversation takes to RAM and what its image holds when restored
+
+---
+ src/program/serve/request_restore.cpp | 10 ++++++++++
+ src/program/serve/session_engine.cpp  |  6 ++++++
+ 2 files changed, 16 insertions(+)
+
+diff --git a/src/program/serve/request_restore.cpp b/src/program/serve/request_restore.cpp
+index b3fe2b7..9ffa875 100644
+--- a/src/program/serve/request_restore.cpp
++++ b/src/program/serve/request_restore.cpp
+@@ -206,6 +206,16 @@ Flow Request::restore() {
+                        : basalt::core::ConversationStore::Match{};
+     from_disk = on_disk.tokens > std::max({resume, slot_tokens, parked.tokens});
+     if (!from_disk && parked.tokens > std::max(resume, slot_tokens)) incoming.emplace(runtime_.conversations->take(parked.index));
++    if (incoming) {   // content-free: what the image held against this prompt
++        size_t longest = 0, below = 0;
++        for (const ConvCheckpoint& c : incoming->checkpoints) {
++            longest = std::max(longest, c.ids.size());
++            if ((int64_t) c.ids.size() < n) ++below;
++        }
++        basalt::log::info("basalt serve", "conversation cache: image of %zu tokens, %zu checkpoints (longest %zu, %zu shorter than the prompt), match %lld (%s)",
++                          incoming->live.ids.size(), incoming->checkpoints.size(), longest, below, (long long) parked.tokens,
++                          parked.live ? "live" : "checkpoint");
++    }
+     // RAM below the guard's floor (another program's peak): shed (after the conversation this request
+     // continues is taken out of the cache), then let it come back before the request starts; a STOP ends the
+     // wait, and the request then ends as cancelled.  A request that only continues the live conversation by a
+diff --git a/src/program/serve/session_engine.cpp b/src/program/serve/session_engine.cpp
+index 1a39342..197a970 100644
+--- a/src/program/serve/session_engine.cpp
++++ b/src/program/serve/session_engine.cpp
+@@ -310,6 +310,12 @@ public:
+                     return false;
+                 }
+                 image.checkpoints = std::move(cks);
++                {   // content-free: how much of this conversation can come back (its checkpoints)
++                    size_t longest = 0;
++                    for (const ConvCheckpoint& c : image.checkpoints) longest = std::max(longest, c.ids.size());
++                    basalt::log::info("basalt serve", "conversation cache: %s parks %zu tokens with %zu checkpoints (longest %zu)",
++                                      who.c_str(), image.live.ids.size(), image.checkpoints.size(), longest);
++                }
+                 bytes = image.bytes();
+                 conversations->put_slot(std::move(image), std::max<size_t>(bs.size(), 1));
+                 for (auto& sc : conversations->take_spilled())
+-- 
+2.56.0
+

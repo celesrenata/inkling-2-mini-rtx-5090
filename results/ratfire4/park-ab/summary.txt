@@ -1,0 +1,15 @@
+new     ok 15/15 err 0 cancelled 0  ttft p50/p95 6.772521417005919/31.810777504398725  agg 61.083095499629515 tok/s  jain 0.9235752965208466
+new size_failures 0 restored_live 24 restored_ckpt 10 parked 35 dropped 0
+new prompt 4604590 reused 4070277 read 534313 read_ms 39363
+ref     ok 15/15 err 0 cancelled 0  ttft p50/p95 12.253973915998358/32.142196637589954  agg 14.557980342953915 tok/s  jain 0.9912142893151238
+ref size_failures 28 restored_live 0 restored_ckpt 0 parked 29 dropped 1
+ref prompt 4692231 reused 1681632 read 3010599 read_ms 203636
+newnorec     ok 15/15 err 0 cancelled 0  ttft p50/p95 6.173136291035917/32.083306554373124  agg 48.75250673868681 tok/s  jain 0.9740102980430418
+newnorec size_failures 0 restored_live 14 restored_ckpt 8 parked 23 dropped 2
+newnorec prompt 4605596 reused 3806871 read 798725 read_ms 55847
+v52cap     ok 15/15 err 0 cancelled 0  ttft p50/p95 0.7236975000123493/31.971950241876772  agg 56.840862809109666 tok/s  jain 0.888348922954515
+v52cap size_failures 0 restored_live 14 restored_ckpt 10 parked 25 dropped 0
+v52cap prompt 5049007 reused 4514082 read 534925 read_ms 38564
+v52free     ok 15/15 err 0 cancelled 0  ttft p50/p95 13.867192332982086/35.53681042870157  agg 51.45056934636892 tok/s  jain 0.8797495339722128
+v52free size_failures 0 restored_live 0 restored_ckpt 8 parked 0 dropped 8
+v52free prompt 4430268 reused 3807055 read 623213 read_ms 48247
