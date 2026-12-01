@@ -1,0 +1,51 @@
+From 46629987e1d343e8123e8e61beecf9eedd64786a Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 22:41:56 -0800
+Subject: [PATCH 59/59] viper: probe 3 = compute only (no global loads)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index baccc87..6dd4132 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -56,7 +56,7 @@ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 *
+ 
+ // One work item (bx, by, bz) = what block (bx, by, bz) of the grid computes; every early return is the whole block's.
+ // Viper probe (BASALT_ATTN_D_PROBE, measurement only, outputs are garbage): 0 = normal; 1 = loads, barriers and ring only;
+-// 2 = loads, barriers and the K/V decode, no MMA and no softmax.
++// 2 = loads, barriers and the K/V decode, no MMA and no softmax; 3 = everything except the global loads (zeroed ring).
+ __device__ int g_d_probe = 0;
+ template <int BM, int VER>
+ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int tiles_per_seg, int z, int z_stride,
+@@ -146,7 +146,9 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+ 
+     // Chunk c0 into ring stage `slot`: 5 x 16 B per row and tensor (320 per tensor), the window's wrap and validity as b2. A
+     // cell outside [lo_min, p_max] is zero-filled (src-size 0) and decodes to +0.
++    const int probe = g_d_probe;
+     const auto issue = [&](int slot, int c0) {
++        if (probe == 3) return;
+         const uint32_t base_cell = a.window > 0 ? ((uint32_t) c0 % cap32) : (uint32_t) c0;
+         unsigned char* stage = ring + (size_t) slot * kStageBytes;
+ #pragma unroll
+@@ -183,11 +185,14 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         }
+     };
+ 
+-    const int probe = g_d_probe;
+     float* const scf = &sc[0][0];
+     __half* const sch = reinterpret_cast<__half*>(&sc[0][0]);
+     const int qrow = tid >> 2, qm = tid & 3;   // this thread's softmax row (its quad) and member
+ 
++    if (probe == 3) {   // compute only: a zeroed ring stands in for every chunk
++        for (int i = tid; i < kRingBytes / 16; i += 128) reinterpret_cast<uint4*>(ring)[i] = make_uint4(0, 0, 0, 0);
++        __syncthreads();
++    }
+     issue(0, first_chunk * kChunk);
+     cp_commit();
+     cp_wait0();
+-- 
+2.56.0
+
