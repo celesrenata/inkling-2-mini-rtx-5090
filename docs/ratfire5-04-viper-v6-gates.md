@@ -69,3 +69,44 @@ data does not produce, or an interaction with the zero-filled invalid cells.
 Next, to find it: an in-engine comparison mode (`BASALT_ATTN_D_X1=cmp`: run d1 and X1 on the same inputs, write the
 difference statistics per launch class: key count, rows, window or full), then read which class the difference lives in.
 X1 stays closed as a quality candidate until that is understood; the speed numbers are not valid until then.
+
+## Explanation (2026-12-01): a rounding-chaos floor of KL ~0.004 between any two numerically different runs; G-X1a was ill-posed
+Patches 0068-0070. Three experiments at 64K, same stream, same engine, production stopped for the runs and restored.
+1. **Compare mode** (`BASALT_ATTN_D_X1=cmp|cmp3`, d1 output flows, X1 runs beside it, slice outputs o = acc / l compared in-engine).
+   Every launch in the scored decode is full-attention, 1 row, first-row depth 32K-64K (no other launch class occurs). Per full
+   layer (5, 11, ..., 47) and head the 2-term X1 differs from d1 by a mean 0.5-1.3% of the slice output (mean |dm| 0.02-0.03 in
+   log2 units; worst cells layer 47 heads 19/20/5, mean 2.4%; no outlier layer or head). 3 terms: mean 0.06-0.15%, mean |dm|
+   0.003 (10x smaller, as the micro-test predicts). `results/ratfire5/v6-kld/2026-12-01-b/engine-nvfp4-f6cmp*.log`.
+   KL(f6 || f6cmp) = 0.000000: with d1's output flowing the run is identical to f6, so the plumbing is clean.
+2. **Same KL, ten times smaller error.** KL(f6 || X1) with X1's output flowing: 1 term 0.0065, 2 terms 0.0048, 3 terms 0.0041.
+3. **Noise control** (`BASALT_ATTN_D_NOISE=eps`: d1's scores x (1 + eps * hash noise in [-1, 1)), not X1 at all):
+
+| run (64K, seed 1) | KL(f6 ‖ run) | KL(fp16 ‖ run) |
+|---|---|---|
+| f6 (reference) | | 0.006078 |
+| score noise 1e-4 | 0.003736 | 0.006338 |
+| score noise 1e-3 | 0.004163 | 0.007402 |
+| score noise 1e-2 | 0.003896 | 0.006416 |
+| X1 two terms | 0.004809 | 0.007514 |
+| X1 three terms | 0.004090 | not run |
+
+   A perturbation of 1e-4 relative on the scores gives the same KL(f6 ‖ run) as X1 (0.0037-0.0042 vs 0.0041-0.0048).
+   Mechanism (inferred, not isolated): the scored tokens are generated, so their K/V are written through the NVFP4 quantiser; any
+   change in the hidden state, however small, flips some E2M1 and scale-search decisions (and the Q8/FP8 activations), and the
+   run then carries a different draw of quantisation noise. f6 against a second f6 launch is exactly 0, so this is not
+   nondeterminism: it is sensitivity to any numeric change.
+Consequences:
+- **G-X1a was ill-posed.** "KL between f6 and the candidate <= 5% of the cache's own KL" cannot be met by any numerically different
+  reader, including an arbitrarily accurate one (the 1e-4 noise run, 0.0037). The gate stays recorded as failed, because it
+  was registered, but its failure says nothing about X1's accuracy. Any future gate of that form is invalid.
+- **G-X1b needs more than one stream.** KL(fp16 || X1) = 0.00751 against f6's 0.00608 is +24% on this stream, but the noise
+  runs themselves span 0.0063-0.0074 (+4% to +22%). X1 sits inside the spread of meaningless perturbations. One stream cannot
+  resolve a 5% margin; the measured excess is not evidence that X1 is worse, nor that it is equal.
+- The offline study's accuracy ranking (2 terms: 0.5% of the cache's KL) is not contradicted, because the model-level
+  measurement could not see it through the floor.
+- **This floor also applies to every other Viper candidate** and to batch-composition or reader changes in general: a
+  "KL vs the current reader" criterion is unusable; only distance to fp16 over several streams and seeds is.
+Status: X1 stays unadopted, now because it has not passed any valid test, not because it failed one. To qualify it (or any
+numerics-changing reader): pre-register a new gate on KL(fp16 || candidate) minus KL(fp16 || f6) with a bootstrap interval over
+at least 3 seeds x 3 depths, compared with a noise-control candidate (BASALT_ATTN_D_NOISE=1e-3) run on the same streams; X1 must be
+statistically indistinguishable from the control and not above +5% of f6. That is about 1.5 h of engine time per candidate.
