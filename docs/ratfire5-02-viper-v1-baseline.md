@@ -37,3 +37,32 @@ Grid (1, 8, 64) x 128 threads, 2 CTAs an SM (registers and shared memory each al
 ## Next
 Run a no-math variant of the d1 load schedule (same cp.async pattern, same barriers, no decode/MMA) on the bench to separate
 the pipeline's load-issue limit from the compute chain, then try ring depth 3-4 with the same bits.
+
+## Probe result: loads-only and decode-only d1 (patch 0058, `BASALT_ATTN_D_PROBE`, 2026-11-30)
+Patch 0058 (measurement only, in `basalt-ratfire-viper-tests` = xtt + 0058, never deployed) adds a device flag set from
+`BASALT_ATTN_D_PROBE`: 0 normal; 1 keeps the cp.async ring and every barrier but skips decode, QK, softmax and PV; 2 adds the
+K and V decode back (still no MMA, no softmax). Outputs are garbage in 1 and 2. Bench: `inkling2_kv_nvfp4_parity --kivi --bench`
+(kivi-only parity so the NVFP4 parity does not stop the run), full-cache d1 "read alone" lines, production stopped, order
+0 1 2 0 1 2. Raw: `results/ratfire5/v1-d1-probe-bench.txt`. Times in us (two runs each):
+
+| keys / rows | normal | loads only | loads + decode |
+|---|---|---|---|
+| 131,072 / 1 | 155, 163 | 122, 121 | 116, 116 |
+| 131,072 / 8 | 192, 182 | 127, 129 | 123, 155 |
+| 262,144 / 1 | 293, 286 | 243, 247 | 233, 244 |
+| 262,144 / 3 | 316, 294 | 247, 245 | 236, 248 |
+| 262,144 / 8 | 339, 352 | 251, 238 | 239, 255 |
+
+Reading:
+- The load pipeline alone (same cp.async pattern and barriers) reaches 1.36-1.45 TB/s of nominal 80 B bytes, which is
+  1.64-1.74 TB/s of 96 B sector traffic: about 93-98% of the 1.76 TB/s DRAM peak. d1's 63% is therefore not a load-issue limit.
+- Decode is free: adding both K and V decodes changes nothing within noise (the 155 us outlier is one run).
+- The gap to the DRAM floor is the QK, softmax and PV chain, which does not overlap the next chunk's loads well:
+  +17% over the floor at 262k/1 row (+50 us), +37% at 8 rows (+95 us), +30% at 131k/8 rows.
+- Ceilings at 262k, 1 row: remove the exposed compute -> about 243 us (-17..-19%). A 72 B/row layout alone moves the floor
+  to about 182 us if loads scale with bytes (-25% of the floor), but then compute (which is not overlapped) becomes a larger share.
+
+Consequence: V1 layout gains are real but conditional on hiding or shrinking the compute chain; the order of work is
+(1) overlap or shrink QK/softmax/PV, (2) compact layout, because with today's exposed compute a smaller byte stream wins less.
+Native narrow MMA operands (V2-V4) act on exactly the exposed part. Attention is 13-25% of window time, so removing 17-30%
+of it is 2-7% of window time before the layout.

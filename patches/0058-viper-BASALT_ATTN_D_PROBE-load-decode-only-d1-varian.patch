@@ -1,0 +1,86 @@
+From cd907c02103b1a9275d1b56e817ee855fdca9ec1 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 22:21:27 -0800
+Subject: [PATCH] viper: BASALT_ATTN_D_PROBE load/decode-only d1 variants
+ (measurement only)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 21 ++++++++++++++++-----
+ 1 file changed, 16 insertions(+), 5 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 2c61fd6..baccc87 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -55,6 +55,9 @@ __device__ __forceinline__ int score_off(int row, int key) {
+ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 * ((key >> 3) ^ (row & 7)) + (key & 7); }
+ 
+ // One work item (bx, by, bz) = what block (bx, by, bz) of the grid computes; every early return is the whole block's.
++// Viper probe (BASALT_ATTN_D_PROBE, measurement only, outputs are garbage): 0 = normal; 1 = loads, barriers and ring only;
++// 2 = loads, barriers and the K/V decode, no MMA and no softmax.
++__device__ int g_d_probe = 0;
+ template <int BM, int VER>
+ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int tiles_per_seg, int z, int z_stride,
+                                        float* __restrict__ part_ml, float* __restrict__ part_acc, int bx, int by, int bz) {
+@@ -180,6 +183,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         }
+     };
+ 
++    const int probe = g_d_probe;
+     float* const scf = &sc[0][0];
+     __half* const sch = reinterpret_cast<__half*>(&sc[0][0]);
+     const int qrow = tid >> 2, qm = tid & 3;   // this thread's softmax row (its quad) and member
+@@ -193,12 +197,12 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         const int c0 = chunk * kChunk;
+         if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
+         cp_commit();
+-        decode_stage(it & 1, 0);
++        if (probe != 1) decode_stage(it & 1, 0);
+         __syncthreads();
+ 
+         // QK: each warp's two key tiles; the K fragments of a tile are loaded once for both M tiles
+ #pragma unroll
+-        for (int j = 0; j < 2; ++j) {
++        for (int j = 0; probe == 0 && j < 2; ++j) {
+             const int nc = warp + 4 * j;
+             unsigned b0[HD / 16], b1[HD / 16];
+ #pragma unroll
+@@ -217,10 +221,10 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         }
+         __syncthreads();
+ 
+-        decode_stage(it & 1, 1);
++        if (probe != 1) decode_stage(it & 1, 1);
+ 
+         // softmax: row qrow, member qm holds the keys 4i + qm + 32h (i < 8, h < 2) of the 64
+-        if (qrow < BM) {
++        if (probe == 0 && qrow < BM) {
+             const int p = rpos[qrow], lo = rlo[qrow];
+             const bool maybe_rel = p >= 0 && (p - c0) < (kExtent + kChunk);
+             float sv[16];
+@@ -304,7 +308,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+             }
+         }
+ #pragma unroll
+-        for (int kk = 0; kk < kChunk; kk += 16) {
++        for (int kk = 0; probe == 0 && kk < kChunk; kk += 16) {
+             unsigned b0[NT], b1[NT];
+ #pragma unroll
+             for (int n = 0; n < NT; ++n) ldsm_x2_t(b0[n], b1[n], &kvs[kk + (lane & 15)][warp * (HD / 4) + n * 8]);
+@@ -385,6 +389,13 @@ attn_nvfp4_d_steal(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_s
+ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnArgs& a, int rows, int tiles_per_seg, int mma_z, int z,
+                     float* part_ml, float* part_acc) {
+     (void) mode;   // 5 = d1
++    static const bool probe_set = [] {
++        const char* e = std::getenv("BASALT_ATTN_D_PROBE");
++        const int v = e != nullptr ? std::atoi(e) : 0;
++        cudaMemcpyToSymbol(g_d_probe, &v, sizeof v);
++        return true;
++    }();
++    (void) probe_set;
+     static const bool steal = [] { const char* e = std::getenv("BASALT_ATTN_STEAL"); return e != nullptr && e[0] == '1'; }();
+     const int n_items = (int) (grid.x * grid.y * grid.z);
+     if (steal) {
+-- 
+2.56.0
+
