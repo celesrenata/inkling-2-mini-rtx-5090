@@ -47,3 +47,25 @@ Consequence: X1 is not a quality candidate in this form. The speed measured for 
 residual is explained. Next, if X1 is pursued: a micro-test of one `m16n8k64` against an fp32 dot product on real K to find where
 the 0.0024 comes from (V3's E0M3 question depends on the same accumulation behaviour). The SoA layout is unaffected: it is
 bit-identical.
+
+## Accumulation micro-test (2026-12-01): the FP4 MMA is exact; the model-level residual is not in the QK arithmetic
+Tools: `tools/viper/mma_acc_gen.py` (real operands from the 32K dump, visit 2: 64 random tiles of 16 rotated query rows x 8
+stored f6 keys, two k64 steps), `mma_acc.cu` (the kernel's exact fragment layout, sm_120a, nvcc 13.3.73, RTX 5090 driver
+620.70.06), `mma_q.cu` (the kernel's own query quantisation copied verbatim, T terms). Production stayed up (tiny kernels).
+1. **MMA vs exact dot of the dequantised operands** (`mma_acc`): step 0 alone, step 1 alone and both steps into one accumulator
+   all give max abs error **0.0** over 64 x 128 outputs (values up to 217): the products and sums are exact in fp32, so
+   mxf4nvf4 does no lossy accumulation here, and the fragment and scale layout of patch 0066 is right.
+2. **Kernel query quantisation vs the true fp32 query** (`mma_q`, dot over k=128 against the dequantised stored keys, pre-scale
+   units where |logit| rms is 40.7): relative rms error 1 term 8.9e-2, 2 terms 7.9e-3, 3 terms 8.1e-4, 4 terms 7.9e-4. After
+   the 0.0884 attention scale, 3 terms give a mean absolute logit error of 0.0023, the same as the offline study (0.0021).
+   The floor from 3 terms on is the E4M3 block-scale underflow of the third residual (scale = amax/6 below 2^-9). So the
+   kernel and the offline model agree, and the offline model predicts a KL of about 1e-6 for 3 terms.
+So neither the MMA nor the query quantisation explains KL(f6 || f6+X1) = 0.004 (and its near independence of the term count:
+0.0065, 0.0048, 0.0041 for 1, 2, 3 terms; the micro-test says the logit error falls 10x per term, so KL should fall 100x).
+The cause is somewhere else in how the reader runs inside the model: a path or data class that the parity harness and the
+offline study do not cover. Not found by reading the kernel. Candidates, none tested: a launch path that X1 now takes that d1 did
+not (shallow-depth splits, window layers if any carry NVFP4 rings, multi-row scoring windows), a cache state the random parity
+data does not produce, or an interaction with the zero-filled invalid cells.
+Next, to find it: an in-engine comparison mode (`BASALT_ATTN_D_X1=cmp`: run d1 and X1 on the same inputs, write the
+difference statistics per launch class: key count, rows, window or full), then read which class the difference lives in.
+X1 stays closed as a quality candidate until that is understood; the speed numbers are not valid until then.
