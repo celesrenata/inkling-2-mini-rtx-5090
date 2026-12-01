@@ -136,3 +136,31 @@ numerics a row. Order 1 4 5 x3, production stopped, us, three runs each (raw `re
   at about 190 us the same exposed compute (about 50 us at 1 row) gives about 240-250 us against about 290 now, -14..-17%
   on a 262k visit at 1 row, if compute stays overlapped as measured. Attention is 13-25% of a window: about 2-4% of the window.
   This is an estimate from probes; the real reader must still decode the same quantised values and keep the same bits.
+
+## SoA d1 reader, real (patches 0064, 0065; `AttnArgs::nvfp4_soa`)
+d1 reads codes `[cell][head][64 B]` and scales `[cell][head][8 B]` (second array at `cap * 512` B) into the same 80 B-row smem
+ring, so decode, MMA, softmax and the reduction order are untouched; only `issue()` changes (4 x 16 B cp.async for the codes
+plus one 8 B zero-filling cp.async for the scales, per row). The parity test repacks its caches (`repack_nvfp4_soa`, bytes moved,
+nothing re-quantised) and requires the SoA output to equal the 80 B output bit for bit: depths 32,768 / 65,536 / 131,072,
+widths 1, 2, 3, 6, 8, full and window, single and batched: all `bitwise_same=1`; `--extended` 80 of 80 `bitwise_same=1`, none 0.
+The existing 50 hash lines are unchanged. (Below 32,768 keys attention_decode uses the other readers, which do not read SoA.)
+
+Bench, 4 runs interleaved in each process, production stopped (`results/ratfire5/v1-d1-soa-bench.txt`), us, "read alone":
+
+| keys / rows | 80 B rows | SoA | change |
+|---|---|---|---|
+| 262,144 / 1 | 322, 299, 306, 286 | 263, 263, 262, 279 | -12% |
+| 262,144 / 3 | 289, 289, 294, 298 | 283, 288, 265, 274 | -5% |
+| 262,144 / 8 | 354, 353, 337, 368 | 341, 331, 348, 330 | -4% |
+| 131,072 / 1 | 152, 147, 152, 157 | 137, 137, 136, 142 | -9% |
+| 131,072 / 3 | 156, 155, 167, 150 | 140, 140, 140, 147 | -10% |
+| 131,072 / 8 | 203, 203, 180, 179 | 175, 175, 192, 175 | -6% |
+| 65,536 / 1, 3, 8 | 74, 76-86, 94-107 | 73-82, 74-80, 94 | +2%, -5%, -4% |
+| 32,768 / 1, 3, 8 | 42-49, 44-52, 57 | 42-66, 43-44, 56-63 | within noise |
+
+Reading: the real reader gets about half of what the loads-only probe predicted (-20%): the exposed compute chain is untouched
+and the floor was never the whole story. 5-12% at 131k-262k with 1-3 rows, 4-6% at 8 rows, nothing measurable below 65k.
+Attention is 13-25% of a verification window and the typical long-context stream is below 262k: the layout is worth about
+1-2% of window time, under the 5-12% run-to-run spread of end-to-end tok/s. Capacity (+10% positions) is a separate, real benefit.
+Not adopted: an engine-wide SoA (writer, shallow-path readers, prompt readers, pool, checkpoints, parking, rollback) buys a
+1-2% window gain for a large correctness surface. Revisit only together with a change that shrinks or overlaps the compute chain.

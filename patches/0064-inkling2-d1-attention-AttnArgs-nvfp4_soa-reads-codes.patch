@@ -1,0 +1,181 @@
+From e8a9b1f750f7bab1eb8dd69ad3a6c88f24cb2088 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 00:19:46 -0800
+Subject: [PATCH] inkling2 d1 attention: AttnArgs::nvfp4_soa reads codes
+ [cell][head][64 B] and scales [cell][head][8 B] (cap * 512 B on); parity
+ repacks the caches and requires the same bits
+
+---
+ include/basalt/models/inkling2/kernels.hpp    |  1 +
+ src/models/inkling2/kernels/attn_nvfp4_d.cu   | 28 +++++++++++
+ .../inkling2/kernels/kv_nvfp4_parity.cu       | 46 ++++++++++++++++---
+ 3 files changed, 68 insertions(+), 7 deletions(-)
+
+diff --git a/include/basalt/models/inkling2/kernels.hpp b/include/basalt/models/inkling2/kernels.hpp
+index 05eab2b..27e27ad 100644
+--- a/include/basalt/models/inkling2/kernels.hpp
++++ b/include/basalt/models/inkling2/kernels.hpp
+@@ -181,6 +181,7 @@ struct AttnArgs {
+     bool fp8 = false;
+     bool int8 = false;
+     bool nvfp4 = false;
++    bool nvfp4_soa = false;            ///< d1 reader only: the NVFP4 caches are codes [cell][head][64 B] then (at cap * 512 B) scales [cell][head][8 B]
+     bool k8v4 = false;                 ///< E4M3 keys and NVFP4 values (kv_format.hpp); the other flags stay false
+     bool kivi = false;                 ///< --kv kivi5 (kv_format.hpp); the other flags stay false
+     bool i4v = false;                  ///< --kv kivi5i4 (with kivi): int4 value rows (72 B)
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 8b856b3..52aa067 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -60,6 +60,9 @@ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 *
+ // 2 = loads, barriers and the K/V decode, no MMA and no softmax; 3 = everything except the global loads (zeroed ring).
+ __device__ int g_d_probe = 0;
+ __device__ int g_d_ring5 = 0;
++__device__ __forceinline__ void cp8z(void* dst, const void* src, bool valid) {
++    asm volatile("cp.async.ca.shared.global [%0], [%1], 8, %2;" :: "r"(attn_mma::smem_u32(dst)), "l"(src), "r"(valid ? 8 : 0) : "memory");
++}
+ __device__ __forceinline__ void cp8(void* dst, const void* src) {
+     asm volatile("cp.async.ca.shared.global [%0], [%1], 8;" :: "r"(attn_mma::smem_u32(dst)), "l"(src) : "memory");
+ }
+@@ -155,6 +158,31 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+     const int probe = g_d_probe;
+     const auto issue = [&](int slot, int c0) {
+         if (probe == 3) return;
++        if (a.nvfp4_soa) {   // codes [cell][head][64 B] and scales [cell][head][8 B] (cap * 512 B further on): the ring keeps its 80 B rows
++            unsigned char* stage = ring + (size_t) slot * kStageBytes;
++            const uint32_t base_cell = a.window > 0 ? ((uint32_t) c0 % cap32) : (uint32_t) c0;
++            for (int kv = 0; kv < 2; ++kv) {
++                const uint8_t* raw = static_cast<const uint8_t*>(kv ? v_ptr : k_ptr);
++                unsigned char* dst = stage + kv * kSlotBytes;
++#pragma unroll
++                for (int jj = 0; jj < 2; ++jj) {
++                    const int idx = tid + jj * 128, cell = idx >> 2, q = idx & 3;
++                    const int key = c0 + cell;
++                    const bool valid = key >= lo_min && key <= p_max;
++                    uint32_t rkey = base_cell + (uint32_t) cell;
++                    if (a.window > 0 && rkey >= cap32) rkey -= cap32;
++                    cp16(dst + cell * kRowBytes + q * 16, raw + (valid ? (size_t) rkey * (kKvHeads * 64) + (size_t) kvh * 64 + q * 16 : 0), valid);
++                }
++                if (tid < kChunk) {
++                    const int key = c0 + tid;
++                    const bool valid = key >= lo_min && key <= p_max;
++                    uint32_t rkey = base_cell + (uint32_t) tid;
++                    if (a.window > 0 && rkey >= cap32) rkey -= cap32;
++                    cp8z(dst + tid * kRowBytes + 64, raw + (valid ? (size_t) a.cap * (kKvHeads * 64) + (size_t) rkey * (kKvHeads * 8) + (size_t) kvh * 8 : 0), valid);
++                }
++            }
++            return;
++        }
+         if (probe >= 4) {   // loads only, with a compact layout's address pattern (garbage contents; the cache buffer is large enough)
+             unsigned char* stage = ring + (size_t) slot * kStageBytes;
+             const int c0w = a.window > 0 ? (int) ((uint32_t) c0 % cap32) : c0;   // the window ring wraps
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index 99687ee..896ae2c 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -184,6 +184,18 @@ static bool check_decode_selftest() {
+     std::printf("kv nvfp4 decode selftest: words=%llu mismatches=%llu\n", total, mismatches);
+     return ok && mismatches == 0;
+ }
++// SoA test layout: a cache of `cap` cells of kKvHeads 80 B rows becomes codes [cell][head][64 B] then (at cap * 512 B) scales
++// [cell][head][8 B]: the same bytes, moved. One thread a (cell, head, 16 B unit); unit 4 is the 8 B of scales.
++__global__ void repack_nvfp4_soa(const uint8_t* __restrict__ src, uint8_t* __restrict__ dst, int64_t cap) {
++    const int64_t t = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
++    if (t >= cap * ink::kKvHeads * 5) return;
++    const int64_t row = t / 5;
++    const int u = (int) (t % 5), head = (int) (row % ink::kKvHeads);
++    const int64_t cell = row / ink::kKvHeads;
++    const uint8_t* s = src + row * ink::kKvNvfp4RowBytes + u * 16;
++    if (u < 4) *reinterpret_cast<uint4*>(dst + cell * (ink::kKvHeads * 64) + head * 64 + u * 16) = *reinterpret_cast<const uint4*>(s);
++    else *reinterpret_cast<uint2*>(dst + cap * (ink::kKvHeads * 64) + cell * (ink::kKvHeads * 8) + head * 8) = *reinterpret_cast<const uint2*>(s);
++}
+ static bool check_attention_nvfp4(bool extended) {
+     constexpr int rows = ink::kDecodeRows, cap = 131072 + rows;
+     std::mt19937 rng(0x5f4a11);
+@@ -199,7 +211,7 @@ static bool check_attention_nvfp4(bool extended) {
+ 
+     int32_t* dp = nullptr;
+     float *dq = nullptr, *dr = nullptr, *ds = nullptr, *dg = nullptr, *dt = nullptr, *dout = nullptr;
+-    uint8_t *dk = nullptr, *dv = nullptr;
++    uint8_t *dk = nullptr, *dv = nullptr, *dks = nullptr, *dvs = nullptr;
+     void* scratch = nullptr;
+     const auto alloc = [](auto** ptr, size_t bytes) {
+         return check_cuda(cudaMalloc((void**) ptr, bytes), "nvfp4 attention parity allocate");
+@@ -219,6 +231,14 @@ static bool check_attention_nvfp4(bool extended) {
+               upload_cache(&dk, kp) && upload_cache(&dv, vp) && alloc(&dp, rows * sizeof(int32_t)) &&
+               alloc(&dout, rows * kOutput * sizeof(float)) &&
+               alloc(&scratch, ink::attention_decode_scratch(rows, cap));
++    // the SoA copies of both caches (d1 only; checked from 32,768 keys, where attention_decode reads with d1)
++    ok = ok && alloc(&dks, (size_t) cap * ink::kKvHeads * ink::kKvNvfp4RowBytes) && alloc(&dvs, (size_t) cap * ink::kKvHeads * ink::kKvNvfp4RowBytes);
++    if (ok) {
++        const int64_t threads = (int64_t) cap * ink::kKvHeads * 5;
++        repack_nvfp4_soa<<<(unsigned) ((threads + 255) / 256), 256>>>(dk, dks, cap);
++        repack_nvfp4_soa<<<(unsigned) ((threads + 255) / 256), 256>>>(dv, dvs, cap);
++        ok = check_cuda(cudaGetLastError(), "repack soa") && check_cuda(cudaDeviceSynchronize(), "repack soa sync");
++    }
+     // --extended adds the widths that take the other row classes (4, 5: BM16 rows; 7: the 24-row class; 9, 10: BM32) and depths that end
+     // in a partial chunk
+     std::vector<int> depths = {1024, 4096, 32768, 65536, 131072};
+@@ -234,9 +254,12 @@ static bool check_attention_nvfp4(bool extended) {
+         ok = check_cuda(basalt::core::device_copy(dp, pos, sizeof(pos), cudaMemcpyHostToDevice), "nvfp4 attention positions");
+         if (!ok) break;
+         const auto run = [&](int first, int width, bool window_ring, std::vector<float>& dst, int64_t bound = 0,
+-                             bool batch = false) {
++                             bool batch = false, bool soa = false) {
+             ink::AttnArgs a;
+             a.nvfp4 = true;
++            a.nvfp4_soa = soa;
++            uint8_t* const kcache = soa ? dks : dk;
++            uint8_t* const vcache = soa ? dvs : dv;
+             a.q = dq + (size_t) first * kOutput;
+             a.r = dr + (size_t) first * ink::kHeads * ink::kRel;
+             a.sink = ds + (size_t) first * ink::kHeads;
+@@ -244,16 +267,16 @@ static bool check_attention_nvfp4(bool extended) {
+             a.gate_ld = kOutput;
+             a.rel_table = dt;
+             a.pos = dp + first;
+-            a.k_cache = dk;
+-            a.v_cache = dv;
++            a.k_cache = kcache;
++            a.v_cache = vcache;
+             a.cap = cap;
+             a.window = window_ring ? ink::kExtent : 0;
+             if (batch) {
+                 a.seg.at.n = 2;
+                 a.seg.at.row0[1] = width / 2;
+                 a.seg.at.row0[2] = width;
+-                a.seg.c[0].k = a.seg.c[1].k = dk;
+-                a.seg.c[0].v = a.seg.c[1].v = dv;
++                a.seg.c[0].k = a.seg.c[1].k = kcache;
++                a.seg.c[0].v = a.seg.c[1].v = vcache;
+                 a.k_cache = a.v_cache = nullptr;
+             } else a.min_full_keys = window_ring ? 0 : pos[first] + 1;
+             const int64_t keys = window_ring ? ink::kExtent : bound ? bound : pos[first + width - 1] + 1;
+@@ -273,6 +296,15 @@ static bool check_attention_nvfp4(bool extended) {
+                      run(first, width, window_ring, padded, cap) &&
+                      run(first, width, window_ring, batched, 0, width >= 2);
+                 if (!ok) break;
++                if (depth >= 32768) {   // the SoA copy of the same cache: the d1 reader must return the same bits (singly and as a batch)
++                    std::vector<float> soa_got, soa_batched;
++                    ok = run(first, width, window_ring, soa_got, 0, false, true) && run(first, width, window_ring, soa_batched, 0, width >= 2, true);
++                    const bool same = std::memcmp(soa_got.data(), got.data(), got.size() * 4) == 0 &&
++                                      (width < 2 || std::memcmp(soa_batched.data(), got.data(), got.size() * 4) == 0);
++                    std::printf("kv nvfp4 soa: depth=%d T=%d %s bitwise_same=%d\n", depth, width, window_ring ? "window" : "full  ", same);
++                    ok &= same;
++                    if (!ok) break;
++                }
+                 // each row alone against its row of the window's output
+                 bool invariant = true, bound_same = true, batch_same = true, finite = true;
+                 for (int j = 0; j < width && ok; ++j) {
+@@ -315,7 +347,7 @@ static bool check_attention_nvfp4(bool extended) {
+         }
+     }
+     for (void* p : {(void*) dp, (void*) dq, (void*) dr, (void*) ds, (void*) dg, (void*) dt, (void*) dout, (void*) dk,
+-                    (void*) dv, scratch})
++                    (void*) dv, (void*) dks, (void*) dvs, scratch})
+         if (p) cudaFree(p);
+     return ok;
+ }
+-- 
+2.56.0
+

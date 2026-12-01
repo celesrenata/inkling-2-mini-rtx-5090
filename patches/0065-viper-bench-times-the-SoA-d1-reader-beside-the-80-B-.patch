@@ -1,0 +1,47 @@
+From 89b33a944c1b15022100ffcc43a0e96eb9b0bdc6 Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Tue, 1 Dec 2026 00:34:56 -0800
+Subject: [PATCH] viper: bench times the SoA d1 reader beside the 80 B one
+
+---
+ .../inkling2/kernels/kv_nvfp4_parity.cu       | 24 +++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/src/models/inkling2/kernels/kv_nvfp4_parity.cu b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+index 896ae2c..9803b7d 100644
+--- a/src/models/inkling2/kernels/kv_nvfp4_parity.cu
++++ b/src/models/inkling2/kernels/kv_nvfp4_parity.cu
+@@ -2338,6 +2338,30 @@ static bool bench_attention() {
+                     const double us2 = (double) elapsed * 1000. / reps;
+                     std::printf("kv bench: depth %-6lld %-6s %d rows: %8.1f us the read alone,    %6.0f GB/s of one row's K and V\n",
+                                 (long long) depth, f.name, rows, us2, kv / us2 / 1000.);
++                    if (f.nvfp4 && depth >= 32768) {   // the same cache in the SoA layout (repacked here), read by d1
++                        uint8_t *ks = nullptr, *vs = nullptr;
++                        const size_t bytes = (size_t) cap * ink::kKvHeads * ink::kKvNvfp4RowBytes;
++                        if (cudaMalloc(&ks, bytes) == cudaSuccess && cudaMalloc(&vs, bytes) == cudaSuccess) {
++                            const int64_t threads = (int64_t) cap * ink::kKvHeads * 5;
++                            repack_nvfp4_soa<<<(unsigned) ((threads + 255) / 256), 256>>>((const uint8_t*) kc, ks, cap);
++                            repack_nvfp4_soa<<<(unsigned) ((threads + 255) / 256), 256>>>((const uint8_t*) vc, vs, cap);
++                            ink::AttnArgs sa = aa;
++                            sa.nvfp4_soa = true;
++                            sa.k_cache = ks;
++                            sa.v_cache = vs;
++                            ink::attention_decode(sa, rows, keys, scr, nullptr, nullptr);
++                            cudaEventRecord(t0);
++                            for (int i = 0; i < reps; ++i) ink::attention_decode(sa, rows, keys, scr, nullptr, nullptr);
++                            cudaEventRecord(t1);
++                            float soa_ms = 0.f;
++                            cudaEventSynchronize(t1);
++                            cudaEventElapsedTime(&soa_ms, t0, t1);
++                            const double us3 = (double) soa_ms * 1000. / reps;
++                            std::printf("kv bench: depth %-6lld %-6s %d rows: %8.1f us the read alone, SoA layout\n", (long long) depth, f.name, rows, us3);
++                        }
++                        cudaFree(ks);
++                        cudaFree(vs);
++                    }
+                 }
+             }
+             cudaFree(kc);
+-- 
+2.56.0
+
