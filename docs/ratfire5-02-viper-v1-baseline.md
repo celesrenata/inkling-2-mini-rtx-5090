@@ -66,3 +66,28 @@ Consequence: V1 layout gains are real but conditional on hiding or shrinking the
 (1) overlap or shrink QK/softmax/PV, (2) compact layout, because with today's exposed compute a smaller byte stream wins less.
 Native narrow MMA operands (V2-V4) act on exactly the exposed part. Attention is 13-25% of window time, so removing 17-30%
 of it is 2-7% of window time before the layout.
+
+## Compute-only probe (patch 0059, `BASALT_ATTN_D_PROBE=3`)
+Probe 3 skips every global load (zeroed ring) and runs decode, QK, softmax and PV unchanged. Same bench, order 0 3 1 0 3 1,
+raw `results/ratfire5/v1-d1-probe3-bench.txt`. Zero data: instruction counts are unchanged, data-dependent effects are not tested.
+Times in us (two runs):
+
+| keys / rows | normal | loads only (1) | compute only (3) |
+|---|---|---|---|
+| 131,072 / 1 | 145, 145 | 115, 122 | 54, 48 |
+| 131,072 / 8 | 201, 184 | 123, 135 | 56, 62 |
+| 262,144 / 1 | 287, 294 | 239, 232 | 98, 88 |
+| 262,144 / 3 | 300, 289 | 251, 230 | 90, 90 |
+| 262,144 / 8 | 363, 345 | 262, 240 | 103, 98 |
+
+Reading:
+- Compute alone is about 40% of the load time at 1 row (90-98 us against 235-240) and about the same at 8 rows (98-103 us).
+  The tensor and softmax chain is not heavy.
+- Normal time is far below loads + compute (about 335): the two overlap, but not fully. Exposed compute over the load floor:
+  about 50 us at 1 row (half of the compute) and about 95-100 us at 8 rows (all of it).
+- So there is slack: with perfect overlap the kernel would sit at the load floor (about 240 us at 262k), at any row count.
+  With a compact layout the floor falls toward 180 us and compute (90-100 us) still fits below it.
+- Ranking of the remaining ideas for the d1 reader: (1) overlap compute with loads (ring depth / warp specialisation, same bits):
+  up to -17% at 1 row and -30% at 8 rows; (2) compact layout on top: up to a further -25% of the load floor;
+  (3) native narrow MMA operands help only the exposed part (smaller at 1 row, up to ~100 us at 8 rows) and are worth most
+  once (1) is done and compute is again the exposed term. V2-V4 stay open but are second order for 1-row windows.
