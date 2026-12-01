@@ -68,3 +68,15 @@ Inkling-first combos have no fallback leg below 262,144 (legs: Inkling, Qwen 262
 `llama-cpp/ds4-glm53`; they stay at 163,840 because a 262,144 advertisement would let a fallback leg receive prompts it cannot take.
 `GET /v1/models` now shows `context_length` 262,144 for both, but `max_input_tokens` still 163,840 for them (it is derived separately; the
 experimental combos show 262,144 for both). Whether OmniRoute's request path enforces `max_input_tokens` was not tested.
+
+### Fix (2026-12-01 ~04:01): the 163,840 came from a stale Qwen override
+Cause, read from OmniRoute's source (`src/app/api/v1/models/catalog.ts`, `buildComboCatalogMetadata`): a combo's `max_input_tokens` is the
+minimum over its legs, capped by its own `context_length`. The Qwen leg `vllm/qwen3.8-27b-nvfp4` carried model-capability overrides from
+2026-10-29 pinning `context_length` and `max_input_tokens` at 163,840 (`GET /api/model-capability-overrides`). The Qwen service itself runs with
+`MAX_TOKENS=262144` (its journal: `kv pool: 9233 pages (590912 tokens), max_tokens 262144`), and its synced `inputTokenLimit` is 262,144.
+Change: `PATCH /api/model-capability-overrides` `{target: vllm/qwen3.8-27b-nvfp4, key: context_length|max_input_tokens, value: 262144}`. The previous
+override list is saved as `api_model-capability-overrides.json` in the same backup directory.
+Result (`GET /v1/models`): `local/esnixi`, `pool/tier1/code`, `experimental/inkling`, `experimental/inkling-code`, `inkling/inkling-2-mini`:
+`context_length` and `max_input_tokens` 262,144. The eight pool combos with the 144k Ollama leg stay at 163,840 (unchanged decision above).
+End-to-end check through the production router: `POST /v1/chat/completions` model `local/esnixi`, a 219,346-token prompt, `max_tokens` 16:
+HTTP 200 in 20.5 s, served by `inkling-2-mini`, usage 219,346 + 16. Prompts above the old 163,840 limit are accepted and routed.
