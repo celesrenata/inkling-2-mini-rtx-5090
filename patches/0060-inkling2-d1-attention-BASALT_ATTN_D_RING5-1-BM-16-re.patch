@@ -1,0 +1,148 @@
+From 9556de2f1c537dd07b040974ca3152426edc7c9c Mon Sep 17 00:00:00 2001
+From: Celes Renata <cele@frameshift.net>
+Date: Mon, 30 Nov 2026 22:57:55 -0800
+Subject: [PATCH] inkling2 d1 attention: BASALT_ATTN_D_RING5=1, BM 16 reads K
+ and V through five 5 KB slots (two chunks of lookahead; same bits)
+
+---
+ src/models/inkling2/kernels/attn_nvfp4_d.cu | 62 +++++++++++++++++----
+ 1 file changed, 52 insertions(+), 10 deletions(-)
+
+diff --git a/src/models/inkling2/kernels/attn_nvfp4_d.cu b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+index 6dd4132..c5ade53 100644
+--- a/src/models/inkling2/kernels/attn_nvfp4_d.cu
++++ b/src/models/inkling2/kernels/attn_nvfp4_d.cu
+@@ -31,6 +31,7 @@ constexpr int kRowBytes = kKvNvfp4RowBytes; // 80: 64 B of codes, 8 B of scales,
+ constexpr int kSlotBytes = kChunk * kRowBytes;   // K or V of a chunk, rows at the cache's own 80 B pitch
+ constexpr int kStageBytes = 2 * kSlotBytes;      // K slot then V slot
+ constexpr int kRingBytes = 2 * kStageBytes;
++constexpr int kRing5Bytes = 5 * kSlotBytes;   // BASALT_ATTN_D_RING5=1, BM 16: five K-or-V slots (25,600 B) instead of two stages
+ static_assert(kRowBytes == 80 && kRingBytes == 20480);
+ 
+ __device__ __forceinline__ void ldsm_x2_t(unsigned& r0, unsigned& r1, const void* p) {
+@@ -58,6 +59,8 @@ __device__ __forceinline__ int p_off(int row, int key) { return row * 128 + 8 *
+ // Viper probe (BASALT_ATTN_D_PROBE, measurement only, outputs are garbage): 0 = normal; 1 = loads, barriers and ring only;
+ // 2 = loads, barriers and the K/V decode, no MMA and no softmax; 3 = everything except the global loads (zeroed ring).
+ __device__ int g_d_probe = 0;
++__device__ int g_d_ring5 = 0;
++__device__ __forceinline__ void cp_wait1() { asm volatile("cp.async.wait_group 1;" ::: "memory"); }
+ template <int BM, int VER>
+ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int tiles_per_seg, int z, int z_stride,
+                                        float* __restrict__ part_ml, float* __restrict__ part_acc, int bx, int by, int bz) {
+@@ -167,8 +170,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         }
+     };
+     // Decode K (kv 0) or V (kv 1) of a stage into kvs: lane = q * 8 + cell8, so a quarter-warp stores 8 cells at one q.
+-    const auto decode_stage = [&](int slot, int kv) {
+-        const unsigned char* base = ring + (size_t) slot * kStageBytes + kv * kSlotBytes;
++    const auto decode_base = [&](const unsigned char* base) {
+         const int q = lane >> 3, c8 = lane & 7;
+ #pragma unroll
+         for (int j = 0; j < 2; ++j) {
+@@ -185,6 +187,27 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         }
+     };
+ 
++    const auto decode_stage = [&](int slot, int kv) { decode_base(ring + (size_t) slot * kStageBytes + kv * kSlotBytes); };
++    // ring5: tensor kv (0 K, 1 V) of chunk c0 into one 5 KB slot
++    const auto load_tensor = [&](unsigned char* dst, int c0, int kv) {
++        const uint32_t base_cell = a.window > 0 ? ((uint32_t) c0 % cap32) : (uint32_t) c0;
++        const uint8_t* tb = kv ? vbase : kbase;
++#pragma unroll
++        for (int jj = 0; jj < 3; ++jj) {
++            const int idx = tid + jj * 128;
++            if (idx < kChunk * (kRowBytes / 16)) {
++                const int cell = idx / 5, q = idx - cell * 5;
++                const int key = c0 + cell;
++                const bool valid = key >= lo_min && key <= p_max;
++                uint32_t rkey = base_cell + (uint32_t) cell;
++                if (a.window > 0 && rkey >= cap32) rkey -= cap32;
++                const size_t row_off = valid ? (size_t) rkey * kKvHeads * kRowBytes : 0;
++                cp16(dst + cell * kRowBytes + q * 16, tb + row_off + (size_t) q * 16, valid);
++            }
++        }
++    };
++    const bool ring5 = BM == 16 && g_d_ring5 != 0;
++    const auto slot_ptr = [&](int j) { return ring + (size_t) (j % 5) * kSlotBytes; };
+     float* const scf = &sc[0][0];
+     __half* const sch = reinterpret_cast<__half*>(&sc[0][0]);
+     const int qrow = tid >> 2, qm = tid & 3;   // this thread's softmax row (its quad) and member
+@@ -193,16 +216,29 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+         for (int i = tid; i < kRingBytes / 16; i += 128) reinterpret_cast<uint4*>(ring)[i] = make_uint4(0, 0, 0, 0);
+         __syncthreads();
+     }
+-    issue(0, first_chunk * kChunk);
++    if (ring5) {
++        load_tensor(slot_ptr(0), first_chunk * kChunk, 0);
++        load_tensor(slot_ptr(1), first_chunk * kChunk, 1);
++        if (first_chunk + z < n_chunks) load_tensor(slot_ptr(2), (first_chunk + z) * kChunk, 0);
++    } else {
++        issue(0, first_chunk * kChunk);
++    }
+     cp_commit();
+     cp_wait0();
+     __syncthreads();
+     int it = 0;
+     for (int chunk = first_chunk; chunk < n_chunks; chunk += z, ++it) {
+         const int c0 = chunk * kChunk;
+-        if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
+-        cp_commit();
+-        if (probe != 1) decode_stage(it & 1, 0);
++        if (ring5) {
++            if (chunk + z < n_chunks) load_tensor(slot_ptr(2 * it + 3), (chunk + z) * kChunk, 1);
++            if (chunk + 2 * z < n_chunks) load_tensor(slot_ptr(2 * it + 4), (chunk + 2 * z) * kChunk, 0);
++            cp_commit();
++            if (probe != 1) decode_base(slot_ptr(2 * it));
++        } else {
++            if (chunk + z < n_chunks) issue((it + 1) & 1, (chunk + z) * kChunk);
++            cp_commit();
++            if (probe != 1) decode_stage(it & 1, 0);
++        }
+         __syncthreads();
+ 
+         // QK: each warp's two key tiles; the K fragments of a tile are loaded once for both M tiles
+@@ -224,9 +260,9 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+                 scf[score_off(t * 16 + g + 8, nc * 8 + 2 * c + 1)] = s4[3];
+             }
+         }
++        if (ring5) cp_wait1();   // everything but this iteration's own group has landed: V of this chunk, K of the next
+         __syncthreads();
+-
+-        if (probe != 1) decode_stage(it & 1, 1);
++        if (probe != 1) { if (ring5) decode_base(slot_ptr(2 * it + 1) + 0); else decode_stage(it & 1, 1); }
+ 
+         // softmax: row qrow, member qm holds the keys 4i + qm + 32h (i < 8, h < 2) of the 64
+         if (probe == 0 && qrow < BM) {
+@@ -325,7 +361,7 @@ __device__ __forceinline__ void d_item(const AttnArgs& a, int total_rows, int ti
+                 for (int n = 0; n < NT; ++n) mma16816(acc[t][n], a0, a1, a2, a3, b0[n], b1[n]);
+             }
+         }
+-        cp_wait0();   // chunk it + 1 has landed for this thread; the barrier publishes it
++        if (!ring5) cp_wait0();   // chunk it + 1 has landed for this thread; the barrier publishes it
+         __syncthreads();
+     }
+     cp_wait0();
+@@ -401,6 +437,12 @@ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnA
+         return true;
+     }();
+     (void) probe_set;
++    static const bool ring5 = [] {
++        const char* e = std::getenv("BASALT_ATTN_D_RING5");
++        const int v = e != nullptr && e[0] == '1' ? 1 : 0;
++        cudaMemcpyToSymbol(g_d_ring5, &v, sizeof v);
++        return v != 0;
++    }();
+     static const bool steal = [] { const char* e = std::getenv("BASALT_ATTN_STEAL"); return e != nullptr && e[0] == '1'; }();
+     const int n_items = (int) (grid.x * grid.y * grid.z);
+     if (steal) {
+@@ -422,6 +464,6 @@ void launch_nvfp4_d(int mode, int m_rows, dim3 grid, cudaStream_t s, const AttnA
+         }
+     }
+     if (m_rows > 16) bk::launch_pdl(attn_nvfp4_d_kernel<32, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+-    else bk::launch_pdl(attn_nvfp4_d_kernel<16, 1>, grid, dim3(128), kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
++    else bk::launch_pdl(attn_nvfp4_d_kernel<16, 1>, grid, dim3(128), ring5 ? kRing5Bytes : kRingBytes, s, a, rows, tiles_per_seg, mma_z, z, part_ml, part_acc);
+ }
+ }  // namespace basalt::models::inkling2
+-- 
+2.56.0
+
