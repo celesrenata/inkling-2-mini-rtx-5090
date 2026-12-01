@@ -1,4 +1,6 @@
-# Project Inkling, Phase III (Operation RATFIRE): status for the orchestrating model (2026-11-30 ~02:40 PST)
+# Project Inkling, Phase III (Operation RATFIRE): historical status (2026-11-30 ~02:40 PST)
+
+> **Superseded production snapshot.** RATFIRE II is the current production record: see [`status-2026-11-30-ratfire2.md`](status-2026-11-30-ratfire2.md). This document records the earlier runtime-drop-in configuration and must not be used as the current deployment procedure.
 
 Supersedes `docs/status-2026-11-29-night.md` for engine performance. Detailed evidence: `docs/ratfire-01-recon.md` to `docs/ratfire-07-mxfp8-and-drafter.md`, results under `results/ratfire-*`. Local repo `main` is 106 commits ahead of origin, not pushed. 24 of those are RATFIRE commits (`2611a8e`..this one).
 

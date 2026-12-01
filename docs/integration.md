@@ -1,5 +1,8 @@
 # Consuming this flake from nix-flakes-refactored
-`docs/nix-flakes-refactored-integration.patch` is a patch for you to apply. Nothing was applied to `~/sources/celesrenata/nix-flakes-refactored` on the host: that working tree has staged, uncommitted edits (including `esnixi/qwen3-engine.nix` and `esnixi/vllm-proxy.nix`) and was only read.
+
+> **Historical integration note.** The host now consumes this repository and runs `inkling2-rtx.service` declaratively. This document describes the original hand-applied integration patch and its assumptions; it is not a request to repeat the deployment. Verify the current host revision before applying any change.
+
+`docs/nix-flakes-refactored-integration.patch` is the original patch. Nothing was applied to `~/sources/celesrenata/nix-flakes-refactored` when this note was written: that working tree had staged, uncommitted edits (including `esnixi/qwen3-engine.nix` and `esnixi/vllm-proxy.nix`) and was only read.
 ## What it does
 - `flake.nix`: adds the input `inkling2.url = "github:celesrenata/inkling-2-mini-rtx-5090"` with `nixpkgs` following the host's.
 - `esnixi/inkling2-engine.nix` (new): wrapper `my.engines.inkling2Native` with options `enable` (default false), `port` (default 0) and `modelFile` (default empty). It imports `inputs.inkling2.nixosModules.default`, asserts that `my.engines.qwen3Native` is off (both want the 5090), and sets `services.inkling2-rtx` with host `127.0.0.1`, user and group `vllm`, lock `/run/arcane-gpu/5090.lock` and `gpuLaunch = ./gpu_launch.py`, the same launcher `qwen3-engine.nix` uses.

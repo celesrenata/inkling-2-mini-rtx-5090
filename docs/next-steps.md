@@ -1,6 +1,6 @@
 # Next steps
 
-This repo is pushed to GitHub (`celesrenata/inkling-2-mini-rtx-5090`). Pinned Basalt builds on the host without the GPU (`docs/build-log.md`). Nothing is deployed, and `nix-flakes-refactored` is unchanged. The rest are proposals.
+> **Historical planning document.** Inkling is now deployed on `esnixi`; Qwen remains installed as rollback. The current production state is [`status-2026-11-30-ratfire2.md`](status-2026-11-30-ratfire2.md). The authorization and experiment items below are retained as the pre-deployment plan and must not be read as a statement that production is absent.
 
 ## Needs GPU access (user must say yes first, per the user's instruction)
 

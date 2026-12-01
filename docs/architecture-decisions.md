@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Status: proposals from Phase I0 reading. Nothing here changes production. The deployed Qwen service (`qwen27b.service`) stays as is until the user decides otherwise. Evidence classes and sources are in `inheritance-matrix.md` and `upstream-review.md`.
+Status: historical proposals from Phase I0 reading. Inkling is now deployed on `esnixi` through the NixOS module, and `qwen27b.service` is retained as rollback. Evidence classes and sources are in `inheritance-matrix.md` and `upstream-review.md`; current operational facts are in `status-2026-11-30-ratfire2.md`.
 
 ## AD-1 (OPEN): Basalt fork vs standalone engine
 
