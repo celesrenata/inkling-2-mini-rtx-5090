@@ -44,3 +44,11 @@ Order A B B A, A = system-483 engine, B = pool engine; aggregate tok/s: A 398, B
 
 ## Not done in P0
 Single-request quality at depth is not claimed. The 4 x 262,144 case was run at 258,300-token prompts + 512 output, not at the exact 262,144 edge. Deployment (NixOS profile `nvfp4f6-6x256k-af6-pool`, engine `basalt-ratfire-pool`) waits for your decision.
+
+## Offline paired benchmark (private port 18177, no OmniRoute traffic, greedy, coding, 16 Ki fixtures, order A B B A)
+A = system-483 engine, B = pool engine; aggregate tok/s.
+| cell | A | B | A mean | B mean |
+|---|---|---|---|---|
+| 1 stream | 347, 350 | 332, 388 | 349 | 360 |
+| 6 streams | 596, 623 | 596, 617 | 610 | 606 |
+Spread within one engine: 1 stream 12%, 6 streams 4.5%. The A/B differences (+3%, -0.7%) are inside it: no measurable change, as expected since only the pool size and graph budget differ.

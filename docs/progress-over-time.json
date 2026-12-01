@@ -1,0 +1,331 @@
+{
+  "project": "inkling-2-mini-rtx-5090",
+  "host": {
+    "name": "esnixi",
+    "gpu": "NVIDIA RTX 5090",
+    "power_limit_w": 575,
+    "driver": "620.70.06"
+  },
+  "notes": [
+    "Most basalt-bench rows are single cold runs with no error bars.",
+    "Aggregate throughput includes prompt/decode accounting and should only be compared within the same fixture.",
+    "Values marked provisional or estimate are not production-quality measurements."
+  ],
+  "decode_by_workload": [
+    {
+      "profile": "fp8_baseline",
+      "conv_tok_s": 356,
+      "struct_tok_s": 730,
+      "prose_tok_s": 278,
+      "conv_acceptance": 0.63,
+      "source": "docs/kv-k8v4.md"
+    },
+    {
+      "profile": "k8v4",
+      "conv_tok_s": 330,
+      "struct_tok_s": 713,
+      "prose_tok_s": 269,
+      "conv_acceptance": 0.60,
+      "source": "docs/kv-k8v4.md"
+    },
+    {
+      "profile": "nvfp4_d1",
+      "conv_tok_s": 306,
+      "struct_tok_s": 744,
+      "prose_tok_s": 267,
+      "conv_acceptance": 0.55,
+      "source": "docs/kv-k8v4.md"
+    },
+    {
+      "profile": "kivi5_provisional",
+      "conv_tok_s": 304,
+      "struct_tok_s": 728,
+      "prose_tok_s": 274,
+      "source": "docs/kv-kivi.md"
+    },
+    {
+      "profile": "iq3_s_ultra_context",
+      "conv_tok_s": 180,
+      "struct_tok_s": 176,
+      "prose_tok_s": 182,
+      "drafter": false,
+      "source": "docs/ultra-context.md"
+    }
+  ],
+  "prefill_tok_s": [
+    {
+      "profile": "fp8_baseline",
+      "tokens_16k": 21270,
+      "tokens_64k": 17097,
+      "tokens_128k": 12074,
+      "source": "docs/benchmarks.md"
+    },
+    {
+      "profile": "k8v4",
+      "tokens_16k": 20495,
+      "tokens_64k": 16307,
+      "tokens_128k": 11486,
+      "source": "docs/kv-k8v4.md"
+    },
+    {
+      "profile": "nvfp4_d1",
+      "tokens_16k": 20469,
+      "tokens_64k": 16305,
+      "tokens_128k": 11508,
+      "tokens_262k": 7590,
+      "prompt_262k_seconds": 34.5,
+      "source": "docs/profile.md"
+    },
+    {
+      "profile": "nvfp4_fp8_prompt_attention",
+      "tokens_128k": 15074,
+      "tokens_262k": 11360,
+      "prompt_262k_seconds": 23.08,
+      "source": "docs/prefill-attention.md"
+    },
+    {
+      "profile": "iq3_s_ultra_context",
+      "tokens_16k": 12876,
+      "tokens_64k": 11054,
+      "tokens_128k": 8664,
+      "source": "docs/ultra-context.md"
+    }
+  ],
+  "prompt_attention_262k": {
+    "f16_total_seconds": 34.5,
+    "full_attention_seconds": 23.0,
+    "full_attention_prompt_share": 0.66,
+    "prefill_gemm_seconds": 5.9,
+    "sliding_window_attention_seconds": 1.4,
+    "fp8_prompt_attention_seconds": 23.08,
+    "kernel_speedup_min": 2.08,
+    "kernel_speedup_max": 2.15,
+    "end_to_end_reduction": 0.33,
+    "source": "docs/profile.md"
+  },
+  "concurrent_prefill": [
+    {
+      "profile": "nvfp4_quantum_off",
+      "sessions": 4,
+      "context_tokens": 128000,
+      "ttft_p50_seconds": 25.9,
+      "successful_turns": "8/8",
+      "source": "docs/execution-ledger.md"
+    },
+    {
+      "profile": "nvfp4_quantum_4096",
+      "sessions": 4,
+      "context_tokens": 128000,
+      "ttft_p50_seconds": 19.0,
+      "ttft_improvement": 0.31,
+      "decoder_gap_before_seconds": 5.88,
+      "decoder_gap_after_seconds": 0.41,
+      "source": "docs/execution-ledger.md"
+    },
+    {
+      "profile": "a_mse_int8_drafter",
+      "sessions": 4,
+      "live_positions": 629000,
+      "prefill_seconds": 47.96,
+      "aggregate_prefill_tok_s": 13100,
+      "successful_sessions": "4/4",
+      "source": "docs/ratfire2-09-a1m-validation.md"
+    },
+    {
+      "profile": "native_int8_drafter",
+      "sessions": 4,
+      "live_positions": 531000,
+      "prefill_seconds": 38.8,
+      "successful_sessions": "4/4",
+      "source": "docs/ratfire2-11-native-int8-drafter-kv.md"
+    },
+    {
+      "profile": "a_f6_production",
+      "sessions": 4,
+      "live_positions": 913000,
+      "prefill_seconds": 81.3,
+      "successful_sessions": "4/4",
+      "source": "docs/ratfire2-13-af6-deployed.md"
+    },
+    {
+      "profile": "a_f6_six_slots_fit",
+      "sessions": 6,
+      "live_positions": 922000,
+      "prefill_seconds": 70.0,
+      "successful_sessions": "6/6",
+      "source": "docs/ratfire2-14-six-slots.md"
+    },
+    {
+      "profile": "a_f6_six_slots_overflow",
+      "sessions": 6,
+      "requested_positions": 1100000,
+      "prefill_seconds_min": 73.8,
+      "prefill_seconds_max": 92.5,
+      "successful_sessions": "6/6",
+      "completion_seconds_min": 186,
+      "completion_seconds_max": 218,
+      "source": "docs/ratfire2-14-six-slots.md"
+    }
+  ],
+  "draft_acceptance": [
+    {
+      "sample": "399 real coding/tool/retrieval requests",
+      "prompt_range": "32K-195K",
+      "median": 0.78,
+      "p25": 0.73,
+      "p75": 0.81,
+      "tokens_per_window": 4.55,
+      "decode_tok_s_32k_64k": 508,
+      "decode_tok_s_64k_195k": 438,
+      "source": "docs/execution-ledger.md"
+    },
+    {
+      "sample": "synthetic word replay",
+      "median": 0.45,
+      "tokens_per_window": 2.0,
+      "decode_tok_s": 285,
+      "representative": false,
+      "source": "docs/execution-ledger.md"
+    },
+    {
+      "sample": "4-stream coding trace",
+      "acceptance": 0.71,
+      "tokens_per_window": 3.0,
+      "source": "docs/ratfire-07-mxfp8-and-drafter.md"
+    },
+    {
+      "sample": "4-stream reasoning trace",
+      "acceptance": 0.61,
+      "tokens_per_window": 2.53,
+      "source": "docs/ratfire-07-mxfp8-and-drafter.md"
+    },
+    {
+      "sample": "4-stream struct trace",
+      "acceptance": 0.69,
+      "tokens_per_window": 2.81,
+      "source": "docs/ratfire-07-mxfp8-and-drafter.md"
+    },
+    {
+      "sample": "4-stream tool-loop trace",
+      "acceptance": 0.59,
+      "tokens_per_window": 2.33,
+      "source": "docs/ratfire-07-mxfp8-and-drafter.md"
+    }
+  ],
+  "throughput_over_time": [
+    {
+      "stage": "initial_fp8_baseline",
+      "coding_or_conv_tok_s": 356,
+      "struct_tok_s": 730,
+      "prose_tok_s": 278,
+      "source": "docs/benchmarks.md"
+    },
+    {
+      "stage": "nvfp4_d1_baseline",
+      "coding_or_conv_tok_s": 306,
+      "struct_tok_s": 744,
+      "prose_tok_s": 267,
+      "source": "docs/kv-k8v4.md"
+    },
+    {
+      "stage": "ratfire_fresh_4_streams",
+      "coding_aggregate_tok_s": 371,
+      "struct_aggregate_tok_s": 569,
+      "source": "docs/status-2026-11-30-ratfire.md"
+    },
+    {
+      "stage": "checkpoint_slot_all",
+      "coding_aggregate_tok_s": 534,
+      "reuse": 0.78,
+      "ttft_p50_seconds": 0.21,
+      "source": "docs/status-2026-11-30-ratfire.md"
+    },
+    {
+      "stage": "a_f6_four_slots",
+      "coding_aggregate_tok_s": 606,
+      "struct_aggregate_tok_s": 677,
+      "source": "docs/ratfire2-12-a-f6.md"
+    },
+    {
+      "stage": "a_f6_six_slots",
+      "coding_aggregate_tok_s": 684,
+      "struct_aggregate_tok_s": 769,
+      "source": "docs/ratfire2-14-six-slots.md"
+    }
+  ],
+  "quality": {
+    "native": {
+      "code_edit": "90/90",
+      "tool_call": 0.862,
+      "kld": 0.00659,
+      "top1": 0.9647
+    },
+    "a_mse_int8_drafter": {
+      "code_edit_seed_2000": "27/30",
+      "code_edit_pooled": "57/60",
+      "tool_call": 0.876,
+      "kld": 0.00817,
+      "top1": 0.9601
+    },
+    "a_f6_int8_drafter": {
+      "code_edit": "89/90",
+      "tool_call": 0.862,
+      "kld": 0.00831,
+      "top1": 0.9600
+    },
+    "iq3_s": {
+      "kld": 0.04237,
+      "top1": 0.9145
+    },
+    "sources": [
+      "docs/ratfire2-05-quality-screen.md",
+      "docs/ratfire2-10-short-qualification.md",
+      "docs/ratfire2-12-a-f6.md",
+      "docs/ultra-context.md"
+    ]
+  },
+  "capacity": [
+    {
+      "format": "fp8",
+      "bytes_per_position_kib": 16,
+      "positions": 524288,
+      "kld": 0.00431
+    },
+    {
+      "format": "k8v4",
+      "bytes_per_position_kib": 13,
+      "positions": 616038,
+      "kld": 0.00505
+    },
+    {
+      "format": "nvfp4_f6",
+      "bytes_per_position_kib": 10,
+      "positions": 747110,
+      "kld": 0.00643
+    },
+    {
+      "format": "native_int8_drafter",
+      "positions_four_slots": 825752,
+      "positions_per_slot_when_full": 206438,
+      "target_model_unchanged": true
+    },
+    {
+      "format": "a_f6_int8_drafter",
+      "positions_four_slots": 983040,
+      "positions_per_slot_when_full": 245760,
+      "positions_six_slots_shared": 958416,
+      "one_slot_max_context_probe": 1048576
+    }
+  ],
+  "reliability": {
+    "first_real_menagerie_task": {
+      "wall_seconds": 14,
+      "requests": 10,
+      "tests_passing": 4,
+      "tool_side_editor_errors_recovered": 1
+    },
+    "six_slot_fit": "66/66 successful",
+    "six_slot_overflow": "6/6 successful, 0 errors, no room endings",
+    "four_128k_target": "8/8 successful turns"
+  }
+}

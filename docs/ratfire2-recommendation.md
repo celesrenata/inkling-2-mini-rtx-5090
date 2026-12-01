@@ -1,6 +1,8 @@
 # Operation RATFIRE II: frontier and production recommendation (2026-11-30)
 
-Evidence: `docs/ratfire2-00` to `ratfire2-12`, results under `results/ratfire2/`. All numbers are measurements on esnixi's RTX 5090 unless marked as an estimate. Nothing here has been deployed; production is unchanged (`basalt-ratfire-spec`, native pack, 4 x 163,840, RATFIRE runtime drop-in).
+> **Outcome:** the A-f6 / int8-drafter recommendation was deployed. This document remains the evidence and decision record; for the current operational state see [`status-2026-11-30-ratfire2.md`](status-2026-11-30-ratfire2.md).
+
+Evidence: `docs/ratfire2-00` to `ratfire2-12`, results under `results/ratfire2/`. All numbers are measurements on esnixi's RTX 5090 unless marked as an estimate. The opening production row describes the pre-deployment baseline; the deployed configuration is the A-f6 candidate described below.
 
 ## 1. Measured frontier
 Throughput: aggregate tok/s on the fixed greedy fixtures (1x coding / 1x struct / 4x coding / 4x struct, 16 Ki). Positions: the engine's own KV pool readout with 4 slots, all full. Quality: wikitext KLD vs the BF16 base; qualification code edit (seeds 2000-2002, n=90); qualification tool call (seed 2000, n=145).

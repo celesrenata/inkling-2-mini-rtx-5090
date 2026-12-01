@@ -1,9 +1,14 @@
 # Project Inkling, RATFIRE Scurry: status for the orchestrating model (2026-11-30 ~17:30 PST)
-Supersedes `docs/status-2026-11-30-ratfire2.md` for what runs. Evidence: `docs/ratfire3-01-dspark-nvfp4.md`, `results/ratfire3/`. Repo branch `ratfire3-dspark-nvfp4` (local, also on the host checkout as `ratfire3`; not on GitHub).
+
+> **Experimental/historical.** The Scurry changes described here were not deployed. Production remains on the RATFIRE II A-f6 configuration documented in [`status-2026-11-30-ratfire2.md`](status-2026-11-30-ratfire2.md).
+
+Supersedes `docs/status-2026-11-30-ratfire2.md` only as an experiment log, not as production guidance. Evidence: `docs/ratfire3-01-dspark-nvfp4.md`, `results/ratfire3/`. Repo branch `ratfire3-dspark-nvfp4` (local, also on the host checkout as `ratfire3`; not on GitHub).
 
 The host is the user's home computer (esnixi, RTX 5090 32 GiB, also runs the Hyprland desktop). There is no production SLA: experiments may stop the service directly. The old window tooling (idle guard, start-limit checks) is not wanted; run servers by hand with `tools/ratfire3/serve.sh` (service stopped once, `systemctl start inkling2-rtx` at the end).
 
-## 1. What runs now
+## 1. What the Scurry experiment ran
+The following describes the experimental service process used for this branch, not production. It must not be confused with the deployed RATFIRE II service.
+
 - NixOS system-483. `inkling2-rtx`, 127.0.0.1:18081, model id `inkling-2-mini`, profile `nvfp4f6-6x256k-af6-dkv4`.
 - Pack `ratfire2-A-f6-allnvfp4-dspark.basalt` (A-f6: native NVFP4 experts in layers 0-19, layers 20-23 MXFP8 -> NVFP4 with the f6 rule, native dense, head and DSpark drafter).
 - Engine `basalt-ratfire-dkv4` (`/nix/store/y38klx14...`) = ratfire-spec + 0042 + 0043 + 0044. Env: `BASALT_DSPARK_KV=nvfp4`, NVFP4 main KV writer f6 / reader d1, FP8 prompt attention, quantum 4096, checkpoints stride 2048 / msg 2 / slot-all, `BASALT_XT_U=3`, batch spec 1..7. `--parallel 6 --max-context 262144 --prompt-cache 24 --checkpoint-pool-mib 8192`.

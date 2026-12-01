@@ -1,6 +1,8 @@
 # Project Inkling Phase II: execution ledger
 
-Authoritative tracker. Statuses: DONE, RUNNING, READY (can start now), BLOCKED (names the dependency), OPEN. Every result entry must name its raw artifact. Nothing below is a measurement unless it cites one. Updated: 2026-11-29 (Sat Nov 28 23:2x PST on host).
+> **Historical ledger.** This document records the reconnaissance/build execution state and is not the current production runbook. For the deployed configuration, see [`status-2026-11-30-ratfire2.md`](status-2026-11-30-ratfire2.md) and [`ratfire2-recommendation.md`](ratfire2-recommendation.md).
+
+Authoritative tracker for the phase it describes. Statuses: DONE, RUNNING, READY (can start now), BLOCKED (names the dependency), OPEN. Every result entry must name its raw artifact. Nothing below is a measurement unless it cites one. Updated: 2026-11-29 (Sat Nov 28 23:2x PST on host).
 
 ## 0. Verified state at start of Phase II
 | Fact | Evidence |

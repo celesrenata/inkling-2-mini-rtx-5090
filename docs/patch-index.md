@@ -1,4 +1,7 @@
 # Patch index (WP-A1)
+
+> **Scope note:** This index covers the patch files currently present in the checkout. Patches 0046–0049 are experimental memory-diagnostics/pool work; see `docs/ratfire4-01-million-positions.md` and do not treat them as the deployed production engine.
+
 Index of every patch carried on Basalt pin `6035661e`, grouped by purpose. **No file was moved or renamed.** The Nix build selects patches by 4-digit filename prefix and by directory (`flake.nix:21-40` `series`, `ultraSeries`, `expertSeries`, `prefillSeries`, `iqSeries`; `flake.nix:24-25` `patchSet`; `flake.nix:33-34` `patchPick`; `nix/k8v4.nix:6-7`; `nix/kivi.nix:6`; `nix/fuse.nix:7-11`), so a move would change store paths and attr contents. This document is the grouping. Per-patch descriptions stay in `patches/README.md:10-31` and the `patches-*/README.md` files. Nothing here has a GPU measurement unless the cited doc says so; "not run on a GPU" is the state stated in those READMEs.
 
 Dependencies that constrain any regrouping: `patches/0010..0022` apply only on `0001..0006` plus their predecessors (`patches/README.md:19-31`), and `patches-ultra`, `-expert`, `-fuse`, `-prefill` and `-iq` apply after `0001..0006` (`patches-*/README.md:1-3`).
